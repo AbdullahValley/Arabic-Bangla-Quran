@@ -1,0 +1,6 @@
+{
+  "name": "Al-Quran Bangla Book — আল-কুরআনুল কারীম",
+  "description": "সূরা বাই সূরা সাজানো পূর্ণাঙ্গ বাংলা আল-কুরআন বই পাঠক ও একক অফলাইন HTML বই নির্মাতা।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
