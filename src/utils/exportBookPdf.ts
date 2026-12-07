@@ -2500,5 +2500,3 @@ export async function calibrateImagePdfSizeMb(
     canvas.height = 0;
   }
 }
-
-
