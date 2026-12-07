@@ -31,11 +31,11 @@ export const AyahPlayButton: React.FC<AyahPlayButtonProps> = ({
 
   const idleBg =
     theme === 'dark'
-      ? 'bg-emerald-950/60 border-emerald-800/70 hover:bg-emerald-900/70'
-      : 'bg-[#EAF2EC] border-[#C9DBD0] hover:bg-[#DCEBDF]';
+      ? 'bg-white/[0.07] border-white/15 shadow-[0_1px_3px_rgba(0,0,0,0.3)] hover:bg-white/[0.13]'
+      : 'bg-neutral-100/90 border-neutral-300/90 shadow-[0_1px_3px_rgba(0,0,0,0.08)] hover:bg-neutral-200/80';
 
   const idleIconColor =
-    theme === 'dark' ? '#6EE7B7' : '#6A9478';
+    theme === 'dark' ? '#D4D4D8' : '#52525B';
 
   const activeBg =
     theme === 'dark' ? '#15803D' : '#1F6B3B';

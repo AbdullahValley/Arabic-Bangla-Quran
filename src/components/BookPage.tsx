@@ -99,7 +99,7 @@ export const BookPage: React.FC<BookPageProps> = ({
       parts.push(ayah.arabicText);
     }
     if (showBengali && ayah.text) {
-      parts.push(`${ayah.displayNumber}. ${ayah.text}`);
+      parts.push(ayah.text);
     }
     if (parts.length === 0) {
       parts.push(ayah.text || ayah.arabicText || '');
@@ -177,8 +177,8 @@ export const BookPage: React.FC<BookPageProps> = ({
 
   const medallionClass =
     theme === 'dark'
-      ? 'bg-emerald-950/60 border-emerald-800/70 text-[#6EE7B7]'
-      : 'bg-[#EAF2EC] border-[#C9DBD0] text-[#6A9478]';
+      ? 'bg-white/[0.07] border-white/15 text-[#EAE4D7] shadow-[0_1px_3px_rgba(0,0,0,0.3)]'
+      : 'bg-neutral-100/90 border-neutral-300/90 text-[#141210] shadow-[0_1px_3px_rgba(0,0,0,0.08)]';
 
   const progressPct = Math.round((surah.id / totalSurahs) * 100);
   const arabicOnlyBookFlow =
@@ -412,9 +412,9 @@ export const BookPage: React.FC<BookPageProps> = ({
                           title="ক্লিক করে বাংলা অর্থ দেখুন"
                           className={`font-arabic mx-0.5 inline-flex cursor-pointer items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
                             theme === 'dark'
-                              ? 'hover:bg-emerald-900/70'
-                              : 'hover:bg-[#DCEBDF]'
-                          } print:border-black print:bg-transparent print:text-black ${
+                              ? 'hover:bg-white/[0.13]'
+                              : 'hover:bg-neutral-200/80'
+                          } print:border-black print:bg-transparent print:text-black print:shadow-none ${
                             part.ayahAr.length >= 3
                               ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
                               : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
@@ -502,8 +502,8 @@ export const BookPage: React.FC<BookPageProps> = ({
                 >
                   {/* Arabic Ayah (always shown first when enabled) + circular Play/Pause button */}
                   {showArabic && ayah.arabicParts && ayah.arabicParts.length > 0 && (
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="no-print pt-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="no-print shrink-0">
                         <AyahPlayButton
                           isActive={isAudioActiveHere}
                           isPlaying={isAudioActiveHere && isAudioPlaying}
@@ -563,9 +563,9 @@ export const BookPage: React.FC<BookPageProps> = ({
                                 title="ক্লিক করে বাংলা অর্থ দেখুন"
                                 className={`font-arabic mx-1 inline-flex cursor-pointer items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
                                   theme === 'dark'
-                                    ? 'hover:bg-emerald-900/70'
-                                    : 'hover:bg-[#DCEBDF]'
-                                } print:border-black print:bg-transparent print:text-black ${
+                                    ? 'hover:bg-white/[0.13]'
+                                    : 'hover:bg-neutral-200/80'
+                                } print:border-black print:bg-transparent print:text-black print:shadow-none ${
                                   part.ayahAr.length >= 3
                                     ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
                                     : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
@@ -575,7 +575,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                               </button>
                             ) : (
                               <span
-                                className={`font-arabic mx-1 inline-flex items-center justify-center rounded-full border align-middle leading-none font-normal print:border-black print:bg-transparent print:text-black ${
+                                className={`font-arabic mx-1 inline-flex items-center justify-center rounded-full border align-middle leading-none font-normal print:border-black print:bg-transparent print:text-black print:shadow-none ${
                                   part.ayahAr.length >= 3
                                     ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
                                     : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'

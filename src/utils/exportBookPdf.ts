@@ -1107,9 +1107,13 @@ function drawArabicLineOnCanvas(
       const cx = cursorX - seg.width / 2;
       const cy = yBaseline - arabicSizePx * 0.24;
       const r = badgeD / 2;
-      ctx.fillStyle = '#EAF2EC';
-      ctx.strokeStyle = '#C9DBD0';
+      ctx.save();
+      ctx.fillStyle = '#F4F4F5';
+      ctx.strokeStyle = '#D4D4D8';
       ctx.lineWidth = 1;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.08)';
+      ctx.shadowBlur = 2.5;
+      ctx.shadowOffsetY = 1;
       ctx.beginPath();
       if (seg.width <= badgeD * 1.06) {
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -1119,7 +1123,11 @@ function drawArabicLineOnCanvas(
         ctx.roundRect(left, top, seg.width, badgeD, r);
       }
       ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
       ctx.stroke();
+      ctx.restore();
 
       const scale = seg.label.length >= 3 ? 0.50 : 0.60;
       const badgeFontPx = Math.round(arabicSizePx * scale * 10) / 10;
@@ -1128,7 +1136,7 @@ function drawArabicLineOnCanvas(
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
       ctx.font = `400 ${badgeFontPx}px ${badgeFontFamily}`;
-      ctx.fillStyle = '#5D896B';
+      ctx.fillStyle = '#141210';
       const tm = ctx.measureText(seg.label);
       const yOffset =
         typeof tm.actualBoundingBoxAscent === 'number' &&
@@ -1909,7 +1917,7 @@ function renderWrappedArabicLineHtml(
       }
       const scale = seg.label.length >= 3 ? 0.50 : 0.60;
       const badgeFontPx = Math.round(arabicSizePx * scale * 10) / 10;
-      return `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:${badgeD}px;height:${badgeD}px;padding:0 2.5px;border:1px solid #C9DBD0;background:#EAF2EC;color:#5D896B;border-radius:9999px;font-family:'Amiri','Traditional Arabic','Noto Naskh Arabic','Geeza Pro',serif;font-weight:400;font-size:${badgeFontPx}px;line-height:1;vertical-align:middle;margin:0 2px;box-sizing:border-box;">${escHtml(seg.label)}</span>`;
+      return `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:${badgeD}px;height:${badgeD}px;padding:0 2.5px;border:1px solid #D4D4D8;background:#F4F4F5;color:#141210;box-shadow:0 1px 2.5px rgba(0,0,0,0.08);border-radius:9999px;font-family:'Amiri','Traditional Arabic','Noto Naskh Arabic','Geeza Pro',serif;font-weight:400;font-size:${badgeFontPx}px;line-height:1;vertical-align:middle;margin:0 2px;box-sizing:border-box;">${escHtml(seg.label)}</span>`;
     })
     .join(' ');
 }

@@ -3,6 +3,7 @@ import { AudioControllerModal } from './components/AudioControllerModal';
 import { AudioMiniPlayer } from './components/AudioMiniPlayer';
 import { BookPage } from './components/BookPage';
 import { OfflineHtmlModal } from './components/OfflineHtmlModal';
+import { PdfCouponModal } from './components/PdfCouponModal';
 import { PdfExportModal } from './components/PdfExportModal';
 import { SurahIndex } from './components/SurahIndex';
 import { SurahSidebar } from './components/SurahSidebar';
@@ -49,6 +50,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
+  const [pdfCouponModalOpen, setPdfCouponModalOpen] = useState(false);
+  const [pdfCouponVerified, setPdfCouponVerified] = useState(false);
   const [offlineHtmlModalOpen, setOfflineHtmlModalOpen] = useState(false);
   const [audioModalOpen, setAudioModalOpen] = useState(false);
   const [headerVisible, setHeaderVisible] = useState(true);
@@ -342,7 +345,11 @@ export default function App() {
         readingLayout={readingLayout}
         onChangeLayout={setReadingLayout}
         onDownloadHtml={() => setOfflineHtmlModalOpen(true)}
-        onOpenPdfModal={() => setPdfModalOpen(true)}
+        onOpenPdfModal={() => {
+          setPdfCouponVerified(false);
+          setPdfModalOpen(false);
+          setPdfCouponModalOpen(true);
+        }}
         canDownload={!loading && surahs.length > 0}
         bookmarkCount={bookmarks.length}
         headerVisible={headerVisible}
@@ -419,7 +426,11 @@ export default function App() {
               lastReadSurahId={currentSurahId}
               onSelectSurah={(id) => handleSelectSurah(id)}
               onDownloadHtml={() => setOfflineHtmlModalOpen(true)}
-              onOpenPdfModal={() => setPdfModalOpen(true)}
+              onOpenPdfModal={() => {
+                setPdfCouponVerified(false);
+                setPdfModalOpen(false);
+                setPdfCouponModalOpen(true);
+              }}
               theme={theme}
             />
           ) : currentSurah ? (
@@ -488,9 +499,23 @@ export default function App() {
         />
       )}
 
+      <PdfCouponModal
+        open={pdfCouponModalOpen}
+        onClose={() => setPdfCouponModalOpen(false)}
+        onVerified={() => {
+          setPdfCouponModalOpen(false);
+          setPdfCouponVerified(true);
+          setPdfModalOpen(true);
+        }}
+        theme={theme}
+      />
+
       <PdfExportModal
-        open={pdfModalOpen}
-        onClose={() => setPdfModalOpen(false)}
+        open={pdfModalOpen && pdfCouponVerified}
+        onClose={() => {
+          setPdfModalOpen(false);
+          setPdfCouponVerified(false);
+        }}
         surahs={surahs}
         defaultLayout={readingLayout}
         defaultShowArabic={showArabic}

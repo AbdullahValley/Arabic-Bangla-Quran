@@ -73,7 +73,7 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
         : 'border-[#2D2823] hover:bg-[#24201C]';
 
   const handleCopyMeaning = async () => {
-    const formatted = `${ayah.displayNumber}. ${ayah.text}\n— সূরা ${surah.name} (${surah.serialBn}:${ayah.displayNumber})`;
+    const formatted = `${ayah.text}\n— সূরা ${surah.name} (${surah.serialBn}:${ayah.displayNumber})`;
 
     let ok = false;
     try {
@@ -152,9 +152,6 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
               lineHeight: 1.9,
             }}
           >
-            <span className={`mr-2 font-bold ${goldClass}`}>
-              {ayah.displayNumber}.
-            </span>
             <span>{ayah.text}</span>
           </div>
         </div>

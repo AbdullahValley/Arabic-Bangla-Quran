@@ -217,7 +217,6 @@ export function buildStandaloneBookHtml(
       var toggleBengaliBtn = document.getElementById('toggleBengali');
       var meaningModal = document.getElementById('meaningModal');
       var meaningModalTitle = document.getElementById('meaningModalTitle');
-      var meaningAyahNum = document.getElementById('meaningAyahNum');
       var meaningAyahText = document.getElementById('meaningAyahText');
       var meaningBookmarkBtn = document.getElementById('meaningBookmarkBtn');
       var meaningCopyBtn = document.getElementById('meaningCopyBtn');
@@ -291,7 +290,6 @@ export function buildStandaloneBookHtml(
         var bnText = vEl ? vEl.textContent.trim() : '';
         activeMeaning = { key: key, sName: sName, sSerial: sSerial, aNum: aNum, bnText: bnText };
         if (meaningModalTitle) meaningModalTitle.textContent = 'সূরা ' + sName + ' · আয়াত ' + aNum;
-        if (meaningAyahNum) meaningAyahNum.textContent = aNum + '.';
         if (meaningAyahText) meaningAyahText.textContent = bnText;
         if (meaningCopyBtn) {
           meaningCopyBtn.textContent = 'কপি করুন';
@@ -617,7 +615,7 @@ export function buildStandaloneBookHtml(
           var aNum = item.getAttribute('data-ayah-num') || '';
           var copyParts = [];
           if (showArabic && arText) copyParts.push(arText);
-          if (showBengali && bnText) copyParts.push(aNum + '. ' + bnText);
+          if (showBengali && bnText) copyParts.push(bnText);
           if (copyParts.length === 0) copyParts.push(bnText || arText);
           var formatted = copyParts.join('\n') + '\n— সূরা ' + sName + ' (' + sSerial + ':' + aNum + ')';
           copyText(formatted, function() {
@@ -765,7 +763,7 @@ export function buildStandaloneBookHtml(
       if (meaningCopyBtn) {
         meaningCopyBtn.addEventListener('click', function() {
           if (!activeMeaning) return;
-          var formatted = activeMeaning.aNum + '. ' + activeMeaning.bnText + '\n— সূরা ' + activeMeaning.sName + ' (' + activeMeaning.sSerial + ':' + activeMeaning.aNum + ')';
+          var formatted = activeMeaning.bnText + '\n— সূরা ' + activeMeaning.sName + ' (' + activeMeaning.sSerial + ':' + activeMeaning.aNum + ')';
           copyText(formatted, function() {
             meaningCopyBtn.textContent = '✓ কপি হয়েছে';
             meaningCopyBtn.classList.add('copied');
@@ -1256,9 +1254,10 @@ export function buildStandaloneBookHtml(
       min-width: 1.18em;
       padding: 0 0.18em;
       border-radius: 999px;
-      border: 1px solid #c9dbd0;
-      background: #eaf2ec;
-      color: #6a9478;
+      border: 1px solid #d4d4d8;
+      background: #f4f4f5;
+      color: #141210;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
       font-family: 'Amiri', 'Traditional Arabic', 'Noto Naskh Arabic', 'Geeza Pro', serif;
       font-size: 0.68em;
       font-weight: 400;
@@ -1276,20 +1275,21 @@ export function buildStandaloneBookHtml(
       font-size: 0.58em;
     }
     body.theme-dark button.ayah-end-badge {
-      background: rgba(2, 44, 34, 0.6);
-      border-color: rgba(6, 95, 70, 0.7);
-      color: #6ee7b7;
+      background: rgba(255, 255, 255, 0.07);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: #eae4d7;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
     }
     body.hide-bengali button.ayah-end-badge {
       pointer-events: auto;
       cursor: pointer;
     }
     body.hide-bengali button.ayah-end-badge:hover {
-      background: #dcebdf;
+      background: #e4e4e7;
       transform: scale(1.06);
     }
     body.theme-dark.hide-bengali button.ayah-end-badge:hover {
-      background: rgba(6, 78, 59, 0.7);
+      background: rgba(255, 255, 255, 0.13);
     }
     .ayah-bengali {
       margin-top: 10px;
@@ -1637,11 +1637,6 @@ export function buildStandaloneBookHtml(
       line-height: 1.9;
       text-align: justify;
     }
-    .meaning-ayah-num {
-      font-weight: 700;
-      color: var(--gold);
-      margin-right: 8px;
-    }
     .meaning-modal-foot {
       display: flex;
       flex-wrap: wrap;
@@ -1792,7 +1787,6 @@ export function buildStandaloneBookHtml(
         <button type="button" id="meaningCloseX" class="meaning-close-x" aria-label="বন্ধ করুন">✕</button>
       </div>
       <div class="meaning-modal-body">
-        <span id="meaningAyahNum" class="meaning-ayah-num"></span>
         <span id="meaningAyahText"></span>
       </div>
       <div class="meaning-modal-foot">
