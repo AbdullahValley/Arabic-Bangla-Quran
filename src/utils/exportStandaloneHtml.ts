@@ -30,9 +30,9 @@ export function buildStandaloneBookHtml(
 ): string {
   const initShowArabic = options.initialShowArabic !== false;
   const initShowBengali = options.initialShowBengali !== false;
-  const initArabicFont = options.initialArabicFontSize ?? 40;
-  const initBengaliFont = options.initialBengaliFontSize ?? 30;
-  const initLayout: ReadingLayout = options.initialReadingLayout === 'book' ? 'book' : 'verse';
+  const initArabicFont = options.initialArabicFontSize ?? 50;
+  const initBengaliFont = options.initialBengaliFontSize ?? 25;
+  const initLayout: ReadingLayout = options.initialReadingLayout === 'verse' ? 'verse' : 'book';
   const nastaleeqSrcCss = options.nastaleeqFontDataUrl
     ? `url('${options.nastaleeqFontDataUrl}') format('truetype'), url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.ttf') format('truetype')`
     : `url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.ttf') format('truetype')`;
@@ -141,12 +141,12 @@ export function buildStandaloneBookHtml(
     (function() {
       var STORAGE_SURAH = 'alquran_book_last_surah';
       var STORAGE_THEME = 'alquran_book_theme_v2';
-      var STORAGE_FONT = 'alquran_book_font_v2';
-      var STORAGE_ARABIC_FONT = 'alquran_book_arabic_font_v2';
+      var STORAGE_FONT = 'alquran_book_font_v3';
+      var STORAGE_ARABIC_FONT = 'alquran_book_arabic_font_v3';
       var STORAGE_SHOW_ARABIC = 'alquran_book_show_arabic';
       var STORAGE_SHOW_BENGALI = 'alquran_book_show_bengali';
       var STORAGE_MARKS = 'alquran_book_bookmarks';
-      var STORAGE_LAYOUT = 'alquran_book_layout_v3';
+      var STORAGE_LAYOUT = 'alquran_book_layout_v4';
 
       function safeGet(key, fallback) {
         try {
@@ -185,7 +185,7 @@ export function buildStandaloneBookHtml(
 
       var viewMode = 'reader';
       var showAllSurahs = false;
-      var readingLayout = safeGet(STORAGE_LAYOUT, '${initLayout}') === 'book' ? 'book' : 'verse';
+      var readingLayout = safeGet(STORAGE_LAYOUT, '${initLayout}') === 'verse' ? 'verse' : 'book';
       var fontSize = Number(safeGet(STORAGE_FONT, '${initBengaliFont}')) || ${initBengaliFont};
       var arabicFontSize = Number(safeGet(STORAGE_ARABIC_FONT, '${initArabicFont}')) || ${initArabicFont};
       var showArabic = safeGet(STORAGE_SHOW_ARABIC, '${initShowArabic ? 'true' : 'false'}') !== 'false';
@@ -854,7 +854,8 @@ export function buildStandaloneBookHtml(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>মুখতাসার বাংলা কুরআন — আল-মুখতাসার ফি তাফসীরিল কুরআনিল কারীম</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314532D' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7v14'/%3E%3Cpath d='M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'/%3E%3C/svg%3E" />
+  <title>মুখতাসার বাংলা কুরআন - Mukhtasar Bangla Quran | আল-মুখতাসার ফি তাফসীরিল কুরআনিল কারীম</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -1706,8 +1707,8 @@ export function buildStandaloneBookHtml(
       <button id="arFontPlus" type="button" title="আরবি বড় করুন">ع+</button>
       <button id="fontMinus" type="button" title="বাংলা ছোট করুন">অ-</button>
       <button id="fontPlus" type="button" title="বাংলা বড় করুন">অ+</button>
-      <button id="modeBook" type="button">বই ধারা</button>
-      <button id="modeVerse" type="button" class="active">আয়াত তালিকা</button>
+      <button id="modeBook" type="button" class="active">বই ধারা</button>
+      <button id="modeVerse" type="button">আয়াত তালিকা</button>
       <button id="modeAll" type="button">সব সূরা</button>
       <button id="themePaper" type="button" class="active">কাগজ</button>
       <button id="themeWhite" type="button">সাদা</button>

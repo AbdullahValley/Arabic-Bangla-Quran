@@ -20,11 +20,11 @@ import { loadDefaultMergedQuran } from './utils/quranMerge';
 
 const STORAGE_SURAH = 'quran_book_last_surah_v1';
 const STORAGE_THEME = 'quran_book_theme_v2';
-const STORAGE_FONT = 'quran_book_font_v2';
-const STORAGE_ARABIC_FONT = 'quran_book_arabic_font_v2';
+const STORAGE_FONT = 'quran_book_font_v3';
+const STORAGE_ARABIC_FONT = 'quran_book_arabic_font_v3';
 const STORAGE_SHOW_ARABIC = 'quran_book_show_arabic_v1';
 const STORAGE_SHOW_BENGALI = 'quran_book_show_bengali_v1';
-const STORAGE_LAYOUT = 'quran_book_layout_v2';
+const STORAGE_LAYOUT = 'quran_book_layout_v3';
 const STORAGE_BOOKMARKS = 'quran_book_bookmarks_v1';
 
 function getDefaultBangladeshTheme(): ThemeMode {
@@ -76,12 +76,12 @@ export default function App() {
 
   const [fontSize, setFontSize] = useState<number>(() => {
     const saved = Number(localStorage.getItem(STORAGE_FONT));
-    return saved >= 15 && saved <= 40 ? saved : 30;
+    return saved >= 15 && saved <= 40 ? saved : 25;
   });
 
   const [arabicFontSize, setArabicFontSize] = useState<number>(() => {
     const saved = Number(localStorage.getItem(STORAGE_ARABIC_FONT));
-    return saved >= 20 && saved <= 60 ? saved : 40;
+    return saved >= 20 && saved <= 60 ? saved : 50;
   });
 
   const [showArabic, setShowArabic] = useState<boolean>(() => {
@@ -96,7 +96,7 @@ export default function App() {
 
   const [readingLayout, setReadingLayout] = useState<ReadingLayout>(() => {
     const saved = localStorage.getItem(STORAGE_LAYOUT);
-    return saved === 'book' ? 'book' : 'verse';
+    return saved === 'verse' ? 'verse' : 'book';
   });
 
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => {
