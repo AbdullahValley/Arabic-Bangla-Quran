@@ -230,13 +230,13 @@ export function buildStandaloneBookHtml(
       }
 
       function applyFont(size) {
-        fontSize = Math.max(15, Math.min(28, size));
+        fontSize = Math.max(15, Math.min(40, size));
         document.documentElement.style.setProperty('--font-size', fontSize + 'px');
         safeSet(STORAGE_FONT, String(fontSize));
       }
 
       function applyArabicFont(size) {
-        arabicFontSize = Math.max(20, Math.min(48, size));
+        arabicFontSize = Math.max(20, Math.min(60, size));
         document.documentElement.style.setProperty('--arabic-font-size', arabicFontSize + 'px');
         safeSet(STORAGE_ARABIC_FONT, String(arabicFontSize));
       }
