@@ -228,8 +228,8 @@ function createTextMeasurer(bodySizePx: number, arabicSizePx: number) {
   const arabicFont = `400 ${arabicSizePx}px "qpc-nastaleeq", "Amiri", serif`;
   const badgeFontFamily = `"Amiri", "Traditional Arabic", "Noto Naskh Arabic", "Geeza Pro", serif`;
   const makeBadgeFont = (labelLen: number) => {
-    const scale = labelLen >= 3 ? 0.58 : 0.72;
-    return `700 ${Math.round(arabicSizePx * scale * 10) / 10}px ${badgeFontFamily}`;
+    const scale = labelLen >= 3 ? 0.50 : 0.60;
+    return `400 ${Math.round(arabicSizePx * scale * 10) / 10}px ${badgeFontFamily}`;
   };
 
   const regCache = new Map<string, number>();
@@ -1107,7 +1107,8 @@ function drawArabicLineOnCanvas(
       const cx = cursorX - seg.width / 2;
       const cy = yBaseline - arabicSizePx * 0.24;
       const r = badgeD / 2;
-      ctx.strokeStyle = '#6b5b3e';
+      ctx.fillStyle = '#EAF2EC';
+      ctx.strokeStyle = '#C9DBD0';
       ctx.lineWidth = 1;
       ctx.beginPath();
       if (seg.width <= badgeD * 1.06) {
@@ -1117,16 +1118,17 @@ function drawArabicLineOnCanvas(
         const top = cy - r;
         ctx.roundRect(left, top, seg.width, badgeD, r);
       }
+      ctx.fill();
       ctx.stroke();
 
-      const scale = seg.label.length >= 3 ? 0.58 : 0.72;
+      const scale = seg.label.length >= 3 ? 0.50 : 0.60;
       const badgeFontPx = Math.round(arabicSizePx * scale * 10) / 10;
       ctx.save();
       ctx.direction = 'ltr';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
-      ctx.font = `700 ${badgeFontPx}px ${badgeFontFamily}`;
-      ctx.fillStyle = '#000000';
+      ctx.font = `400 ${badgeFontPx}px ${badgeFontFamily}`;
+      ctx.fillStyle = '#5D896B';
       const tm = ctx.measureText(seg.label);
       const yOffset =
         typeof tm.actualBoundingBoxAscent === 'number' &&
@@ -1905,9 +1907,9 @@ function renderWrappedArabicLineHtml(
       if (seg.kind === 'text') {
         return `<span>${escHtml(seg.text)}</span>`;
       }
-      const scale = seg.label.length >= 3 ? 0.58 : 0.72;
+      const scale = seg.label.length >= 3 ? 0.50 : 0.60;
       const badgeFontPx = Math.round(arabicSizePx * scale * 10) / 10;
-      return `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:${badgeD}px;height:${badgeD}px;padding:0 2.5px;border:1px solid #6b5b3e;border-radius:9999px;font-family:'Amiri','Traditional Arabic','Noto Naskh Arabic','Geeza Pro',serif;font-weight:700;font-size:${badgeFontPx}px;line-height:1;vertical-align:middle;margin:0 2px;box-sizing:border-box;">${escHtml(seg.label)}</span>`;
+      return `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:${badgeD}px;height:${badgeD}px;padding:0 2.5px;border:1px solid #C9DBD0;background:#EAF2EC;color:#5D896B;border-radius:9999px;font-family:'Amiri','Traditional Arabic','Noto Naskh Arabic','Geeza Pro',serif;font-weight:400;font-size:${badgeFontPx}px;line-height:1;vertical-align:middle;margin:0 2px;box-sizing:border-box;">${escHtml(seg.label)}</span>`;
     })
     .join(' ');
 }
@@ -2500,3 +2502,5 @@ export async function calibrateImagePdfSizeMb(
     canvas.height = 0;
   }
 }
+
+
