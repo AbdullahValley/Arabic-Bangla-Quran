@@ -45,6 +45,7 @@ interface TopBarProps {
   canDownload: boolean;
   bookmarkCount: number;
   onOpenBookmarks: () => void;
+  headerVisible: boolean;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -70,6 +71,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   canDownload,
   bookmarkCount,
   onOpenBookmarks,
+  headerVisible,
 }) => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -125,9 +127,13 @@ export const TopBar: React.FC<TopBarProps> = ({
         ? 'bg-white border-neutral-200 text-neutral-900'
         : 'bg-[#1F1C19] border-[#332E29] text-[#EAE4D7]';
 
+  const showBar = headerVisible || settingsOpen || mobileMenuOpen;
+
   return (
     <header
-      className={`no-print sticky top-0 z-40 h-14 border-b backdrop-blur-sm transition-colors ${surfaceClass}`}
+      className={`no-print fixed top-0 right-0 left-0 z-40 h-14 border-b backdrop-blur-sm transition-all duration-300 ease-out ${
+        showBar ? 'translate-y-0' : '-translate-y-full'
+      } ${surfaceClass}`}
     >
       <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
         {/* Left Zone: Sidebar toggle + Title */}
@@ -689,7 +695,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   className={`flex w-full items-center justify-center gap-1.5 rounded border py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${btnBorderClass}`}
                 >
                   <FileText className="h-3.5 w-3.5" />
-                  <span>PDF ডাউনলোড (B5 / A5 / A4)</span>
+                  <span>PDF ডাউনলোড</span>
                 </button>
               </div>
             </div>

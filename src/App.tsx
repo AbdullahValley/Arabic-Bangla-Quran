@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AudioControllerModal } from './components/AudioControllerModal';
+import { AudioMiniPlayer } from './components/AudioMiniPlayer';
 import { BookPage } from './components/BookPage';
 import { PdfExportModal } from './components/PdfExportModal';
 import { SurahIndex } from './components/SurahIndex';
 import { SurahSidebar } from './components/SurahSidebar';
 import { TopBar } from './components/TopBar';
+import { useQuranAudio } from './hooks/useQuranAudio';
 import type {
   ActiveView,
   BookmarkItem,
@@ -29,6 +32,9 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
+  const [audioModalOpen, setAudioModalOpen] = useState(false);
+  const [headerVisible, setHeaderVisible] = useState(true);
+  const lastScrollYRef = useRef(0);
 
   const [activeView, setActiveView] = useState<ActiveView>('reader');
   const [currentSurahId, setCurrentSurahId] = useState<number>(() => {
@@ -149,8 +155,32 @@ export default function App() {
     [surahs, currentSurahId]
   );
 
+  // Auto-hide header when scrolling down, show when scrolling up (mobile & desktop)
+  useEffect(() => {
+    lastScrollYRef.current = window.scrollY;
+    const handleScroll = () => {
+      const y = window.scrollY;
+      if (y <= 32) {
+        setHeaderVisible(true);
+        lastScrollYRef.current = y;
+        return;
+      }
+      const delta = y - lastScrollYRef.current;
+      if (delta > 10) {
+        setHeaderVisible(false);
+        lastScrollYRef.current = y;
+      } else if (delta < -8) {
+        setHeaderVisible(true);
+        lastScrollYRef.current = y;
+      }
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
   const handleSelectSurah = useCallback(
     (surahId: number, ayahNumber?: number) => {
+      setHeaderVisible(true);
       setCurrentSurahId(surahId);
       setActiveView('reader');
       setHighlightedAyah(ayahNumber ?? null);
@@ -160,6 +190,32 @@ export default function App() {
     },
     []
   );
+
+  const handleNavigateForAudio = useCallback(
+    (surahId: number, ayahNumber: number) => {
+      setCurrentSurahId((prev) => (prev !== surahId ? surahId : prev));
+      setActiveView('reader');
+      setTimeout(() => {
+        const el =
+          document.getElementById(`ayah-${surahId}-${ayahNumber}`) ||
+          document.querySelector(`[data-audio-ayah="${surahId}:${ayahNumber}"]`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 90);
+    },
+    []
+  );
+
+  const audio = useQuranAudio({
+    surahs,
+    currentSurahId,
+    onNavigateForAudio: handleNavigateForAudio,
+    onErrorNotice: (msg) => {
+      setNotice(msg);
+      setTimeout(() => setNotice(null), 4000);
+    },
+  });
 
   // Keyboard Left/Right Arrow navigation between Surahs
   useEffect(() => {
@@ -246,7 +302,10 @@ export default function App() {
         currentSurah={currentSurah}
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
-        onGoIndex={() => setActiveView('index')}
+        onGoIndex={() => {
+          setHeaderVisible(true);
+          setActiveView('index');
+        }}
         theme={theme}
         onChangeTheme={setTheme}
         fontSize={fontSize}
@@ -263,6 +322,7 @@ export default function App() {
         onOpenPdfModal={() => setPdfModalOpen(true)}
         canDownload={!loading && surahs.length > 0}
         bookmarkCount={bookmarks.length}
+        headerVisible={headerVisible}
         onOpenBookmarks={() => {
           if (sidebarOpen && sidebarTab === 'bookmarks') {
             setSidebarOpen(false);
@@ -276,7 +336,9 @@ export default function App() {
       {notice && (
         <div
           role="status"
-          className={`no-print fixed right-4 bottom-4 z-50 rounded-md border px-4 py-2.5 text-xs font-medium shadow-lg sm:text-sm ${
+          className={`no-print fixed right-4 z-50 rounded-md border px-4 py-2.5 text-xs font-medium shadow-lg sm:text-sm ${
+            audio.mode === 'range' ? 'bottom-20' : 'bottom-4'
+          } ${
             theme === 'dark'
               ? 'border-[#332E29] bg-[#1F1C19] text-[#EAE4D7]'
               : 'border-[#D6CEBE] bg-[#FBF8F1] text-[#1C1917]'
@@ -286,7 +348,11 @@ export default function App() {
         </div>
       )}
 
-      <div className="flex min-h-[calc(100vh-3.5rem)]">
+      <div
+        className={`flex min-h-screen pt-14 ${
+          audio.mode === 'range' ? 'pb-20' : ''
+        }`}
+      >
         <SurahSidebar
           open={sidebarOpen}
           onCloseMobile={() => {
@@ -301,6 +367,7 @@ export default function App() {
           bookmarks={bookmarks}
           onRemoveBookmark={handleRemoveBookmark}
           theme={theme}
+          headerVisible={headerVisible}
         />
 
         <main className="flex-1 px-3 py-6 sm:px-6 sm:py-9">
@@ -344,15 +411,59 @@ export default function App() {
               theme={theme}
               bookmarks={bookmarks}
               highlightedAyah={highlightedAyah}
+              audioMode={audio.mode}
+              activeAudioTarget={audio.activeTarget}
+              isAudioPlaying={audio.isPlaying}
+              isAudioBuffering={audio.isBuffering}
+              audioProgress={audio.progress}
+              onPlaySingleAyah={(sId, aNum) => audio.playSingleAyah(sId, aNum)}
+              onToggleAyahPlayPause={(sId, nums) => audio.toggleAyahPlayPause(sId, nums)}
+              onPlayFullSurah={(s) => audio.playFullSurah(s)}
+              onToggleGlobalAudio={() => audio.togglePlayPause()}
+              onOpenAudioController={() => setAudioModalOpen(true)}
               onToggleBookmark={handleToggleBookmark}
               onNavigateSurah={(id) => handleSelectSurah(id)}
-              onGoIndex={() => setActiveView('index')}
+              onGoIndex={() => {
+                setHeaderVisible(true);
+                setActiveView('index');
+              }}
               onEnableArabic={() => setShowArabic(true)}
               onEnableBengali={() => setShowBengali(true)}
             />
           ) : null}
         </main>
       </div>
+
+      <AudioMiniPlayer
+        mode={audio.mode}
+        activeTarget={audio.activeTarget}
+        surahs={surahs}
+        isPlaying={audio.isPlaying}
+        isBuffering={audio.isBuffering}
+        progress={audio.progress}
+        queuePosition={audio.queuePosition}
+        prefetchProgress={audio.prefetchProgress}
+        playbackRate={audio.config.playbackRate}
+        theme={theme}
+        onTogglePlayPause={audio.togglePlayPause}
+        onPrevAyah={audio.stepPrevAyah}
+        onNextAyah={audio.stepNextAyah}
+        onSeekRatio={audio.seekToRatio}
+        onOpenController={() => setAudioModalOpen(true)}
+        onStop={audio.stopAudio}
+      />
+
+      {currentSurah && (
+        <AudioControllerModal
+          open={audioModalOpen}
+          onClose={() => setAudioModalOpen(false)}
+          surahs={surahs}
+          defaultSurah={currentSurah}
+          config={audio.config}
+          theme={theme}
+          onStartPlayback={(nextCfg) => audio.startRangePlayback(nextCfg)}
+        />
+      )}
 
       <PdfExportModal
         open={pdfModalOpen}

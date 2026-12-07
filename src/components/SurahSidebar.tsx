@@ -21,6 +21,7 @@ interface SurahSidebarProps {
   bookmarks: BookmarkItem[];
   onRemoveBookmark: (suraId: number, ayah: number) => void;
   theme: ThemeMode;
+  headerVisible: boolean;
 }
 
 export const SurahSidebar: React.FC<SurahSidebarProps> = ({
@@ -35,6 +36,7 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
   bookmarks,
   onRemoveBookmark,
   theme,
+  headerVisible,
 }) => {
   const [query, setQuery] = useState('');
 
@@ -103,12 +105,14 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
     <>
       {/* Mobile backdrop */}
       <div
-        className="no-print fixed inset-0 top-14 z-30 bg-black/40 lg:hidden"
+        className="no-print fixed inset-0 z-30 bg-black/40 lg:hidden"
         onClick={onCloseMobile}
       />
 
       <aside
-        className={`no-print fixed top-14 left-0 z-30 flex h-[calc(100vh-3.5rem)] w-[300px] shrink-0 flex-col border-r transition-colors lg:sticky ${bgClass}`}
+        className={`no-print fixed top-0 left-0 z-30 flex h-screen w-[300px] shrink-0 flex-col border-r transition-[colors,padding] duration-300 lg:sticky ${
+          headerVisible ? 'pt-14' : 'pt-0'
+        } ${bgClass}`}
       >
         {/* Tab Bar */}
         <div className={`font-book-serif grid grid-cols-2 border-b text-xs font-medium ${borderClass}`}>
