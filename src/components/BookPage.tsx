@@ -177,8 +177,8 @@ export const BookPage: React.FC<BookPageProps> = ({
 
   const medallionClass =
     theme === 'dark'
-      ? 'border-[#574E43] text-[#D4A853]'
-      : 'border-[#C8B99E] text-[#855E22]';
+      ? 'bg-emerald-950/60 border-emerald-800/70 text-[#6EE7B7]'
+      : 'bg-[#EAF2EC] border-[#C9DBD0] text-[#6A9478]';
 
   const progressPct = Math.round((surah.id / totalSurahs) * 100);
   const arabicOnlyBookFlow =
@@ -410,10 +410,14 @@ export const BookPage: React.FC<BookPageProps> = ({
                           }}
                           aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ দেখুন`}
                           title="ক্লিক করে বাংলা অর্থ দেখুন"
-                          className={`font-arabic mx-0.5 inline-flex cursor-pointer items-center justify-center rounded-full border-[1.5px] align-middle leading-none font-bold transition-transform hover:scale-105 hover:ring-1 hover:ring-current print:border-black print:text-black ${
+                          className={`font-arabic mx-0.5 inline-flex cursor-pointer items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
+                            theme === 'dark'
+                              ? 'hover:bg-emerald-900/70'
+                              : 'hover:bg-[#DCEBDF]'
+                          } print:border-black print:bg-transparent print:text-black ${
                             part.ayahAr.length >= 3
-                              ? 'h-[1.16em] min-w-[1.16em] px-[0.24em] text-[0.68em]'
-                              : 'h-[0.98em] min-w-[0.98em] px-[0.14em] text-[0.82em]'
+                              ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
+                              : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
                           } ${medallionClass}`}
                         >
                           {part.ayahAr}
@@ -557,20 +561,24 @@ export const BookPage: React.FC<BookPageProps> = ({
                                 }}
                                 aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ দেখুন`}
                                 title="ক্লিক করে বাংলা অর্থ দেখুন"
-                                className={`font-arabic mx-1 inline-flex cursor-pointer items-center justify-center rounded-full border-[1.5px] align-middle leading-none font-bold transition-transform hover:scale-105 hover:ring-1 hover:ring-current print:border-black print:text-black ${
+                                className={`font-arabic mx-1 inline-flex cursor-pointer items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
+                                  theme === 'dark'
+                                    ? 'hover:bg-emerald-900/70'
+                                    : 'hover:bg-[#DCEBDF]'
+                                } print:border-black print:bg-transparent print:text-black ${
                                   part.ayahAr.length >= 3
-                                    ? 'h-[1.16em] min-w-[1.16em] px-[0.24em] text-[0.68em]'
-                                    : 'h-[0.98em] min-w-[0.98em] px-[0.14em] text-[0.82em]'
+                                    ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
+                                    : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
                                 } ${medallionClass}`}
                               >
                                 {part.ayahAr}
                               </button>
                             ) : (
                               <span
-                                className={`font-arabic mx-1 inline-flex items-center justify-center rounded-full border-[1.5px] align-middle leading-none font-bold print:border-black print:text-black ${
+                                className={`font-arabic mx-1 inline-flex items-center justify-center rounded-full border align-middle leading-none font-normal print:border-black print:bg-transparent print:text-black ${
                                   part.ayahAr.length >= 3
-                                    ? 'h-[1.16em] min-w-[1.16em] px-[0.24em] text-[0.68em]'
-                                    : 'h-[0.98em] min-w-[0.98em] px-[0.14em] text-[0.82em]'
+                                    ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
+                                    : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
                                 } ${medallionClass}`}
                                 title={`আয়াত ${part.ayahAr}`}
                               >
