@@ -410,7 +410,11 @@ export const BookPage: React.FC<BookPageProps> = ({
                           }}
                           aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ দেখুন`}
                           title="ক্লিক করে বাংলা অর্থ দেখুন"
-                          className={`mx-0.5 inline-flex h-[1.35em] min-w-[1.35em] cursor-pointer items-center justify-center rounded-full border px-1 align-middle text-[0.55em] leading-none font-normal transition-transform hover:scale-105 hover:ring-1 hover:ring-current print:border-black print:text-black ${medallionClass}`}
+                          className={`font-arabic mx-0.5 inline-flex cursor-pointer items-center justify-center rounded-full border-[1.5px] align-middle leading-none font-bold transition-transform hover:scale-105 hover:ring-1 hover:ring-current print:border-black print:text-black ${
+                            part.ayahAr.length >= 3
+                              ? 'h-[1.16em] min-w-[1.16em] px-[0.24em] text-[0.68em]'
+                              : 'h-[0.98em] min-w-[0.98em] px-[0.14em] text-[0.82em]'
+                          } ${medallionClass}`}
                         >
                           {part.ayahAr}
                         </button>{' '}
@@ -553,13 +557,21 @@ export const BookPage: React.FC<BookPageProps> = ({
                                 }}
                                 aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ দেখুন`}
                                 title="ক্লিক করে বাংলা অর্থ দেখুন"
-                                className={`mx-1 inline-flex h-[1.35em] min-w-[1.35em] cursor-pointer items-center justify-center rounded-full border px-1 align-middle text-[0.55em] leading-none font-normal transition-transform hover:scale-105 hover:ring-1 hover:ring-current print:border-black print:text-black ${medallionClass}`}
+                                className={`font-arabic mx-1 inline-flex cursor-pointer items-center justify-center rounded-full border-[1.5px] align-middle leading-none font-bold transition-transform hover:scale-105 hover:ring-1 hover:ring-current print:border-black print:text-black ${
+                                  part.ayahAr.length >= 3
+                                    ? 'h-[1.16em] min-w-[1.16em] px-[0.24em] text-[0.68em]'
+                                    : 'h-[0.98em] min-w-[0.98em] px-[0.14em] text-[0.82em]'
+                                } ${medallionClass}`}
                               >
                                 {part.ayahAr}
                               </button>
                             ) : (
                               <span
-                                className={`mx-1 inline-flex h-[1.35em] min-w-[1.35em] items-center justify-center rounded-full border px-1 align-middle text-[0.55em] leading-none font-normal print:border-black print:text-black ${medallionClass}`}
+                                className={`font-arabic mx-1 inline-flex items-center justify-center rounded-full border-[1.5px] align-middle leading-none font-bold print:border-black print:text-black ${
+                                  part.ayahAr.length >= 3
+                                    ? 'h-[1.16em] min-w-[1.16em] px-[0.24em] text-[0.68em]'
+                                    : 'h-[0.98em] min-w-[0.98em] px-[0.14em] text-[0.82em]'
+                                } ${medallionClass}`}
                                 title={`আয়াত ${part.ayahAr}`}
                               >
                                 {part.ayahAr}
