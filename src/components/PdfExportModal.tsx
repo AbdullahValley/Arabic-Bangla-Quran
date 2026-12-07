@@ -14,7 +14,10 @@ import type {
   ThemeMode,
 } from '../types/quran';
 import {
+  calibrateImagePdfSizeMb,
   ensurePdfFontsLoaded,
+  estimateImagePdfSizeMb,
+  estimateVectorPdfSizeMb,
   generateAndDownloadBookPdf,
   paginateBookForPdf,
   PDF_IMAGE_QUALITY_SPECS,
@@ -24,6 +27,10 @@ import {
   type PdfImageQuality,
 } from '../utils/exportBookPdf';
 import { toBengaliDigits } from '../utils/quranMerge';
+
+function formatMbBn(mb: number): string {
+  return toBengaliDigits(mb >= 100 ? String(Math.round(mb)) : mb.toFixed(1));
+}
 
 interface PdfExportModalProps {
   open: boolean;
@@ -68,7 +75,12 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [printNotice, setPrintNotice] = useState<string | null>(null);
+  const [calibratedMbByQuality, setCalibratedMbByQuality] = useState<
+    Partial<Record<PdfImageQuality, number>>
+  >({});
   const abortRef = useRef<AbortController | null>(null);
+  const imageQualityRef = useRef<PdfImageQuality>(imageQuality);
+  imageQualityRef.current = imageQuality;
 
   useEffect(() => {
     if (!open) return;
@@ -109,12 +121,54 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     });
   }, [paginated]);
 
+  useEffect(() => {
+    if (!open || !paginated) {
+      setCalibratedMbByQuality({});
+      return;
+    }
+    setCalibratedMbByQuality({});
+    let active = true;
+    const preferred = imageQualityRef.current;
+    const orderedQualities: PdfImageQuality[] = [
+      preferred,
+      ...QUALITY_OPTIONS.filter((q) => q !== preferred),
+    ];
+
+    void (async () => {
+      for (const qId of orderedQualities) {
+        if (!active) return;
+        const measured = await calibrateImagePdfSizeMb(paginated, qId);
+        if (!active) return;
+        if (measured !== null) {
+          setCalibratedMbByQuality((prev) => ({ ...prev, [qId]: measured }));
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [open, paginated]);
+
   const previewUrl = useMemo(() => {
     if (!paginated) return '';
     const page = paginated.pages[previewIdx] ?? paginated.pages[0];
     if (!page) return '';
     return renderPdfPagePreviewUrl(page, paginated.spec, layout);
   }, [paginated, previewIdx, layout]);
+
+  const getQualityMb = (qId: PdfImageQuality): number | null => {
+    if (!paginated) return null;
+    return (
+      calibratedMbByQuality[qId] ??
+      estimateImagePdfSizeMb(paginated, qId, { includeArabic, includeBengali })
+    );
+  };
+
+  const activeImagePdfMb = getQualityMb(imageQuality);
+  const vectorPdfMb = paginated
+    ? estimateVectorPdfSizeMb(paginated, { includeArabic, includeBengali })
+    : null;
 
   if (!open) return null;
 
@@ -409,6 +463,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                   {QUALITY_OPTIONS.map((qId) => {
                     const qSpec = PDF_IMAGE_QUALITY_SPECS[qId];
                     const selected = imageQuality === qId;
+                    const qMb = getQualityMb(qId);
                     return (
                       <button
                         key={qId}
@@ -436,6 +491,21 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                           }`}
                         >
                           {qSpec.sublabel}
+                        </div>
+                        <div
+                          className={`font-book-serif mt-1.5 text-[11px] font-semibold ${
+                            selected
+                              ? theme === 'dark'
+                                ? 'text-emerald-300'
+                                : 'text-emerald-100'
+                              : theme === 'dark'
+                                ? 'text-emerald-400'
+                                : 'text-[#14532D]'
+                          }`}
+                        >
+                          {qMb !== null
+                            ? `~${formatMbBn(qMb)} মেগাবাইট`
+                            : 'হিসাব হচ্ছে...'}
                         </div>
                       </button>
                     );
@@ -535,7 +605,64 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                   </button>
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
+                  {/* Live File Size & Data Cost Box */}
+                  <div
+                    className={`rounded-md border px-3.5 py-2.5 text-xs ${borderClass} ${
+                      theme === 'dark'
+                        ? 'bg-[#141210]'
+                        : 'bg-[#14532D]/[0.04]'
+                    }`}
+                  >
+                    <div className="font-book-serif mb-1.5 flex items-center justify-between gap-2 font-semibold">
+                      <span>ডাউনলোড ফাইলের আকার ও ডেটা খরচ</span>
+                      <span className={`text-[11px] font-normal ${mutedClass}`}>
+                        {pageSize} · {layout === 'book' ? 'বই ধারা' : 'আয়াত তালিকা'}
+                      </span>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={mutedClass}>
+                          ইমেজ PDF ({PDF_IMAGE_QUALITY_SPECS[imageQuality].label} ·{' '}
+                          {PDF_IMAGE_QUALITY_SPECS[imageQuality].sublabel}):
+                        </span>
+                        <span
+                          className={`font-book-serif font-bold ${
+                            theme === 'dark'
+                              ? 'text-emerald-400'
+                              : 'text-[#14532D]'
+                          }`}
+                        >
+                          {activeImagePdfMb !== null
+                            ? `~${formatMbBn(activeImagePdfMb)} মেগাবাইট`
+                            : 'হিসাব হচ্ছে...'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={mutedClass}>
+                          প্রিন্ট / টেক্সট PDF (কপিযোগ্য):
+                        </span>
+                        <span className="font-book-serif font-bold">
+                          {vectorPdfMb !== null
+                            ? `~${formatMbBn(vectorPdfMb)} মেগাবাইট`
+                            : 'হিসাব হচ্ছে...'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 border-t border-black/10 pt-1 dark:border-white/10">
+                        <span className={mutedClass}>ইন্টারনেট ডেটা খরচ:</span>
+                        <span
+                          className={`font-book-serif font-bold ${
+                            theme === 'dark'
+                              ? 'text-emerald-400'
+                              : 'text-[#14532D]'
+                          }`}
+                        >
+                          ০ মেগাবাইট (ব্রাউজারেই তৈরি হয়)
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
                   <button
                     type="button"
                     disabled={!paginated || isPreparingPrint}
@@ -547,7 +674,12 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                     }`}
                   >
                     <Download className="h-4 w-4" />
-                    <span>{pageSize} ইমেজ PDF ডাউনলোড (.pdf)</span>
+                    <span className="font-book-serif">
+                      {pageSize} ইমেজ PDF ডাউনলোড
+                      {activeImagePdfMb !== null
+                        ? ` (~${formatMbBn(activeImagePdfMb)} MB)`
+                        : ' (.pdf)'}
+                    </span>
                   </button>
 
                   <button
@@ -561,10 +693,14 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                     }`}
                   >
                     <Printer className="h-4 w-4" />
-                    <span>
+                    <span className="font-book-serif">
                       {isPreparingPrint
                         ? `${pageSize} প্রিন্ট / টেক্সট PDF প্রস্তুত হচ্ছে...`
-                        : `${pageSize} প্রিন্ট / টেক্সট PDF (কপিযোগ্য)`}
+                        : `${pageSize} প্রিন্ট / টেক্সট PDF${
+                            vectorPdfMb !== null
+                              ? ` (~${formatMbBn(vectorPdfMb)} MB)`
+                              : ' (কপিযোগ্য)'
+                          }`}
                     </span>
                   </button>
                   <p className={`text-center text-[11px] leading-snug ${mutedClass}`}>
