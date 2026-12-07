@@ -226,7 +226,11 @@ function createTextMeasurer(bodySizePx: number, arabicSizePx: number) {
   const regularFont = `400 ${bodySizePx}px "Noto Serif Bengali", Georgia, serif`;
   const boldFont = `700 ${bodySizePx}px "Noto Serif Bengali", Georgia, serif`;
   const arabicFont = `400 ${arabicSizePx}px "qpc-nastaleeq", "Amiri", serif`;
-  const badgeFont = `400 ${Math.round(arabicSizePx * 0.52 * 10) / 10}px "qpc-nastaleeq", "Amiri", serif`;
+  const badgeFontFamily = `"Amiri", "Traditional Arabic", "Noto Naskh Arabic", "Geeza Pro", serif`;
+  const makeBadgeFont = (labelLen: number) => {
+    const scale = labelLen >= 3 ? 0.58 : 0.72;
+    return `700 ${Math.round(arabicSizePx * scale * 10) / 10}px ${badgeFontFamily}`;
+  };
 
   const regCache = new Map<string, number>();
   const boldCache = new Map<string, number>();
@@ -250,9 +254,10 @@ function createTextMeasurer(bodySizePx: number, arabicSizePx: number) {
   }
 
   function measureArabicBadge(label: string): number {
-    ctx!.font = badgeFont;
+    ctx!.font = makeBadgeFont(label.length);
     const numW = ctx!.measureText(label).width;
-    return Math.max(arabicSizePx * 1.15, numW + arabicSizePx * 0.48);
+    const minCircle = arabicSizePx * 0.96;
+    return Math.max(minCircle, numW + arabicSizePx * 0.28);
   }
 
   return {
@@ -390,6 +395,7 @@ export async function ensurePdfFontsLoaded(): Promise<void> {
       document.fonts.load('400 24px "qpc-nastaleeq"'),
       document.fonts.load('400 18px "qpc-nastaleeq"'),
       document.fonts.load('400 26px "Amiri"'),
+      document.fonts.load('700 26px "Amiri"'),
     ]);
   } catch {
     // Continue even if remote font load times out; fallback serif still works.
@@ -1080,8 +1086,9 @@ function drawArabicLineOnCanvas(
   if (segs.length === 0) return;
 
   const arabicFont = `400 ${arabicSizePx}px "qpc-nastaleeq", "Amiri", serif`;
-  const badgeFont = `400 ${Math.round(arabicSizePx * 0.52 * 10) / 10}px "qpc-nastaleeq", "Amiri", serif`;
+  const badgeFontFamily = `"Amiri", "Traditional Arabic", "Noto Naskh Arabic", "Geeza Pro", serif`;
   const segGap = Math.max(4, arabicSizePx * 0.25);
+  const badgeD = arabicSizePx * 0.96;
 
   ctx.save();
   ctx.direction = 'rtl';
@@ -1098,21 +1105,35 @@ function drawArabicLineOnCanvas(
       cursorX -= seg.width + segGap;
     } else {
       const cx = cursorX - seg.width / 2;
-      const cy = yBaseline - arabicSizePx * 0.22;
-      const r = seg.width * 0.44;
+      const cy = yBaseline - arabicSizePx * 0.24;
+      const r = badgeD / 2;
       ctx.strokeStyle = '#6b5b3e';
-      ctx.lineWidth = 0.85;
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      if (seg.width <= badgeD * 1.06) {
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      } else {
+        const left = cursorX - seg.width;
+        const top = cy - r;
+        ctx.roundRect(left, top, seg.width, badgeD, r);
+      }
       ctx.stroke();
 
+      const scale = seg.label.length >= 3 ? 0.58 : 0.72;
+      const badgeFontPx = Math.round(arabicSizePx * scale * 10) / 10;
       ctx.save();
       ctx.direction = 'ltr';
       ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = badgeFont;
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = `700 ${badgeFontPx}px ${badgeFontFamily}`;
       ctx.fillStyle = '#000000';
-      ctx.fillText(seg.label, cx, cy + 0.5);
+      const tm = ctx.measureText(seg.label);
+      const yOffset =
+        typeof tm.actualBoundingBoxAscent === 'number' &&
+        typeof tm.actualBoundingBoxDescent === 'number'
+          ? (tm.actualBoundingBoxAscent - tm.actualBoundingBoxDescent) / 2
+          : badgeFontPx * 0.25;
+      ctx.fillText(seg.label, cx, cy + yOffset);
       ctx.restore();
 
       cursorX -= seg.width + segGap;
@@ -1878,14 +1899,15 @@ function renderWrappedArabicLineHtml(
   line: WrappedArabicLine,
   arabicSizePx: number
 ): string {
-  const badgeFontPx = Math.round(arabicSizePx * 0.52 * 10) / 10;
+  const badgeD = (arabicSizePx * 0.96).toFixed(1);
   return line.segments
     .map((seg) => {
       if (seg.kind === 'text') {
         return `<span>${escHtml(seg.text)}</span>`;
       }
-      const d = seg.width.toFixed(1);
-      return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${d}px;height:${d}px;border:0.85px solid #6b5b3e;border-radius:9999px;font-size:${badgeFontPx}px;line-height:1;vertical-align:middle;margin:0 2px;box-sizing:border-box;">${escHtml(seg.label)}</span>`;
+      const scale = seg.label.length >= 3 ? 0.58 : 0.72;
+      const badgeFontPx = Math.round(arabicSizePx * scale * 10) / 10;
+      return `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:${badgeD}px;height:${badgeD}px;padding:0 2.5px;border:1px solid #6b5b3e;border-radius:9999px;font-family:'Amiri','Traditional Arabic','Noto Naskh Arabic','Geeza Pro',serif;font-weight:700;font-size:${badgeFontPx}px;line-height:1;vertical-align:middle;margin:0 2px;box-sizing:border-box;">${escHtml(seg.label)}</span>`;
     })
     .join(' ');
 }
@@ -2146,7 +2168,7 @@ function downloadPrintableBookHtml(
   <style>
     @font-face {
       font-family: 'qpc-nastaleeq';
-      src: ${origin ? `url('${origin}/fonts/KFGQPCNastaleeq-Regular.ttf?v=3') format('truetype'), ` : ''}url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.woff2') format('woff2'), url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.ttf') format('truetype');
+      src: ${origin ? `url('${origin}/fonts/KFGQPCNastaleeq-Regular.ttf?v=3') format('truetype'), ` : ''}url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.ttf') format('truetype');
       font-weight: 400;
       font-style: normal;
       font-display: swap;
@@ -2398,4 +2420,85 @@ export async function printBookViaBrowser(
     mode: 'printed',
   };
 }
+
+export function estimateImagePdfSizeMb(
+  paginated: PaginatedBookResult,
+  quality: PdfImageQuality,
+  contentOptions: PdfContentOptions = DEFAULT_PDF_CONTENT_OPTIONS
+): number {
+  const { spec, totalPages } = paginated;
+  const qSpec = PDF_IMAGE_QUALITY_SPECS[quality];
+  const widthPx = (spec.widthMm * qSpec.dpi) / 25.4;
+  const heightPx = (spec.heightMm * qSpec.dpi) / 25.4;
+  const pixelsPerPage = widthPx * heightPx;
+
+  const bytesPerPixel =
+    quality === 'standard' ? 0.085 : quality === 'high' ? 0.095 : 0.105;
+  const contentFactor =
+    contentOptions.includeArabic && contentOptions.includeBengali
+      ? 1.0
+      : contentOptions.includeArabic
+        ? 0.88
+        : 0.94;
+
+  const estimatedBytes =
+    pixelsPerPage * bytesPerPixel * contentFactor * totalPages +
+    totalPages * 512;
+  return Math.max(0.5, estimatedBytes / (1024 * 1024));
+}
+
+export function estimateVectorPdfSizeMb(
+  paginated: PaginatedBookResult,
+  contentOptions: PdfContentOptions = DEFAULT_PDF_CONTENT_OPTIONS
+): number {
+  const fontOverheadMb =
+    contentOptions.includeArabic && contentOptions.includeBengali
+      ? 0.55
+      : contentOptions.includeArabic
+        ? 0.35
+        : 0.4;
+  const perPageMb =
+    contentOptions.includeArabic && contentOptions.includeBengali
+      ? 0.0095
+      : 0.008;
+  return Math.max(0.5, fontOverheadMb + paginated.totalPages * perPageMb);
+}
+
+export async function calibrateImagePdfSizeMb(
+  paginated: PaginatedBookResult,
+  quality: PdfImageQuality
+): Promise<number | null> {
+  if (typeof document === 'undefined' || paginated.pages.length === 0) {
+    return null;
+  }
+  const qSpec = PDF_IMAGE_QUALITY_SPECS[quality];
+  const sampleSpec: PdfSizeSpec = { ...paginated.spec, dpi: qSpec.dpi };
+  const sampleIdx = Math.min(
+    paginated.pages.length - 1,
+    1 + paginated.tocPageCount
+  );
+  const samplePage = paginated.pages[sampleIdx] ?? paginated.pages[0];
+  if (!samplePage) return null;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round((sampleSpec.widthMm * sampleSpec.dpi) / 25.4);
+  canvas.height = Math.round((sampleSpec.heightMm * sampleSpec.dpi) / 25.4);
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) return null;
+
+  try {
+    renderPdfPageToCanvas(ctx, samplePage, sampleSpec, paginated.layout);
+    const blob = await canvasToJpegBlob(canvas, qSpec.jpegQuality);
+    // Dense Surah body sample adjusted slightly (0.93) for cover, TOC, and short chapter-ending pages
+    const estTotalBytes =
+      blob.size * paginated.totalPages * 0.93 + paginated.totalPages * 512;
+    return Math.max(0.5, estTotalBytes / (1024 * 1024));
+  } catch {
+    return null;
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
 
