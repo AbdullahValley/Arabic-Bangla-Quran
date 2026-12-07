@@ -1252,40 +1252,44 @@ export function buildStandaloneBookHtml(
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      height: 0.98em;
-      min-width: 0.98em;
-      padding: 0 0.14em;
+      height: 1.18em;
+      min-width: 1.18em;
+      padding: 0 0.18em;
       border-radius: 999px;
-      border: 1.5px solid #c8b99e;
-      background: transparent;
-      color: var(--gold);
+      border: 1px solid #c9dbd0;
+      background: #eaf2ec;
+      color: #6a9478;
       font-family: 'Amiri', 'Traditional Arabic', 'Noto Naskh Arabic', 'Geeza Pro', serif;
-      font-size: 0.82em;
-      font-weight: 700;
+      font-size: 0.68em;
+      font-weight: 400;
       line-height: 1;
       vertical-align: middle;
       margin: 0 0.2em;
       pointer-events: none;
       cursor: default;
-      transition: transform .15s ease, box-shadow .15s ease;
+      transition: transform .15s ease, background-color .15s ease;
     }
     button.ayah-end-badge.ayah-end-badge-wide {
-      height: 1.16em;
-      min-width: 1.16em;
-      padding: 0 0.24em;
-      font-size: 0.68em;
+      height: 1.38em;
+      min-width: 1.38em;
+      padding: 0 0.26em;
+      font-size: 0.58em;
     }
     body.theme-dark button.ayah-end-badge {
-      border-color: #574e43;
+      background: rgba(2, 44, 34, 0.6);
+      border-color: rgba(6, 95, 70, 0.7);
+      color: #6ee7b7;
     }
     body.hide-bengali button.ayah-end-badge {
       pointer-events: auto;
       cursor: pointer;
     }
     body.hide-bengali button.ayah-end-badge:hover {
-      background: transparent;
-      transform: scale(1.07);
-      box-shadow: 0 0 0 1px currentColor;
+      background: #dcebdf;
+      transform: scale(1.06);
+    }
+    body.theme-dark.hide-bengali button.ayah-end-badge:hover {
+      background: rgba(6, 78, 59, 0.7);
     }
     .ayah-bengali {
       margin-top: 10px;
