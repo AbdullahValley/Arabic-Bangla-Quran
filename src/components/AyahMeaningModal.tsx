@@ -7,7 +7,6 @@ interface AyahMeaningModalProps {
   surah: MergedSurah;
   theme: ThemeMode;
   fontSize: number;
-  arabicFontSize: number;
   isBookmarked: boolean;
   onToggleBookmark: () => void;
   onClose: () => void;
@@ -18,7 +17,6 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
   surah,
   theme,
   fontSize,
-  arabicFontSize,
   isBookmarked,
   onToggleBookmark,
   onClose,
@@ -64,13 +62,6 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
         ? 'border-neutral-200'
         : 'border-[#2B2621]';
 
-  const arabicCardBg =
-    theme === 'paper'
-      ? 'bg-[#F4EEE0]/80 border-[#E7DEC9]'
-      : theme === 'white'
-        ? 'bg-neutral-50 border-neutral-200'
-        : 'bg-[#201C18] border-[#2D2823]';
-
   const goldClass = theme === 'dark' ? 'text-[#D4A853]' : 'text-[#855E22]';
   const accentClass = theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]';
 
@@ -82,10 +73,7 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
         : 'border-[#2D2823] hover:bg-[#24201C]';
 
   const handleCopyMeaning = async () => {
-    const parts: string[] = [];
-    if (ayah.arabicText) parts.push(ayah.arabicText);
-    if (ayah.text) parts.push(`${ayah.displayNumber}. ${ayah.text}`);
-    const formatted = `${parts.join('\n')}\n— সূরা ${surah.name} (${surah.serialBn}:${ayah.displayNumber})`;
+    const formatted = `${ayah.displayNumber}. ${ayah.text}\n— সূরা ${surah.name} (${surah.serialBn}:${ayah.displayNumber})`;
 
     let ok = false;
     try {
@@ -156,23 +144,7 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-          {ayah.arabicText && (
-            <div
-              dir="rtl"
-              lang="ar"
-              className={`font-qpc-nastaleeq quran-text rounded-xl border px-4 py-3 text-right ${arabicCardBg} ${
-                theme === 'dark' ? 'text-[#F5EFE4]' : 'text-[#141210]'
-              }`}
-              style={{
-                fontSize: `${Math.min(34, Math.max(22, arabicFontSize * 0.85))}px`,
-                lineHeight: 2.1,
-              }}
-            >
-              {ayah.arabicText}
-            </div>
-          )}
-
+        <div className="flex-1 overflow-y-auto px-5 py-5">
           <div
             className="font-book-serif text-justify"
             style={{
