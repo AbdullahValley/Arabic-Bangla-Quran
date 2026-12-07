@@ -110,8 +110,10 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
       />
 
       <aside
-        className={`no-print fixed top-0 left-0 z-30 flex h-screen w-[300px] shrink-0 flex-col border-r transition-[colors,padding] duration-300 lg:sticky ${
-          headerVisible ? 'pt-14' : 'pt-0'
+        className={`no-print fixed top-0 left-0 z-30 flex h-screen w-[300px] shrink-0 flex-col border-r transition-[background-color,border-color,padding,top,height] duration-300 lg:sticky lg:pt-0 ${
+          headerVisible
+            ? 'pt-14 lg:top-14 lg:h-[calc(100vh-3.5rem)]'
+            : 'pt-0 lg:top-0 lg:h-screen'
         } ${bgClass}`}
       >
         {/* Tab Bar */}
