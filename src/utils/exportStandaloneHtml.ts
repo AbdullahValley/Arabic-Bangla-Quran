@@ -80,7 +80,7 @@ export function buildStandaloneBookHtml(
               ? v.arabicParts
                   .map(
                     (part) =>
-                      `<span>${escHtml(part.text)}</span> <button type="button" class="ayah-end-badge" data-meaning-btn="1" title="ক্লিক করে বাংলা অর্থ দেখুন" aria-label="আয়াত ${escHtml(part.ayahAr)} এর বাংলা অর্থ দেখুন">${escHtml(part.ayahAr)}</button>`
+                      `<span>${escHtml(part.text)}</span> <button type="button" class="ayah-end-badge${part.ayahAr.length >= 3 ? ' ayah-end-badge-wide' : ''}" data-meaning-btn="1" title="ক্লিক করে বাংলা অর্থ দেখুন" aria-label="আয়াত ${escHtml(part.ayahAr)} এর বাংলা অর্থ দেখুন">${escHtml(part.ayahAr)}</button>`
                   )
                   .join(' ')
               : v.arabicText
@@ -1252,22 +1252,28 @@ export function buildStandaloneBookHtml(
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      height: 1.35em;
-      min-width: 1.35em;
-      padding: 0 0.28em;
+      height: 0.98em;
+      min-width: 0.98em;
+      padding: 0 0.14em;
       border-radius: 999px;
-      border: 1px solid #c8b99e;
+      border: 1.5px solid #c8b99e;
       background: transparent;
       color: var(--gold);
-      font-family: inherit;
-      font-size: 0.55em;
-      font-weight: 400;
+      font-family: 'Amiri', 'Traditional Arabic', 'Noto Naskh Arabic', 'Geeza Pro', serif;
+      font-size: 0.82em;
+      font-weight: 700;
       line-height: 1;
       vertical-align: middle;
-      margin: 0 0.25em;
+      margin: 0 0.2em;
       pointer-events: none;
       cursor: default;
       transition: transform .15s ease, box-shadow .15s ease;
+    }
+    button.ayah-end-badge.ayah-end-badge-wide {
+      height: 1.16em;
+      min-width: 1.16em;
+      padding: 0 0.24em;
+      font-size: 0.68em;
     }
     body.theme-dark button.ayah-end-badge {
       border-color: #574e43;
