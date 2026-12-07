@@ -59,12 +59,12 @@ export default function App() {
 
   const [fontSize, setFontSize] = useState<number>(() => {
     const saved = Number(localStorage.getItem(STORAGE_FONT));
-    return saved >= 15 && saved <= 28 ? saved : 19;
+    return saved >= 15 && saved <= 40 ? saved : 19;
   });
 
   const [arabicFontSize, setArabicFontSize] = useState<number>(() => {
     const saved = Number(localStorage.getItem(STORAGE_ARABIC_FONT));
-    return saved >= 20 && saved <= 48 ? saved : 30;
+    return saved >= 20 && saved <= 60 ? saved : 30;
   });
 
   const [showArabic, setShowArabic] = useState<boolean>(() => {
