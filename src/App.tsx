@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioControllerModal } from './components/AudioControllerModal';
 import { AudioMiniPlayer } from './components/AudioMiniPlayer';
 import { BookPage } from './components/BookPage';
+import { OfflineHtmlModal } from './components/OfflineHtmlModal';
 import { PdfExportModal } from './components/PdfExportModal';
 import { SurahIndex } from './components/SurahIndex';
 import { SurahSidebar } from './components/SurahSidebar';
@@ -18,13 +19,29 @@ import { downloadStandaloneBookHtml } from './utils/exportStandaloneHtml';
 import { loadDefaultMergedQuran } from './utils/quranMerge';
 
 const STORAGE_SURAH = 'quran_book_last_surah_v1';
-const STORAGE_THEME = 'quran_book_theme_v1';
-const STORAGE_FONT = 'quran_book_font_v1';
-const STORAGE_ARABIC_FONT = 'quran_book_arabic_font_v1';
+const STORAGE_THEME = 'quran_book_theme_v2';
+const STORAGE_FONT = 'quran_book_font_v2';
+const STORAGE_ARABIC_FONT = 'quran_book_arabic_font_v2';
 const STORAGE_SHOW_ARABIC = 'quran_book_show_arabic_v1';
 const STORAGE_SHOW_BENGALI = 'quran_book_show_bengali_v1';
 const STORAGE_LAYOUT = 'quran_book_layout_v2';
 const STORAGE_BOOKMARKS = 'quran_book_bookmarks_v1';
+
+function getDefaultBangladeshTheme(): ThemeMode {
+  try {
+    const hourStr = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Dhaka',
+      hour: 'numeric',
+      hour12: false,
+    }).format(new Date());
+    const hour = Number(hourStr) % 24;
+    return hour >= 7 && hour < 19 ? 'paper' : 'dark';
+  } catch {
+    const now = new Date();
+    const dhakaHour = (now.getUTCHours() + 6) % 24;
+    return dhakaHour >= 7 && dhakaHour < 19 ? 'paper' : 'dark';
+  }
+}
 
 export default function App() {
   const [surahs, setSurahs] = useState<MergedSurah[]>([]);
@@ -32,6 +49,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
+  const [offlineHtmlModalOpen, setOfflineHtmlModalOpen] = useState(false);
   const [audioModalOpen, setAudioModalOpen] = useState(false);
   const [headerVisible, setHeaderVisible] = useState(true);
   const lastScrollYRef = useRef(0);
@@ -53,17 +71,17 @@ export default function App() {
     if (saved === 'paper' || saved === 'white' || saved === 'dark') {
       return saved;
     }
-    return 'paper';
+    return getDefaultBangladeshTheme();
   });
 
   const [fontSize, setFontSize] = useState<number>(() => {
     const saved = Number(localStorage.getItem(STORAGE_FONT));
-    return saved >= 15 && saved <= 40 ? saved : 19;
+    return saved >= 15 && saved <= 40 ? saved : 30;
   });
 
   const [arabicFontSize, setArabicFontSize] = useState<number>(() => {
     const saved = Number(localStorage.getItem(STORAGE_ARABIC_FONT));
-    return saved >= 20 && saved <= 60 ? saved : 30;
+    return saved >= 20 && saved <= 60 ? saved : 40;
   });
 
   const [showArabic, setShowArabic] = useState<boolean>(() => {
@@ -119,8 +137,12 @@ export default function App() {
     } else {
       root.classList.remove('dark');
     }
-    localStorage.setItem(STORAGE_THEME, theme);
   }, [theme]);
+
+  const handleChangeTheme = useCallback((nextTheme: ThemeMode) => {
+    setTheme(nextTheme);
+    localStorage.setItem(STORAGE_THEME, nextTheme);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_FONT, String(fontSize));
@@ -276,17 +298,18 @@ export default function App() {
     );
   }, []);
 
-  const handleDownloadHtml = useCallback(() => {
+  const handleConfirmDownloadHtml = useCallback(async () => {
     if (surahs.length === 0) return;
-    void downloadStandaloneBookHtml(surahs, {
+    await downloadStandaloneBookHtml(surahs, {
       initialShowArabic: showArabic,
       initialShowBengali: showBengali,
       initialArabicFontSize: arabicFontSize,
       initialBengaliFontSize: fontSize,
+      initialReadingLayout: readingLayout,
     });
     setNotice('একক HTML বই (Mukhtasar-Bangla-Quran.html) ডাউনলোড শুরু হয়েছে।');
     setTimeout(() => setNotice(null), 3500);
-  }, [surahs, showArabic, showBengali, arabicFontSize, fontSize]);
+  }, [surahs, showArabic, showBengali, arabicFontSize, fontSize, readingLayout]);
 
   const deskClass =
     theme === 'paper'
@@ -307,7 +330,7 @@ export default function App() {
           setActiveView('index');
         }}
         theme={theme}
-        onChangeTheme={setTheme}
+        onChangeTheme={handleChangeTheme}
         fontSize={fontSize}
         onChangeFontSize={setFontSize}
         arabicFontSize={arabicFontSize}
@@ -318,7 +341,7 @@ export default function App() {
         onToggleBengali={() => setShowBengali((prev) => !prev)}
         readingLayout={readingLayout}
         onChangeLayout={setReadingLayout}
-        onDownloadHtml={handleDownloadHtml}
+        onDownloadHtml={() => setOfflineHtmlModalOpen(true)}
         onOpenPdfModal={() => setPdfModalOpen(true)}
         canDownload={!loading && surahs.length > 0}
         bookmarkCount={bookmarks.length}
@@ -395,7 +418,7 @@ export default function App() {
               surahs={surahs}
               lastReadSurahId={currentSurahId}
               onSelectSurah={(id) => handleSelectSurah(id)}
-              onDownloadHtml={handleDownloadHtml}
+              onDownloadHtml={() => setOfflineHtmlModalOpen(true)}
               onOpenPdfModal={() => setPdfModalOpen(true)}
               theme={theme}
             />
@@ -477,6 +500,18 @@ export default function App() {
           setNotice(msg);
           setTimeout(() => setNotice(null), 4000);
         }}
+      />
+
+      <OfflineHtmlModal
+        open={offlineHtmlModalOpen}
+        onClose={() => setOfflineHtmlModalOpen(false)}
+        onConfirmDownload={handleConfirmDownloadHtml}
+        theme={theme}
+        showArabic={showArabic}
+        showBengali={showBengali}
+        readingLayout={readingLayout}
+        arabicFontSize={arabicFontSize}
+        fontSize={fontSize}
       />
     </div>
   );

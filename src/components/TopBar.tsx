@@ -207,7 +207,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onOpenBookmarks}
             title="সংরক্ষিত আয়াতসমূহ দেখুন"
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:text-sm ${btnBorderClass}`}
+            className={`font-book-serif inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:text-sm ${btnBorderClass}`}
           >
             <Bookmark className="h-3.5 w-3.5" />
             <span>সংরক্ষিত</span>
@@ -471,7 +471,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     onOpenBookmarks();
                     setMobileMenuOpen(false);
                   }}
-                  className={`flex w-full items-center justify-center gap-1.5 rounded border py-2 text-xs font-medium transition-colors ${btnBorderClass}`}
+                  className={`font-book-serif flex w-full items-center justify-center gap-1.5 rounded border py-2 text-xs font-medium transition-colors ${btnBorderClass}`}
                 >
                   <Bookmark className="h-3.5 w-3.5" />
                   <span>সংরক্ষিত ({bookmarkCount})</span>

@@ -237,7 +237,7 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
                         }}
                         className={`w-full rounded-md px-2.5 py-2 text-left transition-colors ${hoverClass}`}
                       >
-                        <div className="flex items-center justify-between text-xs font-semibold">
+                        <div className="font-book-serif flex items-center justify-between text-xs font-semibold">
                           <span>
                             {match.surahSerialBn}. {match.surahName}
                           </span>
@@ -282,7 +282,7 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
                           onSelectSurah(bm.suraId, bm.ayah);
                           onCloseMobile();
                         }}
-                        className="text-left text-xs font-semibold hover:underline"
+                        className="font-book-serif text-left text-xs font-semibold hover:underline"
                       >
                         {bm.surahName} · আয়াত {bm.displayNumber}
                       </button>

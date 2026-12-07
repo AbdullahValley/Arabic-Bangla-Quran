@@ -1,4 +1,4 @@
-import type { MergedSurah } from '../types/quran';
+import type { MergedSurah, ReadingLayout } from '../types/quran';
 
 function escHtml(input: string): string {
   return String(input)
@@ -21,6 +21,7 @@ export interface StandaloneHtmlOptions {
   initialShowBengali?: boolean;
   initialArabicFontSize?: number;
   initialBengaliFontSize?: number;
+  initialReadingLayout?: ReadingLayout;
 }
 
 export function buildStandaloneBookHtml(
@@ -29,11 +30,12 @@ export function buildStandaloneBookHtml(
 ): string {
   const initShowArabic = options.initialShowArabic !== false;
   const initShowBengali = options.initialShowBengali !== false;
-  const initArabicFont = options.initialArabicFontSize ?? 30;
-  const initBengaliFont = options.initialBengaliFontSize ?? 19;
+  const initArabicFont = options.initialArabicFontSize ?? 40;
+  const initBengaliFont = options.initialBengaliFontSize ?? 30;
+  const initLayout: ReadingLayout = options.initialReadingLayout === 'book' ? 'book' : 'verse';
   const nastaleeqSrcCss = options.nastaleeqFontDataUrl
     ? `url('${options.nastaleeqFontDataUrl}') format('truetype'), url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.ttf') format('truetype')`
-    : `url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.woff2') format('woff2'), url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.ttf') format('truetype')`;
+    : `url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.ttf') format('truetype')`;
 
   const sidebarItemsHtml = surahs
     .map(
@@ -78,7 +80,7 @@ export function buildStandaloneBookHtml(
               ? v.arabicParts
                   .map(
                     (part) =>
-                      `<span>${escHtml(part.text)}</span> <span class="ayah-end-badge" title="আয়াত ${escHtml(part.ayahAr)}">${escHtml(part.ayahAr)}</span>`
+                      `<span>${escHtml(part.text)}</span> <button type="button" class="ayah-end-badge" data-meaning-btn="1" title="ক্লিক করে বাংলা অর্থ দেখুন" aria-label="আয়াত ${escHtml(part.ayahAr)} এর বাংলা অর্থ দেখুন">${escHtml(part.ayahAr)}</button>`
                   )
                   .join(' ')
               : v.arabicText
@@ -138,13 +140,13 @@ export function buildStandaloneBookHtml(
   const inlineScript = String.raw`
     (function() {
       var STORAGE_SURAH = 'alquran_book_last_surah';
-      var STORAGE_THEME = 'alquran_book_theme';
-      var STORAGE_FONT = 'alquran_book_font';
-      var STORAGE_ARABIC_FONT = 'alquran_book_arabic_font';
+      var STORAGE_THEME = 'alquran_book_theme_v2';
+      var STORAGE_FONT = 'alquran_book_font_v2';
+      var STORAGE_ARABIC_FONT = 'alquran_book_arabic_font_v2';
       var STORAGE_SHOW_ARABIC = 'alquran_book_show_arabic';
       var STORAGE_SHOW_BENGALI = 'alquran_book_show_bengali';
       var STORAGE_MARKS = 'alquran_book_bookmarks';
-      var STORAGE_LAYOUT = 'alquran_book_layout_v2';
+      var STORAGE_LAYOUT = 'alquran_book_layout_v3';
 
       function safeGet(key, fallback) {
         try {
@@ -161,18 +163,35 @@ export function buildStandaloneBookHtml(
         } catch (e) {}
       }
 
+      function getBdDefaultTheme() {
+        try {
+          var hStr = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'Asia/Dhaka',
+            hour: 'numeric',
+            hour12: false
+          }).format(new Date());
+          var h = Number(hStr) % 24;
+          return h >= 7 && h < 19 ? 'paper' : 'dark';
+        } catch (e) {
+          var d = new Date();
+          var dh = (d.getUTCHours() + 6) % 24;
+          return dh >= 7 && dh < 19 ? 'paper' : 'dark';
+        }
+      }
+
       var totalSurahs = document.querySelectorAll('.surah-chapter').length || 114;
       var currentSurahId = Number(safeGet(STORAGE_SURAH, '1')) || 1;
       if (currentSurahId < 1 || currentSurahId > totalSurahs) currentSurahId = 1;
 
       var viewMode = 'reader';
       var showAllSurahs = false;
-      var readingLayout = safeGet(STORAGE_LAYOUT, 'verse') === 'book' ? 'book' : 'verse';
+      var readingLayout = safeGet(STORAGE_LAYOUT, '${initLayout}') === 'book' ? 'book' : 'verse';
       var fontSize = Number(safeGet(STORAGE_FONT, '${initBengaliFont}')) || ${initBengaliFont};
       var arabicFontSize = Number(safeGet(STORAGE_ARABIC_FONT, '${initArabicFont}')) || ${initArabicFont};
       var showArabic = safeGet(STORAGE_SHOW_ARABIC, '${initShowArabic ? 'true' : 'false'}') !== 'false';
       var showBengali = safeGet(STORAGE_SHOW_BENGALI, '${initShowBengali ? 'true' : 'false'}') !== 'false';
-      var theme = safeGet(STORAGE_THEME, 'paper');
+      var savedTheme = safeGet(STORAGE_THEME, '');
+      var theme = (savedTheme === 'paper' || savedTheme === 'white' || savedTheme === 'dark') ? savedTheme : getBdDefaultTheme();
       var bookmarks = {};
       try {
         bookmarks = JSON.parse(safeGet(STORAGE_MARKS, '{}')) || {};
@@ -196,6 +215,15 @@ export function buildStandaloneBookHtml(
       var mobileMenuBtn = document.getElementById('mobileMenuBtn');
       var toggleArabicBtn = document.getElementById('toggleArabic');
       var toggleBengaliBtn = document.getElementById('toggleBengali');
+      var meaningModal = document.getElementById('meaningModal');
+      var meaningModalTitle = document.getElementById('meaningModalTitle');
+      var meaningAyahNum = document.getElementById('meaningAyahNum');
+      var meaningAyahText = document.getElementById('meaningAyahText');
+      var meaningBookmarkBtn = document.getElementById('meaningBookmarkBtn');
+      var meaningCopyBtn = document.getElementById('meaningCopyBtn');
+      var meaningCloseX = document.getElementById('meaningCloseX');
+      var meaningCloseBtn = document.getElementById('meaningCloseBtn');
+      var activeMeaning = null;
       var sidebarTab = 'surahs';
       var indexFilterType = 'all';
       var indexSearchInput = document.getElementById('indexSearchInput');
@@ -216,12 +244,12 @@ export function buildStandaloneBookHtml(
         });
       }
 
-      function applyTheme(next) {
+      function applyTheme(next, persistManual) {
         theme = next;
         document.body.classList.remove('theme-white', 'theme-dark');
         if (next === 'white') document.body.classList.add('theme-white');
         if (next === 'dark') document.body.classList.add('theme-dark');
-        safeSet(STORAGE_THEME, next);
+        if (persistManual) safeSet(STORAGE_THEME, next);
         var keys = ['Paper', 'White', 'Dark'];
         for (var i = 0; i < keys.length; i++) {
           var btn = document.getElementById('theme' + keys[i]);
@@ -241,9 +269,42 @@ export function buildStandaloneBookHtml(
         safeSet(STORAGE_ARABIC_FONT, String(arabicFontSize));
       }
 
+      function syncMeaningBookmarkBtn() {
+        if (!meaningBookmarkBtn || !activeMeaning) return;
+        var isSaved = !!bookmarks[activeMeaning.key];
+        meaningBookmarkBtn.classList.toggle('saved', isSaved);
+        meaningBookmarkBtn.textContent = isSaved ? '★ সংরক্ষিত' : '☆ সংরক্ষণ করুন';
+      }
+
+      function closeMeaningModal() {
+        activeMeaning = null;
+        if (meaningModal) meaningModal.classList.add('is-hidden');
+      }
+
+      function openMeaningModalFromItem(item) {
+        if (!item || !meaningModal) return;
+        var key = item.getAttribute('data-ayah-key') || '';
+        var sName = item.getAttribute('data-surah-name') || '';
+        var sSerial = item.getAttribute('data-surah-serial') || '';
+        var aNum = item.getAttribute('data-ayah-num') || '';
+        var vEl = item.querySelector('.verse-text');
+        var bnText = vEl ? vEl.textContent.trim() : '';
+        activeMeaning = { key: key, sName: sName, sSerial: sSerial, aNum: aNum, bnText: bnText };
+        if (meaningModalTitle) meaningModalTitle.textContent = 'সূরা ' + sName + ' · আয়াত ' + aNum;
+        if (meaningAyahNum) meaningAyahNum.textContent = aNum + '.';
+        if (meaningAyahText) meaningAyahText.textContent = bnText;
+        if (meaningCopyBtn) {
+          meaningCopyBtn.textContent = 'কপি করুন';
+          meaningCopyBtn.classList.remove('copied');
+        }
+        syncMeaningBookmarkBtn();
+        meaningModal.classList.remove('is-hidden');
+      }
+
       function applyVisibility() {
         document.body.classList.toggle('hide-arabic', !showArabic);
         document.body.classList.toggle('hide-bengali', !showBengali);
+        if (showBengali) closeMeaningModal();
         if (toggleArabicBtn) {
           toggleArabicBtn.classList.toggle('active', showArabic);
           toggleArabicBtn.textContent = showArabic ? 'আরবি ✓' : 'আরবি';
@@ -355,6 +416,7 @@ export function buildStandaloneBookHtml(
           btn.classList.toggle('saved', saved);
           btn.textContent = saved ? '★ সংরক্ষিত' : '☆';
         }
+        syncMeaningBookmarkBtn();
         renderBookmarksPanel();
       }
 
@@ -367,6 +429,8 @@ export function buildStandaloneBookHtml(
       }
 
       function showIndex() {
+        document.body.classList.remove('topbar-hidden');
+        closeMeaningModal();
         viewMode = 'index';
         showAllSurahs = false;
         indexSection.classList.remove('is-hidden');
@@ -379,6 +443,8 @@ export function buildStandaloneBookHtml(
       }
 
       function showAllMode() {
+        document.body.classList.remove('topbar-hidden');
+        closeMeaningModal();
         viewMode = 'reader';
         showAllSurahs = true;
         indexSection.classList.add('is-hidden');
@@ -394,6 +460,8 @@ export function buildStandaloneBookHtml(
       }
 
       function showSurah(id) {
+        document.body.classList.remove('topbar-hidden');
+        closeMeaningModal();
         viewMode = 'reader';
         showAllSurahs = false;
         if (id < 1 || id > totalSurahs) id = 1;
@@ -469,6 +537,14 @@ export function buildStandaloneBookHtml(
       document.body.addEventListener('click', function(e) {
         var target = e.target;
         if (!target || !target.closest) return;
+
+        var meaningBtn = target.closest('[data-meaning-btn]');
+        if (meaningBtn && !showBengali) {
+          e.stopPropagation();
+          var mItem = meaningBtn.closest('.ayah-item');
+          openMeaningModalFromItem(mItem);
+          return;
+        }
 
         var navBtn = target.closest('[data-surah-nav]');
         if (navBtn) {
@@ -663,14 +739,54 @@ export function buildStandaloneBookHtml(
       document.getElementById('fontPlus').addEventListener('click', function() {
         applyFont(fontSize + 1);
       });
+      if (meaningModal) {
+        meaningModal.addEventListener('click', function(e) {
+          if (e.target === meaningModal) closeMeaningModal();
+        });
+      }
+      if (meaningCloseX) {
+        meaningCloseX.addEventListener('click', closeMeaningModal);
+      }
+      if (meaningCloseBtn) {
+        meaningCloseBtn.addEventListener('click', closeMeaningModal);
+      }
+      if (meaningBookmarkBtn) {
+        meaningBookmarkBtn.addEventListener('click', function() {
+          if (!activeMeaning || !activeMeaning.key) return;
+          if (bookmarks[activeMeaning.key]) {
+            delete bookmarks[activeMeaning.key];
+          } else {
+            bookmarks[activeMeaning.key] = true;
+          }
+          safeSet(STORAGE_MARKS, JSON.stringify(bookmarks));
+          syncBookmarksUI();
+        });
+      }
+      if (meaningCopyBtn) {
+        meaningCopyBtn.addEventListener('click', function() {
+          if (!activeMeaning) return;
+          var formatted = activeMeaning.aNum + '. ' + activeMeaning.bnText + '\n— সূরা ' + activeMeaning.sName + ' (' + activeMeaning.sSerial + ':' + activeMeaning.aNum + ')';
+          copyText(formatted, function() {
+            meaningCopyBtn.textContent = '✓ কপি হয়েছে';
+            meaningCopyBtn.classList.add('copied');
+            setTimeout(function() {
+              if (meaningCopyBtn) {
+                meaningCopyBtn.textContent = 'কপি করুন';
+                meaningCopyBtn.classList.remove('copied');
+              }
+            }, 1600);
+          });
+        });
+      }
+
       document.getElementById('themePaper').addEventListener('click', function() {
-        applyTheme('paper');
+        applyTheme('paper', true);
       });
       document.getElementById('themeWhite').addEventListener('click', function() {
-        applyTheme('white');
+        applyTheme('white', true);
       });
       document.getElementById('themeDark').addEventListener('click', function() {
-        applyTheme('dark');
+        applyTheme('dark', true);
       });
       searchInput.addEventListener('input', function() {
         filterSidebar(searchInput.value);
@@ -690,13 +806,40 @@ export function buildStandaloneBookHtml(
         });
       }
 
+      var lastScrollY = window.scrollY || 0;
+      window.addEventListener('scroll', function() {
+        var y = window.scrollY || 0;
+        if (controlsPanel && controlsPanel.classList.contains('mobile-open')) {
+          document.body.classList.remove('topbar-hidden');
+          lastScrollY = y;
+          return;
+        }
+        if (y <= 32) {
+          document.body.classList.remove('topbar-hidden');
+          lastScrollY = y;
+          return;
+        }
+        var delta = y - lastScrollY;
+        if (delta > 10) {
+          document.body.classList.add('topbar-hidden');
+          lastScrollY = y;
+        } else if (delta < -8) {
+          document.body.classList.remove('topbar-hidden');
+          lastScrollY = y;
+        }
+      }, { passive: true });
+
       document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && meaningModal && !meaningModal.classList.contains('is-hidden')) {
+          closeMeaningModal();
+          return;
+        }
         if (document.activeElement === searchInput || document.activeElement === indexSearchInput || viewMode !== 'reader' || showAllSurahs) return;
         if (e.key === 'ArrowRight' && currentSurahId < totalSurahs) showSurah(currentSurahId + 1);
         if (e.key === 'ArrowLeft' && currentSurahId > 1) showSurah(currentSurahId - 1);
       });
 
-      applyTheme(theme);
+      applyTheme(theme, false);
       applyFont(fontSize);
       applyArabicFont(arabicFontSize);
       applyVisibility();
@@ -783,6 +926,10 @@ export function buildStandaloneBookHtml(
       justify-content: space-between;
       padding: 0 16px;
       gap: 12px;
+      transition: transform .28s ease-out;
+    }
+    body.topbar-hidden .topbar {
+      transform: translateY(-100%);
     }
     .brand-group {
       display: flex;
@@ -844,6 +991,11 @@ export function buildStandaloneBookHtml(
       top: 56px;
       display: flex;
       flex-direction: column;
+      transition: top .28s ease-out, height .28s ease-out;
+    }
+    body.topbar-hidden .sidebar {
+      top: 0;
+      height: 100vh;
     }
     .sidebar.hidden { display: none; }
     .sidebar-tabs {
@@ -1095,7 +1247,7 @@ export function buildStandaloneBookHtml(
       line-height: 2.25;
       color: var(--ink);
     }
-    .ayah-end-badge {
+    button.ayah-end-badge {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -1104,14 +1256,29 @@ export function buildStandaloneBookHtml(
       padding: 0 0.28em;
       border-radius: 999px;
       border: 1px solid #c8b99e;
+      background: transparent;
       color: var(--gold);
+      font-family: inherit;
       font-size: 0.55em;
+      font-weight: 400;
       line-height: 1;
       vertical-align: middle;
       margin: 0 0.25em;
+      pointer-events: none;
+      cursor: default;
+      transition: transform .15s ease, box-shadow .15s ease;
     }
-    body.theme-dark .ayah-end-badge {
+    body.theme-dark button.ayah-end-badge {
       border-color: #574e43;
+    }
+    body.hide-bengali button.ayah-end-badge {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    body.hide-bengali button.ayah-end-badge:hover {
+      background: transparent;
+      transform: scale(1.07);
+      box-shadow: 0 0 0 1px currentColor;
     }
     .ayah-bengali {
       margin-top: 10px;
@@ -1380,8 +1547,142 @@ export function buildStandaloneBookHtml(
       .book-page { padding: 24px 18px 32px; }
       .surah-title { font-size: 26px; }
     }
+    .meaning-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(2px);
+    }
+    @media (min-width: 640px) {
+      .meaning-modal-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+    .meaning-modal-card {
+      font-family: 'Noto Serif Bengali', Georgia, serif;
+      display: flex;
+      flex-direction: column;
+      max-height: 88vh;
+      width: 100%;
+      max-width: 520px;
+      overflow: hidden;
+      background: var(--page);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 16px 16px 0 0;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+    }
+    @media (min-width: 640px) {
+      .meaning-modal-card {
+        border-radius: 16px;
+      }
+    }
+    .meaning-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    .meaning-modal-head-text {
+      min-width: 0;
+    }
+    .meaning-modal-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .meaning-modal-sub {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .meaning-close-x {
+      border: none;
+      border-radius: 999px;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .meaning-modal-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      font-size: clamp(16px, var(--font-size), 22px);
+      line-height: 1.9;
+      text-align: justify;
+    }
+    .meaning-ayah-num {
+      font-weight: 700;
+      color: var(--gold);
+      margin-right: 8px;
+    }
+    .meaning-modal-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 14px 20px;
+      border-top: 1px solid var(--line);
+    }
+    .meaning-foot-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .meaning-sec-btn {
+      font-family: 'Noto Serif Bengali', Georgia, serif;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .meaning-sec-btn.saved {
+      color: var(--gold);
+      font-weight: 700;
+    }
+    .meaning-sec-btn.copied {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .meaning-primary-btn {
+      font-family: 'Noto Serif Bengali', Georgia, serif;
+      border-radius: 999px;
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #1f6b3b;
+      border-color: #1f6b3b;
+      color: #ffffff;
+    }
+    .meaning-primary-btn:hover {
+      background: #16532d;
+    }
+    body.theme-dark .meaning-primary-btn {
+      background: #059669;
+      border-color: #059669;
+      color: #ffffff;
+    }
+    #openBookmarksBtn, .bookmark-btn {
+      font-family: 'Noto Serif Bengali', Georgia, serif;
+    }
     @media print {
-      .topbar, .sidebar, .book-footer, .bookmark-btn, .copy-btn, .arabic-only-meta { display: none !important; }
+      .topbar, .sidebar, .book-footer, .bookmark-btn, .copy-btn, .arabic-only-meta, .meaning-modal-backdrop { display: none !important; }
       body { background: #ffffff !important; color: #000000 !important; }
       .main { padding: 0; }
       .book-page { box-shadow: none; border: none; background: #ffffff !important; max-width: 100%; padding: 0; }
@@ -1468,6 +1769,29 @@ export function buildStandaloneBookHtml(
         </div>
       </article>
     </main>
+  </div>
+
+  <div id="meaningModal" class="meaning-modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="meaningModalTitle">
+    <div class="meaning-modal-card">
+      <div class="meaning-modal-head">
+        <div class="meaning-modal-head-text">
+          <h2 id="meaningModalTitle" class="meaning-modal-title"></h2>
+          <div class="meaning-modal-sub">বাংলা অনুবাদ ও তাফসীর</div>
+        </div>
+        <button type="button" id="meaningCloseX" class="meaning-close-x" aria-label="বন্ধ করুন">✕</button>
+      </div>
+      <div class="meaning-modal-body">
+        <span id="meaningAyahNum" class="meaning-ayah-num"></span>
+        <span id="meaningAyahText"></span>
+      </div>
+      <div class="meaning-modal-foot">
+        <div class="meaning-foot-left">
+          <button type="button" id="meaningBookmarkBtn" class="meaning-sec-btn">☆ সংরক্ষণ করুন</button>
+          <button type="button" id="meaningCopyBtn" class="meaning-sec-btn">কপি করুন</button>
+        </div>
+        <button type="button" id="meaningCloseBtn" class="meaning-primary-btn">বন্ধ করুন</button>
+      </div>
+    </div>
   </div>
 
   <script>${inlineScript}</script>

@@ -101,7 +101,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
             <button
               type="button"
               onClick={() => onSelectSurah(lastReadSurah.id)}
-              className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors ${
+              className={`font-book-serif inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors ${
                 theme === 'dark'
                   ? 'bg-emerald-600 text-white hover:bg-emerald-500'
                   : 'bg-[#14532D] text-white hover:bg-[#166534]'
