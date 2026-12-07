@@ -337,7 +337,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        onChangeArabicFontSize(Math.min(48, arabicFontSize + 2))
+                        onChangeArabicFontSize(Math.min(60, arabicFontSize + 2))
                       }
                       aria-label="আরবি লেখার আকার বড় করুন"
                       className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
@@ -369,7 +369,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        onChangeFontSize(Math.min(28, fontSize + 1))
+                        onChangeFontSize(Math.min(40, fontSize + 1))
                       }
                       aria-label="বাংলা লেখার আকার বড় করুন"
                       className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
@@ -657,7 +657,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      onChangeArabicFontSize(Math.min(48, arabicFontSize + 2))
+                      onChangeArabicFontSize(Math.min(60, arabicFontSize + 2))
                     }
                     className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
                   >
@@ -686,7 +686,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      onChangeFontSize(Math.min(28, fontSize + 1))
+                      onChangeFontSize(Math.min(40, fontSize + 1))
                     }
                     className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
                   >
