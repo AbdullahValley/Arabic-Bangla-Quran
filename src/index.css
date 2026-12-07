@@ -13,7 +13,7 @@
   :root {
     --font-serif-bn: "Noto Serif Bengali", Georgia, serif;
     --font-sans-bn: "Hind Siliguri", system-ui, -apple-system, sans-serif;
-    --font-arabic: "Amiri", "Traditional Arabic", serif;
+    --font-arabic: "Amiri", "Traditional Arabic", "Noto Naskh Arabic", "Geeza Pro", serif;
     --font-qpc-nastaleeq: "qpc-nastaleeq", "Amiri", "Traditional Arabic", serif;
   }
 
