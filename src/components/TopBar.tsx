@@ -13,7 +13,6 @@ import {
   Plus,
   SlidersHorizontal,
   Sun,
-  Upload,
 } from 'lucide-react';
 import type {
   ActiveView,
@@ -46,9 +45,6 @@ interface TopBarProps {
   canDownload: boolean;
   bookmarkCount: number;
   onOpenBookmarks: () => void;
-  onUploadJsonFiles: (files: FileList) => void;
-  isCustomData: boolean;
-  onResetDefaultData: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -74,15 +70,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   canDownload,
   bookmarkCount,
   onOpenBookmarks,
-  onUploadJsonFiles,
-  isCustomData,
-  onResetDefaultData,
 }) => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -420,51 +412,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                     </button>
                   </div>
                 </div>
-
-                {/* Custom JSON Upload Option */}
-                <div
-                  className={`border-t pt-3 ${
-                    theme === 'dark'
-                      ? 'border-[#2D2823]'
-                      : theme === 'white'
-                        ? 'border-neutral-200'
-                        : 'border-[#E2D8C5]'
-                  }`}
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".json,application/json"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files.length > 0) {
-                        onUploadJsonFiles(e.target.files);
-                        setSettingsOpen(false);
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className={`flex w-full items-center justify-center gap-1.5 rounded border py-1.5 text-xs font-medium transition-colors ${btnBorderClass}`}
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    নতুন জেসন ফাইল মার্জ করুন
-                  </button>
-                  {isCustomData && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onResetDefaultData();
-                        setSettingsOpen(false);
-                      }}
-                      className={`mt-2 w-full text-center text-xs underline ${mutedClass}`}
-                    >
-                      মূল ডেটাসেটে ফিরে যান
-                    </button>
-                  )}
-                </div>
               </div>
             )}
           </div>
@@ -480,7 +427,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             }`}
           >
             <Download className="h-3.5 w-3.5" />
-            <span>HTML বই ডাউনলোড</span>
+            <span>অফলাইন ডাউনলোড</span>
           </button>
 
           <button
@@ -511,7 +458,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <div
               className={`toc-scroll absolute right-0 mt-2 max-h-[calc(100vh-4.5rem)] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-md border p-4 shadow-xl ${popoverSurface}`}
             >
-              <div className="mb-4 grid grid-cols-1 gap-2">
+              <div className="mb-4">
                 <button
                   type="button"
                   onClick={() => {
@@ -522,36 +469,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                 >
                   <Bookmark className="h-3.5 w-3.5" />
                   <span>সংরক্ষিত ({bookmarkCount})</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onDownloadHtml();
-                    setMobileMenuOpen(false);
-                  }}
-                  disabled={!canDownload}
-                  className={`flex w-full items-center justify-center gap-1.5 rounded py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                    theme === 'dark'
-                      ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                      : 'bg-[#14532D] text-white hover:bg-[#166534]'
-                  }`}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>HTML বই ডাউনলোড</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenPdfModal();
-                    setMobileMenuOpen(false);
-                  }}
-                  disabled={!canDownload}
-                  className={`flex w-full items-center justify-center gap-1.5 rounded border py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${btnBorderClass}`}
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  <span>PDF ডাউনলোড (B5 / A5 / A4)</span>
                 </button>
               </div>
 
@@ -737,7 +654,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               </div>
 
               <div
-                className={`border-t pt-3 ${
+                className={`grid grid-cols-1 gap-2 border-t pt-3 ${
                   theme === 'dark'
                     ? 'border-[#2D2823]'
                     : theme === 'white'
@@ -748,26 +665,32 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    fileInputRef.current?.click();
+                    onDownloadHtml();
                     setMobileMenuOpen(false);
                   }}
-                  className={`flex w-full items-center justify-center gap-1.5 rounded border py-1.5 text-xs font-medium transition-colors ${btnBorderClass}`}
+                  disabled={!canDownload}
+                  className={`flex w-full items-center justify-center gap-1.5 rounded py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                    theme === 'dark'
+                      ? 'bg-emerald-600 text-white hover:bg-emerald-500'
+                      : 'bg-[#14532D] text-white hover:bg-[#166534]'
+                  }`}
                 >
-                  <Upload className="h-3.5 w-3.5" />
-                  নতুন জেসন ফাইল মার্জ করুন
+                  <Download className="h-3.5 w-3.5" />
+                  <span>অফলাইন ডাউনলোড</span>
                 </button>
-                {isCustomData && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onResetDefaultData();
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`mt-2 w-full text-center text-xs underline ${mutedClass}`}
-                  >
-                    মূল ডেটাসেটে ফিরে যান
-                  </button>
-                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenPdfModal();
+                    setMobileMenuOpen(false);
+                  }}
+                  disabled={!canDownload}
+                  className={`flex w-full items-center justify-center gap-1.5 rounded border py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${btnBorderClass}`}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  <span>PDF ডাউনলোড (B5 / A5 / A4)</span>
+                </button>
               </div>
             </div>
           )}
