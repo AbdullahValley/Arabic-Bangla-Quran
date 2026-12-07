@@ -655,7 +655,6 @@ export const BookPage: React.FC<BookPageProps> = ({
         surah={surah}
         theme={theme}
         fontSize={fontSize}
-        arabicFontSize={arabicFontSize}
         isBookmarked={
           meaningModalAyah
             ? bookmarks.some(
