@@ -2146,7 +2146,7 @@ function downloadPrintableBookHtml(
   <style>
     @font-face {
       font-family: 'qpc-nastaleeq';
-      src: ${origin ? `url('${origin}/fonts/KFGQPCNastaleeq-Regular.woff2') format('woff2'), ` : ''}url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.woff2') format('woff2'), url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.ttf') format('truetype');
+      src: ${origin ? `url('${origin}/fonts/KFGQPCNastaleeq-Regular.ttf?v=3') format('truetype'), ` : ''}url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.woff2') format('woff2'), url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.ttf') format('truetype');
       font-weight: 400;
       font-style: normal;
       font-display: swap;

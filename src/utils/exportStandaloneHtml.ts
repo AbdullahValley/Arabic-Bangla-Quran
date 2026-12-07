@@ -32,7 +32,7 @@ export function buildStandaloneBookHtml(
   const initArabicFont = options.initialArabicFontSize ?? 30;
   const initBengaliFont = options.initialBengaliFontSize ?? 19;
   const nastaleeqSrcCss = options.nastaleeqFontDataUrl
-    ? `url('${options.nastaleeqFontDataUrl}') format('woff2'), url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.woff2') format('woff2')`
+    ? `url('${options.nastaleeqFontDataUrl}') format('truetype'), url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.ttf') format('truetype')`
     : `url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.woff2') format('woff2'), url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.ttf') format('truetype')`;
 
   const sidebarItemsHtml = surahs
@@ -1480,7 +1480,7 @@ let cachedNastaleeqDataUrl: string | null = null;
 async function getNastaleeqFontDataUrl(): Promise<string | undefined> {
   if (cachedNastaleeqDataUrl) return cachedNastaleeqDataUrl;
   try {
-    const res = await fetch('/fonts/KFGQPCNastaleeq-Regular.woff2');
+    const res = await fetch('/fonts/KFGQPCNastaleeq-Regular.ttf?v=3');
     if (!res.ok) return undefined;
     const buf = await res.arrayBuffer();
     const bytes = new Uint8Array(buf);
@@ -1489,7 +1489,7 @@ async function getNastaleeqFontDataUrl(): Promise<string | undefined> {
     for (let i = 0; i < bytes.length; i += chunk) {
       binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
     }
-    cachedNastaleeqDataUrl = `data:font/woff2;base64,${btoa(binary)}`;
+    cachedNastaleeqDataUrl = `data:font/ttf;base64,${btoa(binary)}`;
     return cachedNastaleeqDataUrl;
   } catch {
     return undefined;

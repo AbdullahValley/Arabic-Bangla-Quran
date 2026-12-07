@@ -3,9 +3,7 @@
 
 @font-face {
   font-family: 'qpc-nastaleeq';
-  src:
-    url('/fonts/KFGQPCNastaleeq-Regular.woff2') format('woff2'),
-    url('/fonts/KFGQPCNastaleeq-Regular.ttf') format('truetype');
+  src: url('/fonts/KFGQPCNastaleeq-Regular.ttf?v=3') format('truetype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;

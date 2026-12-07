@@ -18,6 +18,7 @@ import type {
   ReadingLayout,
   ThemeMode,
 } from '../types/quran';
+import { AyahMeaningModal } from './AyahMeaningModal';
 import { AyahPlayButton } from './AyahPlayButton';
 import { RevelationIcon } from './RevelationIcon';
 
@@ -77,6 +78,11 @@ export const BookPage: React.FC<BookPageProps> = ({
   onEnableBengali,
 }) => {
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
+  const [meaningModalAyah, setMeaningModalAyah] = useState<MergedAyah | null>(null);
+
+  useEffect(() => {
+    setMeaningModalAyah(null);
+  }, [surah.id, showBengali]);
 
   useEffect(() => {
     if (highlightedAyah != null) {
@@ -364,24 +370,13 @@ export const BookPage: React.FC<BookPageProps> = ({
             style={{ fontSize: `${arabicFontSize}px`, lineHeight: 2.3 }}
           >
             {surah.ayahs.map((ayah) => {
-              const partNumbers = ayah.arabicParts?.map((p) => p.ayah) ?? [ayah.ayah];
-              const isAudioActiveHere =
-                activeAudioTarget?.surahId === surah.id &&
-                partNumbers.includes(activeAudioTarget.ayah);
               const isHighlighted = highlightedAyah === ayah.ayah;
               return (
-                <span
-                  key={ayah.ayah}
-                  id={`ayah-${surah.id}-${ayah.ayah}`}
-                  className={`rounded transition-colors ${
-                    isAudioActiveHere
-                      ? `${audioHighlightBg} px-1.5 py-0.5`
-                      : isHighlighted
-                        ? `${highlightBg} px-1.5 py-0.5`
-                        : ''
-                  }`}
-                >
+                <span key={ayah.ayah} id={`ayah-${surah.id}-${ayah.ayah}`}>
                   {ayah.arabicParts?.map((part, pIdx) => {
+                    const isPartAudioActive =
+                      activeAudioTarget?.surahId === surah.id &&
+                      activeAudioTarget.ayah === part.ayah;
                     return (
                       <React.Fragment key={part.ayah}>
                         {pIdx > 0 ? ' ' : ''}
@@ -397,16 +392,28 @@ export const BookPage: React.FC<BookPageProps> = ({
                             }
                           }}
                           title="ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন বা বিরতি দিন"
-                          className="cursor-pointer rounded px-0.5 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                          className={`cursor-pointer rounded px-1 py-0.5 transition-colors ${
+                            isPartAudioActive
+                              ? audioHighlightBg
+                              : isHighlighted
+                                ? highlightBg
+                                : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                          }`}
                         >
                           {part.text}
                         </span>{' '}
-                        <span
-                          className={`mx-0.5 inline-flex h-[1.35em] min-w-[1.35em] items-center justify-center rounded-full border px-1 align-middle text-[0.55em] leading-none font-normal print:border-black print:text-black ${medallionClass}`}
-                          title={`আয়াত ${part.ayahAr}`}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setMeaningModalAyah(ayah);
+                          }}
+                          aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ দেখুন`}
+                          title="ক্লিক করে বাংলা অর্থ দেখুন"
+                          className={`mx-0.5 inline-flex h-[1.35em] min-w-[1.35em] cursor-pointer items-center justify-center rounded-full border px-1 align-middle text-[0.55em] leading-none font-normal transition-transform hover:scale-105 hover:ring-1 hover:ring-current print:border-black print:text-black ${medallionClass}`}
                         >
                           {part.ayahAr}
-                        </span>{' '}
+                        </button>{' '}
                       </React.Fragment>
                     );
                   })}
@@ -537,12 +544,27 @@ export const BookPage: React.FC<BookPageProps> = ({
                             >
                               {part.text}
                             </span>{' '}
-                            <span
-                              className={`mx-1 inline-flex h-[1.35em] min-w-[1.35em] items-center justify-center rounded-full border px-1 align-middle text-[0.55em] leading-none font-normal print:border-black print:text-black ${medallionClass}`}
-                              title={`আয়াত ${part.ayahAr}`}
-                            >
-                              {part.ayahAr}
-                            </span>
+                            {!showBengali ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setMeaningModalAyah(ayah);
+                                }}
+                                aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ দেখুন`}
+                                title="ক্লিক করে বাংলা অর্থ দেখুন"
+                                className={`mx-1 inline-flex h-[1.35em] min-w-[1.35em] cursor-pointer items-center justify-center rounded-full border px-1 align-middle text-[0.55em] leading-none font-normal transition-transform hover:scale-105 hover:ring-1 hover:ring-current print:border-black print:text-black ${medallionClass}`}
+                              >
+                                {part.ayahAr}
+                              </button>
+                            ) : (
+                              <span
+                                className={`mx-1 inline-flex h-[1.35em] min-w-[1.35em] items-center justify-center rounded-full border px-1 align-middle text-[0.55em] leading-none font-normal print:border-black print:text-black ${medallionClass}`}
+                                title={`আয়াত ${part.ayahAr}`}
+                              >
+                                {part.ayahAr}
+                              </span>
+                            )}
                           </React.Fragment>
                         ))}
                       </div>
@@ -627,6 +649,31 @@ export const BookPage: React.FC<BookPageProps> = ({
           কীবোর্ড শর্টকাট: ← / → চেপে সূরা পরিবর্তন করুন
         </p>
       </div>
+
+      <AyahMeaningModal
+        ayah={meaningModalAyah}
+        surah={surah}
+        theme={theme}
+        fontSize={fontSize}
+        arabicFontSize={arabicFontSize}
+        isBookmarked={
+          meaningModalAyah
+            ? bookmarks.some(
+                (b) => b.suraId === surah.id && b.ayah === meaningModalAyah.ayah
+              )
+            : false
+        }
+        onToggleBookmark={() => {
+          if (!meaningModalAyah) return;
+          onToggleBookmark(
+            surah,
+            meaningModalAyah.ayah,
+            meaningModalAyah.displayNumber,
+            meaningModalAyah.text || meaningModalAyah.arabicText || ''
+          );
+        }}
+        onClose={() => setMeaningModalAyah(null)}
+      />
     </article>
   );
 };

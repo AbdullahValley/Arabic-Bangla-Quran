@@ -90,7 +90,7 @@ function normalizeArabicForSearch(text: string): string {
 
 export async function loadArabicQuranMap(): Promise<ArabicVerseMap> {
   if (cachedArabicMap) return cachedArabicMap;
-  const res = await fetch('/assets/aistudio/arabic_indopak_6236.json');
+  const res = await fetch('/assets/aistudio/arabic_indopak_6236.json?v=3');
   if (!res.ok) {
     throw new Error('কুরআনের আরবি ডেটা লোড করতে সমস্যা হয়েছে।');
   }
