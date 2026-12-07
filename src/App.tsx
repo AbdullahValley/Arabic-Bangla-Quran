@@ -8,17 +8,11 @@ import type {
   ActiveView,
   BookmarkItem,
   MergedSurah,
-  RawAyah,
-  RawSurah,
   ReadingLayout,
   ThemeMode,
 } from './types/quran';
 import { downloadStandaloneBookHtml } from './utils/exportStandaloneHtml';
-import {
-  detectJsonKind,
-  loadDefaultMergedQuran,
-  mergeQuranDatasets,
-} from './utils/quranMerge';
+import { loadDefaultMergedQuran } from './utils/quranMerge';
 
 const STORAGE_SURAH = 'quran_book_last_surah_v1';
 const STORAGE_THEME = 'quran_book_theme_v1';
@@ -34,7 +28,6 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [isCustomData, setIsCustomData] = useState(false);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
 
   const [activeView, setActiveView] = useState<ActiveView>('reader');
@@ -97,7 +90,6 @@ export default function App() {
     try {
       const merged = await loadDefaultMergedQuran();
       setSurahs(merged);
-      setIsCustomData(false);
     } catch (err) {
       setError(
         err instanceof Error
@@ -228,43 +220,6 @@ export default function App() {
     );
   }, []);
 
-  const handleUploadJsonFiles = useCallback(async (files: FileList) => {
-    try {
-      let rawSurahs: RawSurah[] | null = null;
-      let rawAyahs: RawAyah[] | null = null;
-
-      for (const file of Array.from(files)) {
-        const text = await file.text();
-        const parsed: unknown = JSON.parse(text);
-        const kind = detectJsonKind(parsed);
-        if (kind === 'surahs') {
-          rawSurahs = parsed as RawSurah[];
-        } else if (kind === 'ayahs') {
-          rawAyahs = parsed as RawAyah[];
-        }
-      }
-
-      if (!rawSurahs || !rawAyahs) {
-        setNotice(
-          'অনুগ্রহ করে একসাথে দুটি জেসন ফাইল (সূরা তালিকা ও আয়াতসমূহ) নির্বাচন করুন।'
-        );
-        setTimeout(() => setNotice(null), 4000);
-        return;
-      }
-
-      const merged = mergeQuranDatasets(rawSurahs, rawAyahs);
-      setSurahs(merged);
-      setIsCustomData(true);
-      setCurrentSurahId(merged[0]?.id ?? 1);
-      setActiveView('reader');
-      setNotice('নতুন জেসন ফাইল দুটি সফলভাবে মার্জ করা হয়েছে।');
-      setTimeout(() => setNotice(null), 3500);
-    } catch {
-      setNotice('জেসন ফাইল পড়তে সমস্যা হয়েছে। সঠিক ফাইল দিন।');
-      setTimeout(() => setNotice(null), 4000);
-    }
-  }, []);
-
   const handleDownloadHtml = useCallback(() => {
     if (surahs.length === 0) return;
     void downloadStandaloneBookHtml(surahs, {
@@ -316,9 +271,6 @@ export default function App() {
             setSidebarOpen(true);
           }
         }}
-        onUploadJsonFiles={handleUploadJsonFiles}
-        isCustomData={isCustomData}
-        onResetDefaultData={() => void loadDefaultData()}
       />
 
       {notice && (
