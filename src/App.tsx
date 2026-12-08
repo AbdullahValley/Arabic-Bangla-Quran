@@ -424,7 +424,7 @@ export default function App() {
             <SurahIndex
               surahs={surahs}
               lastReadSurahId={currentSurahId}
-              onSelectSurah={(id) => handleSelectSurah(id)}
+              onSelectSurah={handleSelectSurah}
               onDownloadHtml={() => setOfflineHtmlModalOpen(true)}
               onOpenPdfModal={() => {
                 setPdfCouponVerified(false);
