@@ -6,7 +6,11 @@ import type {
   MergedSurah,
   ThemeMode,
 } from '../types/quran';
-import { searchAyahs, toEnglishDigits } from '../utils/quranMerge';
+import {
+  getArabicPreviewWithHighlights,
+  searchAyahs,
+  toEnglishDigits,
+} from '../utils/quranMerge';
 import { RevelationIcon } from './RevelationIcon';
 
 interface SurahSidebarProps {
@@ -229,35 +233,73 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
                     আয়াতে অনুসন্ধান ফলাফল ({ayahMatches.length})
                   </div>
                   <div className="space-y-1">
-                    {ayahMatches.map((match) => (
-                      <button
-                        key={`${match.suraId}-${match.ayah}`}
-                        type="button"
-                        onClick={() => {
-                          onSelectSurah(match.suraId, match.ayah);
-                          onCloseMobile();
-                        }}
-                        className={`w-full rounded-md px-2.5 py-2 text-left transition-colors ${hoverClass}`}
-                      >
-                        <div className="font-book-serif flex items-center justify-between text-xs font-semibold">
-                          <span>
-                            {match.surahSerialBn}. {match.surahName}
-                          </span>
-                          <span className={mutedClass}>
-                            আয়াত {match.displayNumber}
-                          </span>
-                        </div>
-                        <p
-                          dir="rtl"
-                          lang="ar"
-                          className={`font-qpc-nastaleeq quran-text mt-1.5 line-clamp-2 text-right text-base leading-relaxed ${
-                            theme === 'dark' ? 'text-[#EAE4D7]' : 'text-[#1C1917]'
-                          }`}
+                    {ayahMatches.map((match) => {
+                      const arabicPreview = match.arabicText
+                        ? getArabicPreviewWithHighlights(match.arabicText, query, 200)
+                        : null;
+                      const highlightClass =
+                        theme === 'dark'
+                          ? 'bg-amber-400/15 text-amber-300'
+                          : theme === 'paper'
+                            ? 'bg-amber-200/55 text-[#9A3412]'
+                            : 'bg-amber-100 text-[#B45309]';
+
+                      return (
+                        <button
+                          key={`${match.suraId}-${match.ayah}`}
+                          type="button"
+                          onClick={() => {
+                            onSelectSurah(match.suraId, match.ayah);
+                            onCloseMobile();
+                          }}
+                          className={`w-full rounded-md px-2.5 py-2 text-left transition-colors ${hoverClass}`}
                         >
-                          {match.arabicText || match.text}
-                        </p>
-                      </button>
-                    ))}
+                          <div className="font-book-serif flex items-center justify-between text-xs font-semibold">
+                            <span>
+                              {match.surahSerialBn}. {match.surahName}
+                            </span>
+                            <span className={mutedClass}>
+                              আয়াত {match.displayNumber}
+                            </span>
+                          </div>
+                          {arabicPreview ? (
+                            <p
+                              dir="rtl"
+                              lang="ar"
+                              className={`font-qpc-nastaleeq quran-text mt-1.5 text-right text-base leading-[1.9] ${
+                                theme === 'dark' ? 'text-[#EAE4D7]' : 'text-[#1C1917]'
+                              }`}
+                            >
+                              {arabicPreview.truncatedStart && (
+                                <span className="font-ui-sans opacity-60">... </span>
+                              )}
+                              {arabicPreview.segments.map((seg, idx) =>
+                                seg.highlighted ? (
+                                  <span key={idx} className={highlightClass}>
+                                    {seg.text}
+                                  </span>
+                                ) : (
+                                  <React.Fragment key={idx}>{seg.text}</React.Fragment>
+                                )
+                              )}
+                              {arabicPreview.truncatedEnd && (
+                                <span className="font-ui-sans opacity-60"> ...</span>
+                              )}
+                            </p>
+                          ) : (
+                            <p
+                              dir="rtl"
+                              lang="ar"
+                              className={`font-qpc-nastaleeq quran-text mt-1.5 line-clamp-2 text-right text-base leading-relaxed ${
+                                theme === 'dark' ? 'text-[#EAE4D7]' : 'text-[#1C1917]'
+                              }`}
+                            >
+                              {match.text}
+                            </p>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
