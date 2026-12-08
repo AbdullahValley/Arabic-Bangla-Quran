@@ -83,7 +83,8 @@ function normalizeArabicForSearch(text: string): string {
     .replace(/[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/[ىيی]/g, 'ي')
-    .replace(/ة/g, 'ه')
+    .replace(/[ةہۃ]/g, 'ه')
+    .replace(/ک/g, 'ك')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -212,6 +213,33 @@ export function searchAyahs(
   if (!q || q.length < 2) return [];
 
   const qEn = toEnglishDigits(q);
+  const refMatch = qEn.match(/^(\d{1,3})\s*[:ঃ]\s*(\d{1,3})$/);
+  if (refMatch) {
+    const targetSurahId = Number(refMatch[1]);
+    const targetAyahNum = Number(refMatch[2]);
+    const surah = surahs.find((s) => s.id === targetSurahId);
+    if (surah) {
+      const matched = surah.ayahs.find(
+        (a) =>
+          a.ayah === targetAyahNum ||
+          (a.arabicParts?.some((p) => p.ayah === targetAyahNum) ?? false)
+      );
+      if (matched) {
+        return [
+          {
+            suraId: surah.id,
+            surahName: surah.name,
+            surahSerialBn: surah.serialBn,
+            ayah: matched.ayah,
+            displayNumber: matched.displayNumber,
+            text: matched.text,
+            arabicText: matched.arabicText,
+          },
+        ];
+      }
+    }
+  }
+
   const qAr = normalizeArabicForSearch(query);
   const hasArabicQuery = /[\u0600-\u06FF]/.test(qAr);
   const results: SearchMatch[] = [];
