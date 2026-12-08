@@ -289,7 +289,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => onChangeLayout('book')}
+                      onClick={() =>
+                        onChangeLayout(readingLayout === 'book' ? 'verse' : 'book')
+                      }
+                      aria-pressed={readingLayout === 'book'}
                       className={`rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                         readingLayout === 'book'
                           ? theme === 'dark'
@@ -298,11 +301,14 @@ export const TopBar: React.FC<TopBarProps> = ({
                           : btnBorderClass
                       }`}
                     >
-                      বই ধারা
+                      {readingLayout === 'book' ? 'গ্রামার চালু' : 'গ্রামার বন্ধ'}
                     </button>
                     <button
                       type="button"
-                      onClick={() => onChangeLayout('verse')}
+                      onClick={() =>
+                        onChangeLayout(readingLayout === 'verse' ? 'book' : 'verse')
+                      }
+                      aria-pressed={readingLayout === 'verse'}
                       className={`rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                         readingLayout === 'verse'
                           ? theme === 'dark'
@@ -311,7 +317,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                           : btnBorderClass
                       }`}
                     >
-                      আয়াত তালিকা
+                      {readingLayout === 'verse' ? 'তিলাওয়াত চালু' : 'তিলাওয়াত বন্ধ'}
                     </button>
                   </div>
                 </div>
@@ -536,7 +542,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => onChangeLayout('book')}
+                    onClick={() =>
+                      onChangeLayout(readingLayout === 'book' ? 'verse' : 'book')
+                    }
+                    aria-pressed={readingLayout === 'book'}
                     className={`rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                       readingLayout === 'book'
                         ? theme === 'dark'
@@ -545,11 +554,14 @@ export const TopBar: React.FC<TopBarProps> = ({
                         : btnBorderClass
                     }`}
                   >
-                    বই ধারা
+                    {readingLayout === 'book' ? 'গ্রামার চালু' : 'গ্রামার বন্ধ'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => onChangeLayout('verse')}
+                    onClick={() =>
+                      onChangeLayout(readingLayout === 'verse' ? 'book' : 'verse')
+                    }
+                    aria-pressed={readingLayout === 'verse'}
                     className={`rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                       readingLayout === 'verse'
                         ? theme === 'dark'
@@ -558,7 +570,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                         : btnBorderClass
                     }`}
                   >
-                    আয়াত তালিকা
+                    {readingLayout === 'verse' ? 'তিলাওয়াত চালু' : 'তিলাওয়াত বন্ধ'}
                   </button>
                 </div>
               </div>

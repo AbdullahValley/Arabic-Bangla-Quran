@@ -11,6 +11,7 @@ import {
   stripArabicWaqf,
   tokenizeArabicAyah,
 } from '../utils/arabicWords';
+import { analyzeWordHybrid } from '../utils/quranGrammarEngine';
 import { toBengaliDigits } from '../utils/quranMerge';
 
 interface ArabicGrammarModalProps {
@@ -20,7 +21,7 @@ interface ArabicGrammarModalProps {
   onClose: () => void;
 }
 
-const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_v1';
+const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v2';
 const MAX_CACHED_WORDS = 300;
 
 function readCachedAnalysis(key: string): WordGrammarAnalysis | null {
@@ -162,7 +163,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const wordAudioRef = useRef<HTMLAudioElement | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const resolvedAudioUrlRef = useRef<string | null>(null);
   const requestIdRef = useRef(0);
 
   const cacheKey = target
@@ -184,14 +185,12 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
   useEffect(() => {
     return () => {
       stopWordAudio();
-      abortControllerRef.current?.abort();
     };
   }, [stopWordAudio]);
 
   useEffect(() => {
     if (!target) {
       stopWordAudio();
-      abortControllerRef.current?.abort();
       return;
     }
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -206,7 +205,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
 
   const fetchGrammar = useCallback(async (wordTarget: ArabicWordTarget) => {
     const reqId = ++requestIdRef.current;
-    abortControllerRef.current?.abort();
+    resolvedAudioUrlRef.current = null;
 
     const key = `${wordTarget.surahId}:${wordTarget.ayahNumber}:${wordTarget.wordIndex}:${wordTarget.word}`;
     const cached = readCachedAnalysis(key);
@@ -217,69 +216,24 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
       return;
     }
 
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-    let timedOut = false;
-    const timeoutId = window.setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, 25000);
-
     setAnalysis(null);
     setErrorMsg(null);
     setLoading(true);
 
     try {
-      const res = await fetch('/api/grammar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          surahId: wordTarget.surahId,
-          surahName: wordTarget.surahName,
-          ayahNumber: wordTarget.ayahNumber,
-          wordIndex: wordTarget.wordIndex,
-          word: wordTarget.word,
-          fullAyahText: wordTarget.fullAyahText,
-        }),
-      });
+      const { analysis: result, resolvedAudioUrl } = await analyzeWordHybrid(wordTarget);
 
-      const rawText = await res.text();
-      let payload: WordGrammarAnalysis | { error?: string };
-      try {
-        payload = JSON.parse(rawText) as WordGrammarAnalysis | { error?: string };
-      } catch {
-        throw new Error('সার্ভার থেকে সঠিক ফরম্যাটে তথ্য আসেনি। অনুগ্রহ করে আবার চেষ্টা করুন।');
-      }
-
-      if (!res.ok) {
-        const msg =
-          payload && typeof payload === 'object' && 'error' in payload && payload.error
-            ? payload.error
-            : 'ব্যাকরণ বিশ্লেষণ লোড করা যায়নি।';
-        throw new Error(msg);
-      }
-
-      const result = payload as WordGrammarAnalysis;
-      if (!result || typeof result !== 'object' || typeof result.meaningBn !== 'string') {
-        throw new Error('অসম্পূর্ণ ব্যাকরণ তথ্য পাওয়া গেছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
-      }
-
-      writeCachedAnalysis(key, result);
-      if (reqId === requestIdRef.current) {
-        setAnalysis(result);
-        setLoading(false);
-        setErrorMsg(null);
-      }
-    } catch (err) {
       if (reqId !== requestIdRef.current) {
         return;
       }
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        if (timedOut) {
-          setErrorMsg('বিশ্লেষণ করতে বেশি সময় লাগছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
-          setLoading(false);
-        }
+
+      resolvedAudioUrlRef.current = resolvedAudioUrl;
+      writeCachedAnalysis(key, result);
+      setAnalysis(result);
+      setLoading(false);
+      setErrorMsg(null);
+    } catch (err) {
+      if (reqId !== requestIdRef.current) {
         return;
       }
       setErrorMsg(
@@ -288,11 +242,6 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
           : 'আরবি ব্যাকরণ বিশ্লেষণ আনতে সমস্যা হয়েছে।'
       );
       setLoading(false);
-    } finally {
-      window.clearTimeout(timeoutId);
-      if (abortControllerRef.current === controller) {
-        abortControllerRef.current = null;
-      }
     }
   }, []);
 
@@ -300,9 +249,6 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
     if (!target) return;
     stopWordAudio();
     void fetchGrammar(target);
-    return () => {
-      abortControllerRef.current?.abort();
-    };
   }, [target, fetchGrammar, stopWordAudio]);
 
   const handlePlayWordVoice = useCallback(() => {
@@ -329,11 +275,13 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
     };
 
     try {
-      const url = getQuranWbwAudioUrl(
-        target.surahId,
-        target.ayahNumber,
-        target.wordIndex
-      );
+      const url =
+        resolvedAudioUrlRef.current ||
+        getQuranWbwAudioUrl(
+          target.surahId,
+          target.ayahNumber,
+          target.wordIndex
+        );
       const audioEl = new Audio(url);
       wordAudioRef.current = audioEl;
       let settled = false;
@@ -481,7 +429,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
             <div
               dir="rtl"
               lang="ar"
-              className="font-qpc-nastaleeq quran-text text-right text-2xl leading-[2.1] sm:text-[28px]"
+              className="font-qpc-nastaleeq quran-text text-right text-[28px] leading-[2.15] sm:text-[32px]"
             >
               {tokens.map((tok, idx) => {
                 if (tok.isWaqf) {
@@ -535,7 +483,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
                     <span
                       dir="rtl"
                       lang="ar"
-                      className={`font-arabic text-sm ${muted}`}
+                      className={`font-qpc-nastaleeq quran-text text-xl leading-[1.85] sm:text-2xl ${muted}`}
                     >
                       {analysis.partOfSpeechAr}
                     </span>
@@ -549,9 +497,24 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
 
               {analysis && analysis.caseLabelBn && (
                 <span
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold ${caseStyle.badgeBg} ${caseStyle.badgeBorder} ${caseStyle.badgeText}`}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold ${caseStyle.badgeBg} ${caseStyle.badgeBorder} ${caseStyle.badgeText}`}
                 >
-                  {analysis.caseLabelBn}
+                  {(() => {
+                    const m = analysis.caseLabelBn.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+                    if (!m) return analysis.caseLabelBn;
+                    return (
+                      <>
+                        <span>{m[1]}</span>
+                        <span
+                          dir="rtl"
+                          lang="ar"
+                          className="font-qpc-nastaleeq quran-text text-lg font-normal leading-[1.7] sm:text-xl"
+                        >
+                          ({m[2]})
+                        </span>
+                      </>
+                    );
+                  })()}
                 </span>
               )}
             </div>
@@ -561,7 +524,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
               <div
                 dir="rtl"
                 lang="ar"
-                className={`font-qpc-nastaleeq quran-text inline-block text-4xl leading-[1.85] sm:text-5xl ${caseStyle.wordColor}`}
+                className={`font-qpc-nastaleeq quran-text inline-block text-5xl leading-[1.9] sm:text-[54px] ${caseStyle.wordColor}`}
               >
                 {stripArabicWaqf(target.word) || target.word}
               </div>
@@ -589,7 +552,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
                       <span
                         dir="rtl"
                         lang="ar"
-                        className="font-arabic ml-1.5 text-sm"
+                        className="font-qpc-nastaleeq quran-text ml-1.5 inline-block text-xl leading-[1.85] sm:text-2xl"
                       >
                         ({analysis.grammaticalRoleAr})
                       </span>
@@ -602,7 +565,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
             {/* Section D (Voice Play Icon) & Section E (Root + Lemma beside voice button) */}
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_1fr_auto]">
               <div
-                className={`flex flex-col justify-center rounded-lg border px-3 py-2 text-center ${subCardBg}`}
+                className={`flex flex-col justify-center rounded-lg border px-3 py-2.5 text-center ${subCardBg}`}
               >
                 <span className={`text-[11px] font-medium ${muted}`}>
                   মূল রূপ (Lemma)
@@ -610,22 +573,22 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
                 <span
                   dir="rtl"
                   lang="ar"
-                  className={`font-arabic mt-0.5 text-lg font-normal ${accentText}`}
+                  className={`font-qpc-nastaleeq quran-text mt-1 text-3xl font-normal leading-[1.95] ${accentText}`}
                 >
                   {loading ? '···' : analysis?.lemma || '—'}
                 </span>
               </div>
 
               <div
-                className={`flex flex-col justify-center rounded-lg border px-3 py-2 text-center ${subCardBg}`}
+                className={`flex flex-col justify-center rounded-lg border px-3 py-2.5 text-center ${subCardBg}`}
               >
                 <span className={`text-[11px] font-medium ${muted}`}>
-                  রুট অক্ষর (الجذر)
+                  রুট অক্ষর (<span className="font-qpc-nastaleeq quran-text text-base">الجذر</span>)
                 </span>
                 <span
                   dir="rtl"
                   lang="ar"
-                  className={`font-arabic mt-0.5 text-lg font-normal tracking-wider ${accentText}`}
+                  className={`font-qpc-nastaleeq quran-text mt-1 text-3xl font-normal leading-[1.95] tracking-wider ${accentText}`}
                 >
                   {loading ? '···' : analysis?.root || '—'}
                 </span>
@@ -677,11 +640,33 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-xs font-bold sm:text-sm">
-                    ক্রিয়া ও বাব পরিচিতি (الصرف)
+                    ক্রিয়া ও বাব পরিচিতি (
+                    <span className="font-qpc-nastaleeq quran-text text-lg font-normal">
+                      الصرف
+                    </span>
+                    )
                   </div>
                   {analysis.verbDetails.babName && (
                     <div className={`mt-0.5 text-xs font-semibold ${accentText}`}>
-                      {analysis.verbDetails.babName}
+                      {(() => {
+                        const m = analysis.verbDetails.babName.match(
+                          /^(.*?)\s*\(([^)]+)\)(.*)$/
+                        );
+                        if (!m) return analysis.verbDetails.babName;
+                        return (
+                          <>
+                            <span>{m[1]} </span>
+                            <span
+                              dir="rtl"
+                              lang="ar"
+                              className="font-qpc-nastaleeq quran-text text-lg font-normal leading-[1.7] sm:text-xl"
+                            >
+                              ({m[2]})
+                            </span>
+                            <span>{m[3]}</span>
+                          </>
+                        );
+                      })()}
                     </div>
                   )}
                 </div>
@@ -690,40 +675,51 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
                   <div
                     dir="rtl"
                     lang="ar"
-                    className={`font-arabic rounded-md border px-2.5 py-1 text-base ${subCardBg}`}
+                    className={`font-qpc-nastaleeq quran-text rounded-md border px-3 py-1 text-2xl leading-[1.95] sm:text-[26px] ${subCardBg}`}
                   >
-                    ({analysis.verbDetails.madi} — {analysis.verbDetails.mudari})
+                    ({analysis.verbDetails.madi}
+                    <span className="font-ui-sans mx-1.5 text-base">—</span>
+                    {analysis.verbDetails.mudari})
                   </div>
                 )}
               </div>
 
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {[
-                  { label: 'মাদী (الماضي)', val: analysis.verbDetails.madi },
-                  { label: 'মুদারি (المضارع)', val: analysis.verbDetails.mudari },
-                  { label: 'আমর (الأمر)', val: analysis.verbDetails.amr },
+                  { labelBn: 'মাদী', labelAr: 'الماضي', val: analysis.verbDetails.madi },
+                  { labelBn: 'মুদারি', labelAr: 'المضارع', val: analysis.verbDetails.mudari },
+                  { labelBn: 'আমর', labelAr: 'الأمر', val: analysis.verbDetails.amr },
                   {
-                    label: 'ফায়েল (اسم الفاعل)',
+                    labelBn: 'ফায়েল',
+                    labelAr: 'اسم الفاعل',
                     val: analysis.verbDetails.activeParticiple,
                   },
                   {
-                    label: 'মাফউল (اسم المفعول)',
+                    labelBn: 'মাফউল',
+                    labelAr: 'اسم المفعول',
                     val: analysis.verbDetails.passiveParticiple,
                   },
                   {
-                    label: 'মাসদার (المصدر)',
+                    labelBn: 'মাসদার',
+                    labelAr: 'المصدر',
                     val: analysis.verbDetails.masdar,
                   },
                 ].map((item) => (
                   <div
-                    key={item.label}
-                    className={`rounded-lg border px-3 py-2 text-center ${subCardBg}`}
+                    key={item.labelBn}
+                    className={`rounded-lg border px-3 py-2.5 text-center ${subCardBg}`}
                   >
-                    <div className={`text-[11px] ${muted}`}>{item.label}</div>
+                    <div className={`text-[11px] ${muted}`}>
+                      {item.labelBn} (
+                      <span className="font-qpc-nastaleeq quran-text text-base">
+                        {item.labelAr}
+                      </span>
+                      )
+                    </div>
                     <div
                       dir="rtl"
                       lang="ar"
-                      className="font-arabic mt-1 text-lg font-normal"
+                      className="font-qpc-nastaleeq quran-text mt-1 text-[26px] font-normal leading-[1.95] sm:text-3xl"
                     >
                       {item.val || '—'}
                     </div>
@@ -733,29 +729,78 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
             </div>
           )}
 
-          {/* Detailed Arabic I'rab (Line-by-Line on every comma) & Bengali Explanation */}
+          {/* Sentence / Clause Structure: Jumla Ismiyyah vs Jumla Fi'liyyah */}
+          {!loading && analysis?.clauseInfo && (
+            <div className={`rounded-xl border p-4 ${cardBg}`}>
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold sm:text-sm">
+                  আয়াতের অংশবিশেষের বাক্য ধরন
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+                    analysis.clauseInfo.clauseType === 'filiyyah'
+                      ? theme === 'dark'
+                        ? 'border-sky-700/70 bg-sky-950/50 text-sky-300'
+                        : 'border-sky-200 bg-sky-50 text-sky-800'
+                      : theme === 'dark'
+                        ? 'border-emerald-700/70 bg-emerald-950/50 text-emerald-300'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  }`}
+                >
+                  <span>{analysis.clauseInfo.labelBn}</span>
+                  <span>·</span>
+                  <span
+                    dir="rtl"
+                    lang="ar"
+                    className="font-qpc-nastaleeq quran-text text-lg font-normal leading-[1.7] sm:text-xl"
+                  >
+                    {analysis.clauseInfo.labelAr}
+                  </span>
+                </span>
+              </div>
+
+              {analysis.clauseInfo.clauseArabic && (
+                <div
+                  dir="rtl"
+                  lang="ar"
+                  className={`font-qpc-nastaleeq quran-text rounded-lg border px-4 py-3 text-right text-2xl leading-[2.1] sm:text-[28px] ${subCardBg}`}
+                >
+                  {analysis.clauseInfo.clauseArabic}
+                </div>
+              )}
+
+              <p className={`mt-2.5 text-xs leading-relaxed sm:text-sm ${muted}`}>
+                {analysis.clauseInfo.reasonBn}
+              </p>
+            </div>
+          )}
+
+          {/* Detailed Arabic I'rab (Line-by-Line) & Bengali Explanation */}
           {!loading && analysis && (
             <div className={`rounded-xl border p-4 ${cardBg}`}>
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold sm:text-sm">
-                  বিস্তারিত ব্যাকরণ ও ই&apos;রাব (الإعراب)
+                  বিস্তারিত ব্যাকরণ ও ই&apos;রাব (
+                  <span className="font-qpc-nastaleeq quran-text text-lg font-normal">
+                    الإعراب
+                  </span>
+                  )
                 </span>
                 <span className={`text-[11px] font-medium ${muted}`}>
                   {cacheKey ? 'আরবি · বাংলা ব্যাখ্যা' : ''}
                 </span>
               </div>
 
-              {/* Arabic I'rab rendered strictly line-by-line (split at every comma) */}
+              {/* Arabic I'rab rendered cleanly line-by-line (no unsupported comma glyph) */}
               {irabLines.length > 0 && (
                 <div
                   dir="rtl"
                   lang="ar"
-                  className={`font-arabic space-y-1.5 rounded-lg border px-4 py-3 text-right text-lg leading-relaxed sm:text-xl ${subCardBg}`}
+                  className={`font-qpc-nastaleeq quran-text space-y-2.5 rounded-lg border px-4 py-3.5 text-right text-2xl leading-[2.15] sm:text-[27px] ${subCardBg}`}
                 >
                   {irabLines.map((clause, i) => (
-                    <div key={i} className="leading-[1.9]">
+                    <div key={i} className="leading-[2.15]">
                       {clause}
-                      {i < irabLines.length - 1 ? '،' : ''}
                     </div>
                   ))}
                 </div>

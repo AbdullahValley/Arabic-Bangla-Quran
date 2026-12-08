@@ -96,6 +96,14 @@ export interface VerbDetails {
   masdar: string;
 }
 
+export interface SentenceClauseInfo {
+  clauseType: 'ismiyyah' | 'filiyyah';
+  labelBn: string;
+  labelAr: string;
+  clauseArabic: string;
+  reasonBn: string;
+}
+
 export interface WordGrammarAnalysis {
   word: string;
   meaningBn: string;
@@ -111,4 +119,5 @@ export interface WordGrammarAnalysis {
   verbDetails: VerbDetails;
   irabArabic: string;
   irabExplanationBn: string;
+  clauseInfo?: SentenceClauseInfo;
 }
