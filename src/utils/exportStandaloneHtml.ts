@@ -29,7 +29,7 @@ export function buildStandaloneBookHtml(
   options: StandaloneHtmlOptions = {}
 ): string {
   const initShowArabic = options.initialShowArabic !== false;
-  const initShowBengali = options.initialShowBengali !== false;
+  const initShowBengali = options.initialShowBengali === true;
   const initArabicFont = options.initialArabicFontSize ?? 50;
   const initBengaliFont = options.initialBengaliFontSize ?? 25;
   const initLayout: ReadingLayout = options.initialReadingLayout === 'verse' ? 'verse' : 'book';
@@ -144,9 +144,9 @@ export function buildStandaloneBookHtml(
       var STORAGE_FONT = 'alquran_book_font_v3';
       var STORAGE_ARABIC_FONT = 'alquran_book_arabic_font_v3';
       var STORAGE_SHOW_ARABIC = 'alquran_book_show_arabic';
-      var STORAGE_SHOW_BENGALI = 'alquran_book_show_bengali';
+      var STORAGE_SHOW_BENGALI = 'alquran_book_show_bengali_v2';
       var STORAGE_MARKS = 'alquran_book_bookmarks';
-      var STORAGE_LAYOUT = 'alquran_book_layout_v4';
+      var STORAGE_LAYOUT = 'alquran_book_layout_v5';
 
       function safeGet(key, fallback) {
         try {
@@ -189,7 +189,7 @@ export function buildStandaloneBookHtml(
       var fontSize = Number(safeGet(STORAGE_FONT, '${initBengaliFont}')) || ${initBengaliFont};
       var arabicFontSize = Number(safeGet(STORAGE_ARABIC_FONT, '${initArabicFont}')) || ${initArabicFont};
       var showArabic = safeGet(STORAGE_SHOW_ARABIC, '${initShowArabic ? 'true' : 'false'}') !== 'false';
-      var showBengali = safeGet(STORAGE_SHOW_BENGALI, '${initShowBengali ? 'true' : 'false'}') !== 'false';
+      var showBengali = safeGet(STORAGE_SHOW_BENGALI, '${initShowBengali ? 'true' : 'false'}') === 'true';
       var savedTheme = safeGet(STORAGE_THEME, '');
       var theme = (savedTheme === 'paper' || savedTheme === 'white' || savedTheme === 'dark') ? savedTheme : getBdDefaultTheme();
       var bookmarks = {};
@@ -853,7 +853,7 @@ export function buildStandaloneBookHtml(
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314532D' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7v14'/%3E%3Cpath d='M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'/%3E%3C/svg%3E" />
-  <title>মুখতাসার বাংলা কুরআন - Mukhtasar Bangla Quran | আল-মুখতাসার ফি তাফসীরিল কুরআনিল কারীম</title>
+  <title>তাদাব্বুর কুরআনুল কারীম - Tadabbur Al Quran -  تَدَبُّر اَلْقُرْاٰنُ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -1246,6 +1246,9 @@ export function buildStandaloneBookHtml(
       line-height: 2.25;
       color: var(--ink);
     }
+    .book-page:not(.layout-verse) .ayah-arabic {
+      text-align: justify;
+    }
     button.ayah-end-badge {
       display: inline-flex;
       align-items: center;
@@ -1504,7 +1507,7 @@ export function buildStandaloneBookHtml(
         width: 100%;
       }
     }
-    @media (max-width: 860px) {
+    @media (max-width: 1080px) {
       .topbar { padding: 0 12px; gap: 8px; }
       .brand-group { gap: 8px; flex: 1; min-width: 0; }
       .brand { font-size: 16px; overflow: hidden; text-overflow: ellipsis; }
@@ -1548,6 +1551,8 @@ export function buildStandaloneBookHtml(
       .controls.mobile-open #themePaper { order: 11; }
       .controls.mobile-open #themeWhite { order: 12; }
       .controls.mobile-open #themeDark { grid-column: span 2; order: 13; }
+    }
+    @media (max-width: 860px) {
       .sidebar {
         position: fixed;
         left: 0;
@@ -1701,13 +1706,13 @@ export function buildStandaloneBookHtml(
   <header class="topbar">
     <div class="brand-group">
       <button id="toggleSidebar" type="button">সূচিপত্র</button>
-      <div class="brand" id="goIndex">মুখতাসার বাংলা কুরআন</div>
+      <div class="brand" id="goIndex">তাদাব্বুর</div>
     </div>
     <button id="mobileMenuBtn" class="mobile-menu-btn" type="button">☰ মেনু</button>
     <div class="controls" id="controlsPanel">
       <button id="openBookmarksBtn" type="button">★ সংরক্ষিত (০)</button>
       <button id="toggleArabic" type="button" class="active">আরবি ✓</button>
-      <button id="toggleBengali" type="button" class="active">বাংলা ✓</button>
+      <button id="toggleBengali" type="button">বাংলা</button>
       <button id="arFontMinus" type="button" title="আরবি ছোট করুন">ع-</button>
       <button id="arFontPlus" type="button" title="আরবি বড় করুন">ع+</button>
       <button id="fontMinus" type="button" title="বাংলা ছোট করুন">অ-</button>
@@ -1740,8 +1745,8 @@ export function buildStandaloneBookHtml(
       <article class="book-page" id="bookPage">
         <section id="indexSection" class="is-hidden">
           <div class="surah-plate">
-            <div class="surah-kicker">আল-মুখতাসার ফি তাফসীরিল কুরআনিল কারীম</div>
-            <h1 class="surah-title">মুখতাসার বাংলা কুরআন</h1>
+            <div class="surah-kicker">تَدَبُّر اَلْقُرْاٰنُ · Tadabbur Al Quran</div>
+            <h1 class="surah-title">তাদাব্বুর কুরআনুল কারীম</h1>
             <div class="surah-meta">১১৪টি সূরা</div>
           </div>
           <div class="index-toolbar">
@@ -1838,7 +1843,7 @@ export async function downloadStandaloneBookHtml(
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'Mukhtasar-Bangla-Quran.html';
+  a.download = 'Tadabbur-Al-Quran.html';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

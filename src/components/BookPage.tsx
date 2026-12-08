@@ -12,12 +12,16 @@ import {
 } from 'lucide-react';
 import type { AudioPlayMode, AudioTarget } from '../types/audio';
 import type {
+  ArabicVersePart,
+  ArabicWordTarget,
   BookmarkItem,
   MergedAyah,
   MergedSurah,
   ReadingLayout,
   ThemeMode,
 } from '../types/quran';
+import { tokenizeArabicAyah } from '../utils/arabicWords';
+import { ArabicGrammarModal } from './ArabicGrammarModal';
 import { AyahMeaningModal } from './AyahMeaningModal';
 import { AyahPlayButton } from './AyahPlayButton';
 import { RevelationIcon } from './RevelationIcon';
@@ -79,9 +83,11 @@ export const BookPage: React.FC<BookPageProps> = ({
 }) => {
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
   const [meaningModalAyah, setMeaningModalAyah] = useState<MergedAyah | null>(null);
+  const [grammarTarget, setGrammarTarget] = useState<ArabicWordTarget | null>(null);
 
   useEffect(() => {
     setMeaningModalAyah(null);
+    setGrammarTarget(null);
   }, [surah.id, showBengali]);
 
   useEffect(() => {
@@ -192,6 +198,73 @@ export const BookPage: React.FC<BookPageProps> = ({
       : theme === 'white'
         ? 'bg-emerald-50/85 ring-1 ring-emerald-200'
         : 'bg-emerald-950/35 ring-1 ring-emerald-800/60';
+
+  const renderClickableArabicWords = (part: ArabicVersePart) => {
+    const tokens = tokenizeArabicAyah(part.text);
+    return tokens.map((tok, tIdx) => {
+      if (tok.isWaqf) {
+        return (
+          <span key={`w-${part.ayah}-${tIdx}`} className="mx-0.5">
+            {tok.text}
+          </span>
+        );
+      }
+      const isSelected =
+        grammarTarget?.surahId === surah.id &&
+        grammarTarget.ayahNumber === part.ayah &&
+        grammarTarget.wordIndex === tok.wordIndex;
+      return (
+        <React.Fragment key={`t-${part.ayah}-${tIdx}`}>
+          {tIdx > 0 ? ' ' : ''}
+          <span
+            role="button"
+            tabIndex={0}
+            title="ক্লিক করে এই শব্দের আরবি গ্রামার (ই'রাব) দেখুন"
+            onClick={(e) => {
+              e.stopPropagation();
+              setGrammarTarget({
+                surahId: surah.id,
+                surahSerialBn: surah.serialBn,
+                surahName: surah.name,
+                ayahNumber: part.ayah,
+                ayahNumberAr: part.ayahAr,
+                wordIndex: tok.wordIndex,
+                word: tok.text,
+                fullAyahText: part.text,
+              });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                setGrammarTarget({
+                  surahId: surah.id,
+                  surahSerialBn: surah.serialBn,
+                  surahName: surah.name,
+                  ayahNumber: part.ayah,
+                  ayahNumberAr: part.ayahAr,
+                  wordIndex: tok.wordIndex,
+                  word: tok.text,
+                  fullAyahText: part.text,
+                });
+              }
+            }}
+            className={`inline cursor-pointer rounded px-0.5 transition-colors ${
+              isSelected
+                ? theme === 'dark'
+                  ? 'bg-emerald-900/65 text-emerald-300'
+                  : 'bg-[#14532D]/15 text-[#14532D]'
+                : theme === 'dark'
+                  ? 'hover:bg-white/[0.08] hover:text-emerald-300'
+                  : 'hover:bg-[#14532D]/[0.09] hover:text-[#14532D]'
+            }`}
+          >
+            {tok.text}
+          </span>
+        </React.Fragment>
+      );
+    });
+  };
 
   return (
     <article
@@ -381,26 +454,16 @@ export const BookPage: React.FC<BookPageProps> = ({
                       <React.Fragment key={part.ayah}>
                         {pIdx > 0 ? ' ' : ''}
                         <span
-                          role="button"
-                          tabIndex={0}
                           data-audio-ayah={`${surah.id}:${part.ayah}`}
-                          onClick={() => onToggleAyahPlayPause(surah.id, [part.ayah])}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              onToggleAyahPlayPause(surah.id, [part.ayah]);
-                            }
-                          }}
-                          title="ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন বা বিরতি দিন"
-                          className={`cursor-pointer rounded px-1 py-0.5 transition-colors ${
+                          className={`rounded px-0.5 transition-colors ${
                             isPartAudioActive
                               ? audioHighlightBg
                               : isHighlighted
                                 ? highlightBg
-                                : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                                : ''
                           }`}
                         >
-                          {part.text}
+                          {renderClickableArabicWords(part)}
                         </span>{' '}
                         <button
                           type="button"
@@ -500,32 +563,13 @@ export const BookPage: React.FC<BookPageProps> = ({
                         : ''
                   }`}
                 >
-                  {/* Arabic Ayah (always shown first when enabled) + circular Play/Pause button */}
+                  {/* Arabic Ayah (always shown first when enabled). Play button & click-audio only in 'verse' layout; in 'book' layout: full-width justified + word-click Grammar */}
                   {showArabic && ayah.arabicParts && ayah.arabicParts.length > 0 && (
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="no-print shrink-0">
-                        <AyahPlayButton
-                          isActive={isAudioActiveHere}
-                          isPlaying={isAudioActiveHere && isAudioPlaying}
-                          isBuffering={isAudioActiveHere && isAudioBuffering}
-                          progress={isAudioActiveHere ? audioProgress : 0}
-                          theme={theme}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleAyahPlayPause(surah.id, partNumbers);
-                          }}
-                          ariaLabel={
-                            isAudioActiveHere && isAudioPlaying
-                              ? `আয়াত ${ayah.displayNumber} বিরতি`
-                              : `আয়াত ${ayah.displayNumber} তিলাওয়াত শুনুন`
-                          }
-                        />
-                      </div>
-
+                    readingLayout === 'book' ? (
                       <div
                         dir="rtl"
                         lang="ar"
-                        className={`font-qpc-nastaleeq quran-text flex-1 text-right print:text-black ${
+                        className={`font-qpc-nastaleeq quran-text w-full text-justify print:text-black ${
                           theme === 'dark' ? 'text-[#F5EFE4]' : 'text-[#141210]'
                         }`}
                         style={{
@@ -536,21 +580,8 @@ export const BookPage: React.FC<BookPageProps> = ({
                         {ayah.arabicParts.map((part, pIdx) => (
                           <React.Fragment key={part.ayah}>
                             {pIdx > 0 ? ' ' : ''}
-                            <span
-                              role="button"
-                              tabIndex={0}
-                              data-audio-ayah={`${surah.id}:${part.ayah}`}
-                              onClick={() => onPlaySingleAyah(surah.id, part.ayah)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  onPlaySingleAyah(surah.id, part.ayah);
-                                }
-                              }}
-                              title="ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন"
-                              className="cursor-pointer rounded px-1 -mx-1 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
-                            >
-                              {part.text}
+                            <span data-audio-ayah={`${surah.id}:${part.ayah}`}>
+                              {renderClickableArabicWords(part)}
                             </span>{' '}
                             {!showBengali ? (
                               <button
@@ -588,7 +619,95 @@ export const BookPage: React.FC<BookPageProps> = ({
                           </React.Fragment>
                         ))}
                       </div>
-                    </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="no-print shrink-0">
+                          <AyahPlayButton
+                            isActive={isAudioActiveHere}
+                            isPlaying={isAudioActiveHere && isAudioPlaying}
+                            isBuffering={isAudioActiveHere && isAudioBuffering}
+                            progress={isAudioActiveHere ? audioProgress : 0}
+                            theme={theme}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleAyahPlayPause(surah.id, partNumbers);
+                            }}
+                            ariaLabel={
+                              isAudioActiveHere && isAudioPlaying
+                                ? `আয়াত ${ayah.displayNumber} বিরতি`
+                                : `আয়াত ${ayah.displayNumber} তিলাওয়াত শুনুন`
+                            }
+                          />
+                        </div>
+
+                        <div
+                          dir="rtl"
+                          lang="ar"
+                          className={`font-qpc-nastaleeq quran-text flex-1 text-right print:text-black ${
+                            theme === 'dark' ? 'text-[#F5EFE4]' : 'text-[#141210]'
+                          }`}
+                          style={{
+                            fontSize: `${arabicFontSize}px`,
+                            lineHeight: 2.25,
+                          }}
+                        >
+                          {ayah.arabicParts.map((part, pIdx) => (
+                            <React.Fragment key={part.ayah}>
+                              {pIdx > 0 ? ' ' : ''}
+                              <span
+                                role="button"
+                                tabIndex={0}
+                                data-audio-ayah={`${surah.id}:${part.ayah}`}
+                                onClick={() => onPlaySingleAyah(surah.id, part.ayah)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    onPlaySingleAyah(surah.id, part.ayah);
+                                  }
+                                }}
+                                title="ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন"
+                                className="cursor-pointer rounded px-1 -mx-1 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                              >
+                                {part.text}
+                              </span>{' '}
+                              {!showBengali ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setMeaningModalAyah(ayah);
+                                  }}
+                                  aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ দেখুন`}
+                                  title="ক্লিক করে বাংলা অর্থ দেখুন"
+                                  className={`font-arabic mx-1 inline-flex cursor-pointer items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
+                                    theme === 'dark'
+                                      ? 'hover:bg-white/[0.13]'
+                                      : 'hover:bg-neutral-200/80'
+                                  } print:border-black print:bg-transparent print:text-black print:shadow-none ${
+                                    part.ayahAr.length >= 3
+                                      ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
+                                      : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
+                                  } ${medallionClass}`}
+                                >
+                                  {part.ayahAr}
+                                </button>
+                              ) : (
+                                <span
+                                  className={`font-arabic mx-1 inline-flex items-center justify-center rounded-full border align-middle leading-none font-normal print:border-black print:bg-transparent print:text-black print:shadow-none ${
+                                    part.ayahAr.length >= 3
+                                      ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
+                                      : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
+                                  } ${medallionClass}`}
+                                  title={`আয়াত ${part.ayahAr}`}
+                                >
+                                  {part.ayahAr}
+                                </span>
+                              )}
+                            </React.Fragment>
+                          ))}
+                        </div>
+                      </div>
+                    )
                   )}
 
                   {/* Bengali Translation & Tafsir below Arabic */}
@@ -692,6 +811,13 @@ export const BookPage: React.FC<BookPageProps> = ({
           );
         }}
         onClose={() => setMeaningModalAyah(null)}
+      />
+
+      <ArabicGrammarModal
+        target={grammarTarget}
+        theme={theme}
+        onSelectWord={setGrammarTarget}
+        onClose={() => setGrammarTarget(null)}
       />
     </article>
   );

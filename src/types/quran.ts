@@ -65,3 +65,50 @@ export interface SearchMatch {
   text: string;
   arabicText?: string;
 }
+
+export type GrammaticalCaseType =
+  | 'marfu'
+  | 'mansub'
+  | 'majrur'
+  | 'majzum'
+  | 'mabni'
+  | 'damir'
+  | 'none';
+
+export interface ArabicWordTarget {
+  surahId: number;
+  surahSerialBn: string;
+  surahName: string;
+  ayahNumber: number;
+  ayahNumberAr: string;
+  wordIndex: number; // 0-based among non-waqf content words in that ayah part
+  word: string;
+  fullAyahText: string;
+}
+
+export interface VerbDetails {
+  babName: string;
+  madi: string;
+  mudari: string;
+  amr: string;
+  activeParticiple: string;
+  passiveParticiple: string;
+  masdar: string;
+}
+
+export interface WordGrammarAnalysis {
+  word: string;
+  meaningBn: string;
+  partOfSpeechBn: string;
+  partOfSpeechAr: string;
+  grammaticalCase: GrammaticalCaseType;
+  caseLabelBn: string;
+  grammaticalRoleBn: string;
+  grammaticalRoleAr: string;
+  root: string;
+  lemma: string;
+  isVerb: boolean;
+  verbDetails: VerbDetails;
+  irabArabic: string;
+  irabExplanationBn: string;
+}

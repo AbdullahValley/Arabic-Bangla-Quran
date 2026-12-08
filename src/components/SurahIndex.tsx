@@ -89,7 +89,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
           اَلْقُرْاٰنُ الْكَرِيْمُ
         </div>
         <h1 className="font-book-serif mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-          মুখতাসার বাংলা কুরআন
+          তাদাব্বুর কুরআনুল কারীম
         </h1>
         <p className={`font-book-serif mt-2 text-sm sm:text-base ${mutedClass}`}>
           ১১৪টি সূরা · মূল আরবি, বাংলা অনুবাদ ও সংক্ষিপ্ত ব্যাখ্যা

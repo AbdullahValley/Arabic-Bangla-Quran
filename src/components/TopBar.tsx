@@ -137,7 +137,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     >
       <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
         {/* Left Zone: Sidebar toggle + Title */}
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onToggleSidebar}
@@ -157,57 +157,62 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onGoIndex}
-            className="flex min-w-0 items-center gap-1.5 text-left whitespace-nowrap transition-opacity hover:opacity-80 sm:gap-2"
+            className="flex shrink-0 items-center gap-1.5 text-left whitespace-nowrap transition-opacity hover:opacity-80 sm:gap-2"
           >
             <BookOpen
               className={`hidden h-4 w-4 shrink-0 sm:block ${
                 theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]'
               }`}
             />
-            <span className="font-book-serif truncate text-sm font-bold sm:text-lg">
-              মুখতাসার বাংলা কুরআন
+            <span className="font-book-serif text-sm font-bold sm:text-lg">
+              তাদাব্বুর
             </span>
           </button>
         </div>
 
-        {/* Center Zone: Current Surah Indicator */}
-        <div className="hidden min-w-0 items-center justify-center md:flex">
+        {/* Center Zone: Current Surah Indicator (strictly bounded & truncated so it never overlaps sides) */}
+        <div className="hidden min-w-0 flex-1 items-center justify-center overflow-hidden px-2 md:flex">
           {activeView === 'reader' && currentSurah ? (
             <button
               type="button"
               onClick={onGoIndex}
               title="সব সূরার সূচিপত্রে যান"
-              className={`font-book-serif flex items-center gap-2 text-sm whitespace-nowrap transition-opacity hover:opacity-80 ${mutedClass}`}
+              className={`font-book-serif flex min-w-0 max-w-full items-center gap-2 overflow-hidden text-sm whitespace-nowrap transition-opacity hover:opacity-80 ${mutedClass}`}
             >
               <span
-                className={`font-semibold ${
+                className={`truncate font-semibold ${
                   theme === 'dark' ? 'text-[#EAE4D7]' : 'text-[#1C1917]'
                 }`}
               >
                 {currentSurah.serialBn}. {currentSurah.name}
               </span>
-              <span>·</span>
-              <span className="inline-flex items-center gap-1">
+              <span className="hidden shrink-0 xl:inline">·</span>
+              <span className="hidden shrink-0 items-center gap-1 xl:inline-flex">
                 <RevelationIcon type={currentSurah.revelationType} theme={theme} />
                 <span>{currentSurah.revelationType}</span>
               </span>
-              <span>·</span>
-              <span>{currentSurah.ayahCountBn} আয়াত</span>
+              <span className="hidden shrink-0 xl:inline">·</span>
+              <span className="hidden shrink-0 xl:inline">
+                {currentSurah.ayahCountBn} আয়াত
+              </span>
             </button>
           ) : (
-            <span className={`font-book-serif text-sm whitespace-nowrap ${mutedClass}`}>
-              ১১৪টি সূরা · আল-মুখতাসার ফি তাফসীরিল কুরআনিল কারীম
+            <span
+              className={`font-book-serif truncate text-sm whitespace-nowrap ${mutedClass}`}
+            >
+              ১১৪টি সূরা
+              <span className="hidden xl:inline"> · تَدَبُّر اَلْقُرْاٰنُ</span>
             </span>
           )}
         </div>
 
-        {/* Right Zone (Desktop): Bookmarks + Settings + Standalone HTML Book Export */}
-        <div className="hidden shrink-0 items-center gap-2 md:flex">
+        {/* Right Zone (Desktop >= lg): Bookmarks + Settings + Standalone HTML Book Export */}
+        <div className="hidden shrink-0 items-center gap-1.5 lg:flex xl:gap-2">
           <button
             type="button"
             onClick={onOpenBookmarks}
             title="সংরক্ষিত আয়াতসমূহ দেখুন"
-            className={`font-book-serif inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:text-sm ${btnBorderClass}`}
+            className={`font-book-serif inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors xl:px-2.5 xl:text-sm ${btnBorderClass}`}
           >
             <Bookmark className="h-3.5 w-3.5" />
             <span>সংরক্ষিত</span>
@@ -219,7 +224,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               onClick={() => setSettingsOpen((prev) => !prev)}
               aria-expanded={settingsOpen}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:text-sm ${btnBorderClass}`}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors xl:px-2.5 xl:text-sm ${btnBorderClass}`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span>পাঠ সেটিংস</span>
@@ -426,7 +431,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onDownloadHtml}
             disabled={!canDownload}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 xl:px-3 xl:text-sm ${
               theme === 'dark'
                 ? 'bg-emerald-600 text-white hover:bg-emerald-500'
                 : 'bg-[#14532D] text-white hover:bg-[#166534]'
@@ -440,15 +445,15 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onOpenPdfModal}
             disabled={!canDownload}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm ${btnBorderClass}`}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 xl:px-3 xl:text-sm ${btnBorderClass}`}
           >
             <FileText className="h-3.5 w-3.5" />
             <span>PDF ডাউনলোড</span>
           </button>
         </div>
 
-        {/* Right Zone (Mobile < md): Single Menu Button housing all controls */}
-        <div className="relative shrink-0 md:hidden" ref={mobileMenuRef}>
+        {/* Right Zone (Mobile & Tablet < lg): Single Menu Button housing all controls */}
+        <div className="relative shrink-0 lg:hidden" ref={mobileMenuRef}>
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}

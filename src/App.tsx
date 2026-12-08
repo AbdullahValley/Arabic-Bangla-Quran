@@ -24,8 +24,8 @@ const STORAGE_THEME = 'quran_book_theme_v2';
 const STORAGE_FONT = 'quran_book_font_v3';
 const STORAGE_ARABIC_FONT = 'quran_book_arabic_font_v3';
 const STORAGE_SHOW_ARABIC = 'quran_book_show_arabic_v1';
-const STORAGE_SHOW_BENGALI = 'quran_book_show_bengali_v1';
-const STORAGE_LAYOUT = 'quran_book_layout_v3';
+const STORAGE_SHOW_BENGALI = 'quran_book_show_bengali_v2';
+const STORAGE_LAYOUT = 'quran_book_layout_v4';
 const STORAGE_BOOKMARKS = 'quran_book_bookmarks_v1';
 
 function getDefaultBangladeshTheme(): ThemeMode {
@@ -94,7 +94,7 @@ export default function App() {
 
   const [showBengali, setShowBengali] = useState<boolean>(() => {
     const saved = localStorage.getItem(STORAGE_SHOW_BENGALI);
-    return saved === 'false' ? false : true;
+    return saved === 'true' ? true : false;
   });
 
   const [readingLayout, setReadingLayout] = useState<ReadingLayout>(() => {
@@ -310,7 +310,7 @@ export default function App() {
       initialBengaliFontSize: fontSize,
       initialReadingLayout: readingLayout,
     });
-    setNotice('একক HTML বই (Mukhtasar-Bangla-Quran.html) ডাউনলোড শুরু হয়েছে।');
+    setNotice('একক HTML বই (Tadabbur-Al-Quran.html) ডাউনলোড শুরু হয়েছে।');
     setTimeout(() => setNotice(null), 3500);
   }, [surahs, showArabic, showBengali, arabicFontSize, fontSize, readingLayout]);
 

@@ -142,6 +142,7 @@ type ArabicSegment =
 
 interface WrappedArabicLine {
   segments: ArabicSegment[];
+  isLastLine: boolean;
   surah: MergedSurah;
 }
 
@@ -322,24 +323,13 @@ function wrapArabicParts(
   const segGap = Math.max(4, arabicSizePx * 0.25);
 
   let currentSegments: ArabicSegment[] = [];
-  let usedBeforePhraseW = 0;
-  let phraseWords: string[] = [];
+  let usedW = 0;
 
-  const flushPhraseIntoSegments = () => {
-    if (phraseWords.length === 0) return;
-    const text = phraseWords.join(' ');
-    const width = measureArabicPhrase(text);
-    currentSegments.push({ kind: 'text', text, width });
-    usedBeforePhraseW += (usedBeforePhraseW > 0 ? segGap : 0) + width;
-    phraseWords = [];
-  };
-
-  const commitLine = () => {
-    flushPhraseIntoSegments();
+  const commitLine = (isLastLine: boolean) => {
     if (currentSegments.length > 0) {
-      lines.push({ segments: currentSegments, surah });
+      lines.push({ segments: currentSegments, isLastLine, surah });
       currentSegments = [];
-      usedBeforePhraseW = 0;
+      usedW = 0;
     }
   };
 
@@ -348,39 +338,31 @@ function wrapArabicParts(
     const words = part.text.split(/\s+/).filter(Boolean);
     for (let w = 0; w < words.length; w++) {
       const word = words[w];
-      const candidate =
-        phraseWords.length === 0 ? word : `${phraseWords.join(' ')} ${word}`;
-      const candW = measureArabicPhrase(candidate);
-      const totalW =
-        usedBeforePhraseW > 0 ? usedBeforePhraseW + segGap + candW : candW;
-
-      if ((usedBeforePhraseW > 0 || phraseWords.length > 0) && totalW > maxWidth) {
-        commitLine();
-        phraseWords = [word];
-      } else {
-        phraseWords.push(word);
+      const wordW = measureArabicPhrase(word);
+      const totalWithWord = usedW > 0 ? usedW + segGap + wordW : wordW;
+      if (currentSegments.length > 0 && totalWithWord > maxWidth) {
+        commitLine(false);
       }
+      currentSegments.push({ kind: 'text', text: word, width: wordW });
+      usedW += (usedW > 0 ? segGap : 0) + wordW;
     }
-
-    flushPhraseIntoSegments();
 
     if (part.ayahAr) {
       const badgeW = measureArabicBadge(part.ayahAr);
-      const totalWithBadge =
-        usedBeforePhraseW > 0 ? usedBeforePhraseW + segGap + badgeW : badgeW;
-      if (usedBeforePhraseW > 0 && totalWithBadge > maxWidth) {
-        commitLine();
+      const totalWithBadge = usedW > 0 ? usedW + segGap + badgeW : badgeW;
+      if (currentSegments.length > 0 && totalWithBadge > maxWidth) {
+        commitLine(false);
       }
       currentSegments.push({
         kind: 'badge',
         label: part.ayahAr,
         width: badgeW,
       });
-      usedBeforePhraseW += (usedBeforePhraseW > 0 ? segGap : 0) + badgeW;
+      usedW += (usedW > 0 ? segGap : 0) + badgeW;
     }
   }
 
-  commitLine();
+  commitLine(true);
   return lines;
 }
 
@@ -445,6 +427,8 @@ export function paginateBookForPdf(
     contentOptions.includeArabic || !contentOptions.includeBengali;
   const includeBengali =
     contentOptions.includeBengali || !contentOptions.includeArabic;
+  const effectiveLayout: ReadingLayout =
+    !includeArabic && includeBengali ? 'verse' : layout;
 
   const spec = PDF_SIZE_SPECS[pageSize];
   const pageW = spec.widthMm * MM_TO_PX;
@@ -503,12 +487,14 @@ export function paginateBookForPdf(
 
   const plateHeight = spec.id === 'A5' ? 82 : 90;
   const plateGapAfter = 12;
-  const bismillahH = spec.arabicLineHeightPx + 6;
   const surahGapBefore = 18;
   const verseGap = spec.id === 'A5' ? 10 : 12;
   const bookBilingualGap = 8;
   const lineH = spec.lineHeightPx;
-  const arabicLineH = spec.arabicLineHeightPx;
+  const arabicLineH = !includeBengali
+    ? Math.round(spec.arabicLineHeightPx * 1.32)
+    : spec.arabicLineHeightPx;
+  const bismillahH = (!includeBengali ? arabicLineH : spec.arabicLineHeightPx) + 6;
 
   const surahStartPages = new Map<number, number>();
   const surahPages: PaginatedSurahPage[] = [];
@@ -675,8 +661,8 @@ export function paginateBookForPdf(
         }
       }
     } else {
-      // Bengali-only (original behavior)
-      if (layout === 'verse') {
+      // Bengali-only list format
+      if (effectiveLayout === 'verse') {
         for (let vIdx = 0; vIdx < surah.ayahs.length; vIdx++) {
           const bnLines = buildBengaliLines(surah, [surah.ayahs[vIdx]]);
           if (bnLines.length > 0) {
@@ -710,7 +696,7 @@ export function paginateBookForPdf(
     const showBismillah = includeArabic && surah.hasBismillah;
     const bisBlockH = showBismillah ? bismillahH : 0;
     const interGroupGap =
-      layout === 'verse'
+      effectiveLayout === 'verse'
         ? verseGap
         : includeArabic && includeBengali
           ? bookBilingualGap
@@ -786,7 +772,7 @@ export function paginateBookForPdf(
       const keepTogetherThreshold = isBilingualVerse ? contentH * 0.42 : lineH * 8.5;
 
       if (
-        (layout === 'verse' || isBilingualVerse) &&
+        (effectiveLayout === 'verse' || isBilingualVerse) &&
         gH <= keepTogetherThreshold
       ) {
         if (y + gH > contentBottom && currentBlocks.length > 0) {
@@ -862,7 +848,7 @@ export function paginateBookForPdf(
         const nextMinNeeded =
           nextH <= keepTogetherThreshold ? nextH : lineH * 2.5;
         if (y + interGroupGap + nextMinNeeded <= contentBottom) {
-          if (layout === 'verse') {
+          if (effectiveLayout === 'verse') {
             currentBlocks.push({
               kind: 'verse-rule',
               surah,
@@ -910,7 +896,7 @@ export function paginateBookForPdf(
 
   return {
     spec,
-    layout,
+    layout: effectiveLayout,
     pages: allPages,
     surahStartPages,
     totalPages,
@@ -1006,12 +992,12 @@ function drawRunningHeaderFooter(
   const contentW = rightEdge - marginX;
   const headerBaseline = marginTop + 13;
 
-  // Top Left: মুখতাসার বাংলা কুরআন
+  // Top Left: তাদাব্বুর কুরআনুল কারীম
   ctx.fillStyle = '#000000';
   ctx.font = '700 10.5px "Noto Serif Bengali", Georgia, serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  const brandTitle = 'মুখতাসার বাংলা কুরআন';
+  const brandTitle = 'তাদাব্বুর কুরআনুল কারীম';
   ctx.fillText(brandTitle, marginX, headerBaseline);
   const brandW = ctx.measureText(brandTitle).width;
 
@@ -1080,6 +1066,7 @@ function drawArabicLineOnCanvas(
   line: WrappedArabicLine,
   rightEdgeX: number,
   yBaseline: number,
+  contentW: number,
   arabicSizePx: number
 ) {
   const segs = line.segments;
@@ -1089,6 +1076,18 @@ function drawArabicLineOnCanvas(
   const badgeFontFamily = `"Amiri", "Traditional Arabic", "Noto Naskh Arabic", "Geeza Pro", serif`;
   const segGap = Math.max(4, arabicSizePx * 0.25);
   const badgeD = arabicSizePx * 0.96;
+
+  let gap = segGap;
+  if (!line.isLastLine && segs.length > 1) {
+    let segsTotalW = 0;
+    for (let i = 0; i < segs.length; i++) {
+      segsTotalW += segs[i].width;
+    }
+    const computed = (contentW - segsTotalW) / (segs.length - 1);
+    if (computed > 0) {
+      gap = Math.max(segGap * 0.85, Math.min(arabicSizePx * 1.45, computed));
+    }
+  }
 
   ctx.save();
   ctx.direction = 'rtl';
@@ -1102,7 +1101,7 @@ function drawArabicLineOnCanvas(
     if (seg.kind === 'text') {
       ctx.font = arabicFont;
       ctx.fillText(seg.text, cursorX, yBaseline);
-      cursorX -= seg.width + segGap;
+      cursorX -= seg.width + gap;
     } else {
       const cx = cursorX - seg.width / 2;
       const cy = yBaseline - arabicSizePx * 0.24;
@@ -1146,7 +1145,7 @@ function drawArabicLineOnCanvas(
       ctx.fillText(seg.label, cx, cy + yOffset);
       ctx.restore();
 
-      cursorX -= seg.width + segGap;
+      cursorX -= seg.width + gap;
     }
   }
 
@@ -1295,7 +1294,7 @@ function renderPdfPageToCanvas(
     const titleSize = spec.id === 'A5' ? 25 : spec.id === 'B5' ? 29 : 33;
     ctx.font = `700 ${titleSize}px "Noto Serif Bengali", Georgia, serif`;
     ctx.fillText(
-      'মুখতাসার বাংলা কুরআন',
+      'তাদাব্বুর কুরআনুল কারীম',
       centerX,
       centerY - 4,
       contentW - 44
@@ -1323,7 +1322,7 @@ function renderPdfPageToCanvas(
     // Bottom line inside cover (lifted comfortably above bottom border)
     ctx.font = `500 ${subSize}px "Noto Serif Bengali", Georgia, serif`;
     ctx.fillText(
-      'আল-মুখতাসার ফি তাফসীরিল কুরআনিল কারীম',
+      'تَدَبُّر اَلْقُرْاٰنُ · Tadabbur Al Quran',
       centerX,
       frameBottom - bottomInset,
       contentW - 48
@@ -1617,6 +1616,7 @@ function renderPdfPageToCanvas(
         block.line,
         pageW - marginX,
         block.y + spec.arabicSizePx,
+        contentW,
         spec.arabicSizePx
       );
     } else if (block.kind === 'line') {
@@ -1855,7 +1855,7 @@ export async function generateAndDownloadBookPdf(
   const blobUrl = URL.createObjectURL(pdfBlob);
   const link = document.createElement('a');
   link.href = blobUrl;
-  link.download = `Mukhtasar-Bangla-Quran-${pageSize}.pdf`;
+  link.download = `Tadabbur-Al-Quran-${pageSize}.pdf`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -1913,13 +1913,13 @@ function renderWrappedArabicLineHtml(
   return line.segments
     .map((seg) => {
       if (seg.kind === 'text') {
-        return `<span>${escHtml(seg.text)}</span>`;
+        return `<span style="white-space:nowrap;">${escHtml(seg.text)}</span>`;
       }
       const scale = seg.label.length >= 3 ? 0.50 : 0.60;
       const badgeFontPx = Math.round(arabicSizePx * scale * 10) / 10;
-      return `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:${badgeD}px;height:${badgeD}px;padding:0 2.5px;border:1px solid #D4D4D8;background:#F4F4F5;color:#141210;box-shadow:0 1px 2.5px rgba(0,0,0,0.08);border-radius:9999px;font-family:'Amiri','Traditional Arabic','Noto Naskh Arabic','Geeza Pro',serif;font-weight:400;font-size:${badgeFontPx}px;line-height:1;vertical-align:middle;margin:0 2px;box-sizing:border-box;">${escHtml(seg.label)}</span>`;
+      return `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:${badgeD}px;height:${badgeD}px;padding:0 2.5px;border:1px solid #D4D4D8;background:#F4F4F5;color:#141210;box-shadow:0 1px 2.5px rgba(0,0,0,0.08);border-radius:9999px;font-family:'Amiri','Traditional Arabic','Noto Naskh Arabic','Geeza Pro',serif;font-weight:400;font-size:${badgeFontPx}px;line-height:1;vertical-align:middle;margin:0 2px;box-sizing:border-box;flex-shrink:0;">${escHtml(seg.label)}</span>`;
     })
-    .join(' ');
+    .join('');
 }
 
 export interface PrintBookResult {
@@ -1954,7 +1954,7 @@ function buildPrintableBookPayload(
       : '';
     return `
       <div style="position:absolute;top:${marginTop}px;left:${marginX}px;right:${marginX}px;height:21px;border-bottom:0.8px solid #bbbbbb;display:flex;align-items:baseline;justify-content:space-between;gap:12px;color:#000000;">
-        <span style="font-weight:700;font-size:10.5px;white-space:nowrap;">মুখতাসার বাংলা কুরআন</span>
+        <span style="font-weight:700;font-size:10.5px;white-space:nowrap;">তাদাব্বুর কুরআনুল কারীম</span>
         <span style="font-weight:500;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;">${iconHtml}${escHtml(rightText)}</span>
       </div>
     `;
@@ -1982,14 +1982,14 @@ function buildPrintableBookPayload(
               <div style="width:100%;height:100%;border:0.5px solid #555555;border-radius:${innerR}px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:${padV}px 20px;text-align:center;color:#000000;">
                 <div style="font-size:${subSize}px;font-weight:500;line-height:1.4;">অজু ছাড়াই যে কোন সময় পড়া যায়</div>
                 <div>
-                  <div style="font-size:${titleSize}px;font-weight:700;line-height:1.25;white-space:nowrap;">মুখতাসার বাংলা কুরআন</div>
+                  <div style="font-size:${titleSize}px;font-weight:700;line-height:1.25;white-space:nowrap;">তাদাব্বুর কুরআনুল কারীম</div>
                   <div style="margin:18px auto 0;display:flex;align-items:center;justify-content:center;gap:10px;width:170px;">
                     <span style="flex:1;height:0.9px;background:#000000;"></span>
                     <span style="width:6.5px;height:6.5px;background:#000000;transform:rotate(45deg);display:inline-block;"></span>
                     <span style="flex:1;height:0.9px;background:#000000;"></span>
                   </div>
                 </div>
-                <div style="font-size:${subSize}px;font-weight:500;line-height:1.4;">আল-মুখতাসার ফি তাফসীরিল কুরআনিল কারীম</div>
+                <div style="font-size:${subSize}px;font-weight:500;line-height:1.4;">تَدَبُّر اَلْقُرْاٰنُ · Tadabbur Al Quran</div>
               </div>
             </div>
           </section>
@@ -2118,7 +2118,18 @@ function buildPrintableBookPayload(
           }
           if (block.kind === 'arabic-line') {
             const relTop = block.y - contentTop;
-            return `<div dir="rtl" lang="ar" style="position:absolute;top:${relTop}px;left:0;width:100%;text-align:right;white-space:nowrap;font-family:'qpc-nastaleeq','Amiri',serif;font-size:${spec.arabicSizePx}px;line-height:1.35;color:#000000;font-feature-settings:'kern' 1,'liga' 1,'calt' 1;">${renderWrappedArabicLineHtml(block.line, spec.arabicSizePx)}</div>`;
+            const segGap = Math.max(4, spec.arabicSizePx * 0.25);
+            const segs = block.line.segments;
+            let segsTotalW = 0;
+            for (let s = 0; s < segs.length; s++) segsTotalW += segs[s].width;
+            const canJustify =
+              !block.line.isLastLine &&
+              segs.length > 1 &&
+              (contentW - segsTotalW) / (segs.length - 1) <= spec.arabicSizePx * 1.45;
+            const flexLayoutStyle = canJustify
+              ? 'justify-content:space-between;'
+              : `justify-content:flex-start;gap:${segGap.toFixed(1)}px;`;
+            return `<div dir="rtl" lang="ar" style="position:absolute;top:${relTop}px;left:0;width:100%;display:flex;align-items:baseline;${flexLayoutStyle}white-space:nowrap;font-family:'qpc-nastaleeq','Amiri',serif;font-size:${spec.arabicSizePx}px;line-height:1.35;color:#000000;font-feature-settings:'kern' 1,'liga' 1,'calt' 1;">${renderWrappedArabicLineHtml(block.line, spec.arabicSizePx)}</div>`;
           }
           if (block.kind === 'line') {
             const relTop = block.y - contentTop;
@@ -2163,7 +2174,7 @@ function downloadPrintableBookHtml(
   spec: PdfSizeSpec,
   sheetsHtml: string
 ): string {
-  const fileName = `Mukhtasar-Bangla-Quran-${spec.id}-Print.html`;
+  const fileName = `Tadabbur-Al-Quran-${spec.id}-Print.html`;
   const origin =
     typeof window !== 'undefined' && window.location ? window.location.origin : '';
   const fullDoc = `<!DOCTYPE html>
@@ -2171,7 +2182,7 @@ function downloadPrintableBookHtml(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>মুখতাসার বাংলা কুরআন — ${spec.id} প্রিন্ট / টেক্সট PDF সংস্করণ</title>
+  <title>তাদাব্বুর কুরআনুল কারীম — ${spec.id} প্রিন্ট / টেক্সট PDF সংস্করণ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Serif+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -2269,7 +2280,7 @@ function downloadPrintableBookHtml(
 <body>
   <div class="print-toolbar no-print">
     <div>
-      <div style="font-weight:700;font-size:15px;">মুখতাসার বাংলা কুরআন — ${spec.id} (${spec.widthMm}×${spec.heightMm} মিমি) কপিযোগ্য টেক্সট PDF</div>
+      <div style="font-weight:700;font-size:15px;">তাদাব্বুর কুরআনুল কারীম — ${spec.id} (${spec.widthMm}×${spec.heightMm} মিমি) কপিযোগ্য টেক্সট PDF</div>
       <div style="font-size:12px;opacity:0.9;">প্রিন্ট ডায়ালগে Destination হিসেবে "Save as PDF" নির্বাচন করে সেভ করুন।</div>
     </div>
     <button type="button" onclick="window.print()">প্রিন্ট / Save as PDF করুন</button>

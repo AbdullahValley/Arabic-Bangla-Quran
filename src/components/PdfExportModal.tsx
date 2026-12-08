@@ -57,13 +57,13 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   onSuccessNotice,
 }) => {
   const [pageSize, setPageSize] = useState<PdfPageSize>('B5');
-  const [layout, setLayout] = useState<ReadingLayout>(defaultLayout);
   const [includeArabic, setIncludeArabic] = useState<boolean>(
     defaultShowArabic || !defaultShowBengali
   );
   const [includeBengali, setIncludeBengali] = useState<boolean>(
     defaultShowBengali || !defaultShowArabic
   );
+  const layout: ReadingLayout = !includeArabic && includeBengali ? 'verse' : 'book';
   const [imageQuality, setImageQuality] = useState<PdfImageQuality>('high');
   const [fontsReady, setFontsReady] = useState(false);
   const [previewIdx, setPreviewIdx] = useState(1); // default to TOC page (index 1)
@@ -84,7 +84,6 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    setLayout(defaultLayout);
     setIncludeArabic(defaultShowArabic || !defaultShowBengali);
     setIncludeBengali(defaultShowBengali || !defaultShowArabic);
     setErrorMsg(null);
@@ -366,43 +365,6 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                 </p>
               </div>
 
-              {/* Reading Layout */}
-              <div>
-                <div className="font-book-serif mb-2 text-sm font-semibold">
-                  লেখার বিন্যাস
-                </div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    disabled={isGenerating}
-                    onClick={() => setLayout('verse')}
-                    className={`rounded-md border px-3 py-2 text-xs font-medium transition-colors sm:text-sm ${
-                      layout === 'verse'
-                        ? theme === 'dark'
-                          ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
-                          : 'border-[#14532D] bg-[#14532D] text-white'
-                        : borderClass
-                    }`}
-                  >
-                    আয়াত তালিকা
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isGenerating}
-                    onClick={() => setLayout('book')}
-                    className={`rounded-md border px-3 py-2 text-xs font-medium transition-colors sm:text-sm ${
-                      layout === 'book'
-                        ? theme === 'dark'
-                          ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
-                          : 'border-[#14532D] bg-[#14532D] text-white'
-                        : borderClass
-                    }`}
-                  >
-                    বই ধারা
-                  </button>
-                </div>
-              </div>
-
               {/* Arabic & Bengali Content Inclusion */}
               <div>
                 <div className="font-book-serif mb-2 text-sm font-semibold">
@@ -533,7 +495,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                   <li>
                     • প্রতিটি সূরার পৃষ্ঠার শীর্ষে{' '}
                     <strong className="font-semibold">
-                      &ldquo;মুখতাসার বাংলা কুরআন&rdquo;
+                      &ldquo;তাদাব্বুর কুরআনুল কারীম&rdquo;
                     </strong>
                     , চলমান সূরার নাম ও মাক্কী/মাদানী তথ্য
                   </li>

@@ -179,7 +179,7 @@ export const OfflineHtmlModal: React.FC<OfflineHtmlModalProps> = ({
               <p className={`mt-1 text-[11px] leading-relaxed ${mutedClass}`}>
                 ১১৪টি সূরা, আরবি নাস্তালিক ফন্ট ও ৬,২৩৬টি আয়াত একসাথে{' '}
                 <span className="font-semibold">
-                  Mukhtasar-Bangla-Quran.html
+                  Tadabbur-Al-Quran.html
                 </span>{' '}
                 ফাইলে সেভ হবে।
               </p>

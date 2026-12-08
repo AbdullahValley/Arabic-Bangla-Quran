@@ -247,8 +247,14 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
                             আয়াত {match.displayNumber}
                           </span>
                         </div>
-                        <p className={`mt-1 line-clamp-2 text-xs ${mutedClass}`}>
-                          {match.text}
+                        <p
+                          dir="rtl"
+                          lang="ar"
+                          className={`font-qpc-nastaleeq quran-text mt-1.5 line-clamp-2 text-right text-base leading-relaxed ${
+                            theme === 'dark' ? 'text-[#EAE4D7]' : 'text-[#1C1917]'
+                          }`}
+                        >
+                          {match.arabicText || match.text}
                         </p>
                       </button>
                     ))}
