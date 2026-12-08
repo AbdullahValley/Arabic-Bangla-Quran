@@ -1,7 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, Download, FileText, Search, X } from 'lucide-react';
 import type { MergedSurah, ThemeMode } from '../types/quran';
-import { searchAyahs, toBengaliDigits, toEnglishDigits } from '../utils/quranMerge';
+import {
+  getArabicPreviewWithHighlights,
+  getBengaliPreviewWithHighlights,
+  searchAyahs,
+  toBengaliDigits,
+  toEnglishDigits,
+} from '../utils/quranMerge';
 import { RevelationIcon } from './RevelationIcon';
 
 interface SurahIndexProps {
@@ -11,13 +17,6 @@ interface SurahIndexProps {
   onDownloadHtml: () => void;
   onOpenPdfModal: () => void;
   theme: ThemeMode;
-}
-
-function truncateCleanly(text: string, maxLength: number): string {
-  if (text.length <= maxLength) return text;
-  const sliced = text.slice(0, maxLength);
-  const lastSpace = sliced.lastIndexOf(' ');
-  return `${(lastSpace > maxLength * 0.6 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
 }
 
 export const SurahIndex: React.FC<SurahIndexProps> = ({
@@ -62,6 +61,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
   }, [tabSurahs, query]);
 
   const trimmedQuery = query.trim();
+  const isArabicSearch = /[\u0600-\u06FF]/.test(trimmedQuery);
   const hasAyahMatches = trimmedQuery.length >= 2 && ayahMatches.length > 0;
 
   const pageBg =
@@ -94,6 +94,13 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
 
   const accentTextClass =
     theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]';
+
+  const highlightClass =
+    theme === 'dark'
+      ? 'bg-amber-400/15 text-amber-300'
+      : theme === 'paper'
+        ? 'bg-amber-200/55 text-[#9A3412]'
+        : 'bg-amber-100 text-[#B45309]';
 
   return (
     <section
@@ -286,53 +293,87 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
           </div>
 
           <div className="space-y-3">
-            {ayahMatches.map((match) => (
-              <button
-                key={`${match.suraId}-${match.ayah}`}
-                type="button"
-                onClick={() => onSelectSurah(match.suraId, match.ayah)}
-                className={`group block w-full rounded-md border p-4 text-left transition-colors sm:p-5 ${borderClass} ${cardHover}`}
-              >
-                <div
-                  className={`flex items-center justify-between gap-3 border-b pb-2.5 ${borderClass}`}
+            {ayahMatches.map((match) => {
+              const arabicPreview = match.arabicText
+                ? getArabicPreviewWithHighlights(match.arabicText, query, 380)
+                : null;
+              const bengaliPreview =
+                !isArabicSearch && match.text
+                  ? getBengaliPreviewWithHighlights(match.text, query, 260)
+                  : null;
+
+              return (
+                <button
+                  key={`${match.suraId}-${match.ayah}`}
+                  type="button"
+                  onClick={() => onSelectSurah(match.suraId, match.ayah)}
+                  className={`group block w-full rounded-md border p-4 text-left transition-colors sm:p-5 ${borderClass} ${cardHover}`}
                 >
-                  <div className="font-book-serif flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold sm:text-[15px]">
-                    <span className={accentTextClass}>
-                      {match.surahSerialBn}. {match.surahName}
-                    </span>
-                    <span className={mutedClass} aria-hidden="true">
-                      ·
-                    </span>
-                    <span className={mutedClass}>
-                      আয়াত {match.displayNumber}
-                    </span>
+                  <div
+                    className={`flex items-center justify-between gap-3 border-b pb-2.5 ${borderClass}`}
+                  >
+                    <div className="font-book-serif flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold sm:text-[15px]">
+                      <span className={accentTextClass}>
+                        {match.surahSerialBn}. {match.surahName}
+                      </span>
+                      <span className={mutedClass} aria-hidden="true">
+                        ·
+                      </span>
+                      <span className={mutedClass}>
+                        আয়াত {match.displayNumber}
+                      </span>
+                    </div>
+                    <ArrowRight
+                      className={`h-4 w-4 shrink-0 opacity-50 transition-all group-hover:translate-x-0.5 group-hover:opacity-100 ${mutedClass}`}
+                    />
                   </div>
-                  <ArrowRight
-                    className={`h-4 w-4 shrink-0 opacity-50 transition-all group-hover:translate-x-0.5 group-hover:opacity-100 ${mutedClass}`}
-                  />
-                </div>
 
-                {match.arabicText && (
-                  <p
-                    dir="rtl"
-                    lang="ar"
-                    className={`font-qpc-nastaleeq quran-text mt-3.5 text-right text-[24px] leading-[2.2] sm:text-[28px] md:text-[30px] ${
-                      theme === 'dark' ? 'text-[#EAE4D7]' : 'text-[#1C1917]'
-                    }`}
-                  >
-                    {truncateCleanly(match.arabicText, 380)}
-                  </p>
-                )}
+                  {arabicPreview && (
+                    <p
+                      dir="rtl"
+                      lang="ar"
+                      className={`font-qpc-nastaleeq quran-text mt-3.5 text-right text-[24px] leading-[2.2] sm:text-[28px] md:text-[30px] ${
+                        theme === 'dark' ? 'text-[#EAE4D7]' : 'text-[#1C1917]'
+                      }`}
+                    >
+                      {arabicPreview.truncatedStart && (
+                        <span className="font-ui-sans opacity-60">... </span>
+                      )}
+                      {arabicPreview.segments.map((seg, idx) =>
+                        seg.highlighted ? (
+                          <span key={idx} className={highlightClass}>
+                            {seg.text}
+                          </span>
+                        ) : (
+                          <React.Fragment key={idx}>{seg.text}</React.Fragment>
+                        )
+                      )}
+                      {arabicPreview.truncatedEnd && (
+                        <span className="font-ui-sans opacity-60"> ...</span>
+                      )}
+                    </p>
+                  )}
 
-                {match.text && (
-                  <p
-                    className={`font-book-serif mt-2.5 text-sm leading-relaxed sm:text-[15px] ${mutedClass}`}
-                  >
-                    {truncateCleanly(match.text, 260)}
-                  </p>
-                )}
-              </button>
-            ))}
+                  {bengaliPreview && (
+                    <p
+                      className={`font-book-serif mt-2.5 text-sm leading-relaxed sm:text-[15px] ${mutedClass}`}
+                    >
+                      {bengaliPreview.truncatedStart && '… '}
+                      {bengaliPreview.segments.map((seg, idx) =>
+                        seg.highlighted ? (
+                          <span key={idx} className={`rounded-xs px-0.5 font-medium ${highlightClass}`}>
+                            {seg.text}
+                          </span>
+                        ) : (
+                          <React.Fragment key={idx}>{seg.text}</React.Fragment>
+                        )
+                      )}
+                      {bengaliPreview.truncatedEnd && '…'}
+                    </p>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
