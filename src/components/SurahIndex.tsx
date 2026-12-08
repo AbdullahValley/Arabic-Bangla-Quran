@@ -1,16 +1,23 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Download, FileText, Search } from 'lucide-react';
+import { ArrowRight, BookOpen, Download, FileText, Search, X } from 'lucide-react';
 import type { MergedSurah, ThemeMode } from '../types/quran';
-import { toEnglishDigits } from '../utils/quranMerge';
+import { searchAyahs, toBengaliDigits, toEnglishDigits } from '../utils/quranMerge';
 import { RevelationIcon } from './RevelationIcon';
 
 interface SurahIndexProps {
   surahs: MergedSurah[];
   lastReadSurahId: number;
-  onSelectSurah: (surahId: number) => void;
+  onSelectSurah: (surahId: number, ayahNumber?: number) => void;
   onDownloadHtml: () => void;
   onOpenPdfModal: () => void;
   theme: ThemeMode;
+}
+
+function truncateCleanly(text: string, maxLength: number): string {
+  if (text.length <= maxLength) return text;
+  const sliced = text.slice(0, maxLength);
+  const lastSpace = sliced.lastIndexOf(' ');
+  return `${(lastSpace > maxLength * 0.6 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
 }
 
 export const SurahIndex: React.FC<SurahIndexProps> = ({
@@ -31,11 +38,15 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
     [surahs, lastReadSurahId]
   );
 
+  const tabSurahs = useMemo(() => {
+    if (filterType === 'all') return surahs;
+    return surahs.filter((s) => s.revelationType === filterType);
+  }, [surahs, filterType]);
+
   const visibleSurahs = useMemo(() => {
     const q = query.trim().toLowerCase();
     const qEn = toEnglishDigits(q);
-    return surahs.filter((s) => {
-      if (filterType !== 'all' && s.revelationType !== filterType) return false;
+    return tabSurahs.filter((s) => {
       if (!q) return true;
       return (
         s.name.toLowerCase().includes(q) ||
@@ -44,7 +55,14 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
         String(s.id) === qEn
       );
     });
-  }, [surahs, filterType, query]);
+  }, [tabSurahs, query]);
+
+  const ayahMatches = useMemo(() => {
+    return searchAyahs(tabSurahs, query, 50);
+  }, [tabSurahs, query]);
+
+  const trimmedQuery = query.trim();
+  const hasAyahMatches = trimmedQuery.length >= 2 && ayahMatches.length > 0;
 
   const pageBg =
     theme === 'paper'
@@ -74,6 +92,9 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
         ? 'hover:bg-neutral-50 hover:border-neutral-300'
         : 'hover:bg-[#221E1A] hover:border-[#3D362F]';
 
+  const accentTextClass =
+    theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]';
+
   return (
     <section
       className={`mx-auto w-full max-w-4xl rounded border px-5 py-8 transition-colors sm:px-10 sm:py-12 ${pageBg}`}
@@ -82,9 +103,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
       <div className={`border-b pb-8 text-center ${borderClass}`}>
         <div
           dir="rtl"
-          className={`font-qpc-nastaleeq quran-text text-3xl sm:text-4xl ${
-            theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]'
-          }`}
+          className={`font-qpc-nastaleeq quran-text text-3xl sm:text-4xl ${accentTextClass}`}
         >
           اَلْقُرْاٰنُ الْكَرِيْمُ
         </div>
@@ -149,7 +168,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                 key={type}
                 type="button"
                 onClick={() => setFilterType(type)}
-                className={`font-book-serif inline-flex items-center gap-1.5 border-b-2 pb-1 text-[15px] font-medium transition-colors ${
+                className={`font-book-serif inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-1 text-[15px] font-medium transition-colors ${
                   active
                     ? theme === 'dark'
                       ? 'border-emerald-400 text-[#EAE4D7]'
@@ -164,68 +183,180 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
           })}
         </div>
 
-        <div className="relative w-full sm:w-64">
+        <div className="relative w-full sm:w-72 md:w-80">
           <Search
-            className={`pointer-events-none absolute top-2.5 left-3 h-4 w-4 ${mutedClass}`}
+            className={`pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 ${mutedClass}`}
           />
           <input
-            type="search"
+            type="text"
+            inputMode="search"
+            enterKeyHint="search"
+            dir="auto"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="সূরার নাম বা নম্বর খুঁজুন..."
-            className={`w-full rounded-md border py-1.5 pr-3 pl-9 text-sm outline-none ${borderClass} ${
+            placeholder="সূরা বা আয়াত খুঁজুন..."
+            className={`w-full rounded-md border py-2 pr-9 pl-9 text-sm outline-none focus:ring-1 ${
+              theme === 'dark'
+                ? 'focus:ring-emerald-500'
+                : 'focus:ring-[#14532D]'
+            } ${borderClass} ${
               theme === 'paper'
-                ? 'bg-[#F6F1E6]'
+                ? 'bg-[#F6F1E6] placeholder:text-[#8C8275]'
                 : theme === 'white'
-                  ? 'bg-neutral-50'
-                  : 'bg-[#13110F]'
+                  ? 'bg-neutral-50 placeholder:text-neutral-400'
+                  : 'bg-[#13110F] placeholder:text-[#787066]'
             }`}
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="অনুসন্ধান মুছুন"
+              className={`absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 transition-colors ${mutedClass} ${cardHover}`}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* 114 Surah Catalog Grid */}
-      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {visibleSurahs.map((surah) => (
-          <button
-            key={surah.id}
-            type="button"
-            onClick={() => onSelectSurah(surah.id)}
-            className={`group flex items-start justify-between gap-3 rounded-md border p-3.5 text-left transition-colors ${borderClass} ${cardHover}`}
-          >
-            <div className="min-w-0">
-              <div className="flex items-baseline gap-2">
-                <span
-                  className={`font-book-serif text-sm font-bold print:text-black ${
+      {/* Matching Surahs Grid */}
+      {visibleSurahs.length > 0 && (
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {visibleSurahs.map((surah) => (
+            <button
+              key={surah.id}
+              type="button"
+              onClick={() => onSelectSurah(surah.id)}
+              className={`group flex items-start justify-between gap-3 rounded-md border p-3.5 text-left transition-colors ${borderClass} ${cardHover}`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-2">
+                  <span
+                    className={`font-book-serif text-sm font-bold print:text-black ${
+                      theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
+                    }`}
+                  >
+                    {surah.serialBn}.
+                  </span>
+                  <span className="font-book-serif truncate text-base font-semibold">
+                    {surah.name}
+                  </span>
+                </div>
+                <div
+                  className={`mt-1 truncate text-xs print:text-black ${
                     theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
                   }`}
                 >
-                  {surah.serialBn}.
-                </span>
-                <span className="font-book-serif truncate text-base font-semibold">
-                  {surah.name}
-                </span>
+                  {surah.nameMeaning}
+                </div>
+                <div className={`font-book-serif mt-1.5 flex items-center gap-1 text-xs ${mutedClass}`}>
+                  <RevelationIcon type={surah.revelationType} theme={theme} className="h-3 w-3" />
+                  <span>
+                    {surah.revelationType} · {surah.ayahCountBn} আয়াত
+                  </span>
+                </div>
               </div>
-              <div
-                className={`mt-1 truncate text-xs print:text-black ${
-                  theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
-                }`}
+              <ArrowRight
+                className={`mt-1 h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-70 ${mutedClass}`}
+              />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Ayah Search Results (Arabic & Bengali) */}
+      {hasAyahMatches && (
+        <div
+          className={
+            visibleSurahs.length > 0
+              ? `mt-8 border-t pt-6 ${borderClass}`
+              : 'mt-6'
+          }
+        >
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-book-serif text-base font-semibold sm:text-lg">
+              আয়াতে অনুসন্ধান ফলাফল ({toBengaliDigits(ayahMatches.length)})
+            </h2>
+            {ayahMatches.length >= 50 && (
+              <span className={`text-xs ${mutedClass}`}>
+                প্রথম ৫০টি ফলাফল দেখানো হচ্ছে
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            {ayahMatches.map((match) => (
+              <button
+                key={`${match.suraId}-${match.ayah}`}
+                type="button"
+                onClick={() => onSelectSurah(match.suraId, match.ayah)}
+                className={`group block w-full rounded-md border p-4 text-left transition-colors sm:p-5 ${borderClass} ${cardHover}`}
               >
-                {surah.nameMeaning}
-              </div>
-              <div className={`font-book-serif mt-1.5 flex items-center gap-1 text-xs ${mutedClass}`}>
-                <RevelationIcon type={surah.revelationType} theme={theme} className="h-3 w-3" />
-                <span>
-                  {surah.revelationType} · {surah.ayahCountBn} আয়াত
-                </span>
-              </div>
-            </div>
-            <ArrowRight
-              className={`mt-1 h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-70 ${mutedClass}`}
-            />
-          </button>
-        ))}
-      </div>
+                <div
+                  className={`flex items-center justify-between gap-3 border-b pb-2.5 ${borderClass}`}
+                >
+                  <div className="font-book-serif flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold sm:text-[15px]">
+                    <span className={accentTextClass}>
+                      {match.surahSerialBn}. {match.surahName}
+                    </span>
+                    <span className={mutedClass} aria-hidden="true">
+                      ·
+                    </span>
+                    <span className={mutedClass}>
+                      আয়াত {match.displayNumber}
+                    </span>
+                  </div>
+                  <ArrowRight
+                    className={`h-4 w-4 shrink-0 opacity-50 transition-all group-hover:translate-x-0.5 group-hover:opacity-100 ${mutedClass}`}
+                  />
+                </div>
+
+                {match.arabicText && (
+                  <p
+                    dir="rtl"
+                    lang="ar"
+                    className={`font-qpc-nastaleeq quran-text mt-3.5 text-right text-[24px] leading-[2.2] sm:text-[28px] md:text-[30px] ${
+                      theme === 'dark' ? 'text-[#EAE4D7]' : 'text-[#1C1917]'
+                    }`}
+                  >
+                    {truncateCleanly(match.arabicText, 380)}
+                  </p>
+                )}
+
+                {match.text && (
+                  <p
+                    className={`font-book-serif mt-2.5 text-sm leading-relaxed sm:text-[15px] ${mutedClass}`}
+                  >
+                    {truncateCleanly(match.text, 260)}
+                  </p>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Empty Search State */}
+      {visibleSurahs.length === 0 && !hasAyahMatches && (
+        <div className={`py-12 text-center ${mutedClass}`}>
+          <p className="font-book-serif text-sm sm:text-base">
+            {trimmedQuery.length === 1
+              ? 'আয়াত খুঁজতে অন্তত ২টি অক্ষর লিখুন।'
+              : 'কোনো সূরা বা আয়াত পাওয়া যায়নি।'}
+          </p>
+          {trimmedQuery.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className={`mt-4 inline-flex items-center gap-1.5 rounded-md border px-4 py-2 text-xs font-medium transition-colors sm:text-sm ${borderClass} ${cardHover}`}
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>অনুসন্ধান মুছুন</span>
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 };
