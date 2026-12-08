@@ -58,6 +58,7 @@ export function parseBengaliInt(input: string | number): number {
 
 export function cleanAyahText(rawText: string): string {
   return rawText
+    .normalize('NFC')
     .replace(/^\s*[০-৯0-9]+(?:\s*-\s*[০-৯0-9]+)?\.\s*/, '')
     .trim();
 }
@@ -209,7 +210,7 @@ export function searchAyahs(
   query: string,
   limit = 60
 ): SearchMatch[] {
-  const q = query.trim().toLowerCase();
+  const q = query.trim().normalize('NFC').toLowerCase();
   if (!q || q.length < 2) return [];
 
   const qEn = toEnglishDigits(q);
@@ -247,7 +248,7 @@ export function searchAyahs(
   for (const surah of surahs) {
     for (const ayah of surah.ayahs) {
       const matchesBn =
-        ayah.text.toLowerCase().includes(q) ||
+        ayah.text.normalize('NFC').toLowerCase().includes(q) ||
         ayah.displayNumber.includes(q) ||
         String(ayah.ayah) === qEn;
 
@@ -283,3 +284,186 @@ export function formatBengaliNumber(n: number): string {
     .map((ch) => BN_DIGITS[Number(ch)] ?? ch)
     .join('');
 }
+
+export interface TextHighlightSegment {
+  text: string;
+  highlighted: boolean;
+}
+
+export interface PreviewWithHighlightsResult {
+  segments: TextHighlightSegment[];
+  truncatedStart: boolean;
+  truncatedEnd: boolean;
+}
+
+const ARABIC_STRIP_CHAR_RE =
+  /[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/;
+
+function normalizeArabicChar(ch: string): string {
+  if (ch === 'أ' || ch === 'إ' || ch === 'آ' || ch === 'ٱ') return 'ا';
+  if (ch === 'ى' || ch === 'ي' || ch === 'ی') return 'ي';
+  if (ch === 'ة' || ch === 'ہ' || ch === 'ۃ') return 'ه';
+  if (ch === 'ک') return 'ك';
+  return ch;
+}
+
+function findArabicMatchRanges(
+  arabicText: string,
+  query: string
+): Array<[number, number]> {
+  const qAr = normalizeArabicForSearch(query);
+  if (qAr.length < 2 || !/[\u0600-\u06FF]/.test(qAr)) return [];
+
+  const normChars: string[] = [];
+  const origStarts: number[] = [];
+  const origEnds: number[] = [];
+
+  for (let i = 0; i < arabicText.length; i++) {
+    const ch = arabicText[i];
+    if (ARABIC_STRIP_CHAR_RE.test(ch)) {
+      if (normChars.length > 0 && normChars[normChars.length - 1] !== ' ') {
+        origEnds[origEnds.length - 1] = i + 1;
+      }
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      if (normChars.length === 0 || normChars[normChars.length - 1] === ' ') {
+        continue;
+      }
+      normChars.push(' ');
+      origStarts.push(i);
+      origEnds.push(i + 1);
+      continue;
+    }
+    normChars.push(normalizeArabicChar(ch));
+    origStarts.push(i);
+    origEnds.push(i + 1);
+  }
+
+  while (normChars.length > 0 && normChars[normChars.length - 1] === ' ') {
+    normChars.pop();
+    origStarts.pop();
+    origEnds.pop();
+  }
+
+  const normStr = normChars.join('');
+  const ranges: Array<[number, number]> = [];
+  let searchFrom = 0;
+
+  while (searchFrom <= normStr.length - qAr.length) {
+    const idx = normStr.indexOf(qAr, searchFrom);
+    if (idx === -1) break;
+    const origStart = origStarts[idx];
+    const origEnd = origEnds[idx + qAr.length - 1];
+    ranges.push([origStart, origEnd]);
+    searchFrom = idx + qAr.length;
+  }
+
+  return ranges;
+}
+
+function buildWindowedSegments(
+  text: string,
+  ranges: Array<[number, number]>,
+  maxLength: number
+): PreviewWithHighlightsResult {
+  let winStart = 0;
+  let winEnd = text.length;
+
+  if (text.length > maxLength) {
+    if (ranges.length > 0) {
+      const [firstStart, firstEnd] = ranges[0];
+      if (firstEnd <= maxLength) {
+        winStart = 0;
+        const spaceIdx = text.lastIndexOf(' ', maxLength);
+        winEnd = spaceIdx >= firstEnd ? spaceIdx : Math.min(text.length, Math.max(maxLength, firstEnd));
+      } else {
+        const span = firstEnd - firstStart;
+        const pad = Math.max(36, Math.floor((maxLength - span) / 2));
+        const rawStart = Math.max(0, firstStart - pad);
+        if (rawStart > 0) {
+          const nextSpace = text.indexOf(' ', rawStart);
+          winStart =
+            nextSpace !== -1 && nextSpace + 1 <= firstStart
+              ? nextSpace + 1
+              : rawStart;
+        }
+        const rawEnd = Math.min(text.length, winStart + maxLength);
+        if (rawEnd < text.length) {
+          const prevSpace = text.lastIndexOf(' ', rawEnd);
+          winEnd = prevSpace >= firstEnd ? prevSpace : Math.max(rawEnd, firstEnd);
+        } else {
+          winEnd = rawEnd;
+        }
+      }
+    } else {
+      const spaceIdx = text.lastIndexOf(' ', maxLength);
+      winEnd = spaceIdx > maxLength * 0.6 ? spaceIdx : maxLength;
+    }
+  }
+
+  const segments: TextHighlightSegment[] = [];
+  let cursor = winStart;
+
+  for (const [rawS, rawE] of ranges) {
+    const s = Math.max(winStart, rawS);
+    const e = Math.min(winEnd, rawE);
+    if (e <= s) continue;
+    if (s > cursor) {
+      segments.push({ text: text.slice(cursor, s), highlighted: false });
+    }
+    segments.push({ text: text.slice(s, e), highlighted: true });
+    cursor = e;
+  }
+
+  if (cursor < winEnd) {
+    segments.push({ text: text.slice(cursor, winEnd), highlighted: false });
+  }
+
+  return {
+    segments,
+    truncatedStart: winStart > 0,
+    truncatedEnd: winEnd < text.length,
+  };
+}
+
+export function getArabicPreviewWithHighlights(
+  arabicText: string,
+  query: string,
+  maxLength = 380
+): PreviewWithHighlightsResult {
+  const ranges = findArabicMatchRanges(arabicText, query);
+  return buildWindowedSegments(arabicText, ranges, maxLength);
+}
+
+export function getBengaliPreviewWithHighlights(
+  text: string,
+  query: string,
+  maxLength = 260
+): PreviewWithHighlightsResult {
+  const nfcText = text.normalize('NFC');
+  const q = query.trim().normalize('NFC');
+  const isTextQuery =
+    q.length >= 2 &&
+    !/^[0-9০-৯\s:ঃ-]+$/.test(q) &&
+    !/[\u0600-\u06FF]/.test(q);
+
+  if (!isTextQuery) {
+    return buildWindowedSegments(nfcText, [], maxLength);
+  }
+
+  const lowerText = nfcText.toLowerCase();
+  const lowerQuery = q.toLowerCase();
+  const ranges: Array<[number, number]> = [];
+  let from = 0;
+
+  while (from <= lowerText.length - lowerQuery.length) {
+    const idx = lowerText.indexOf(lowerQuery, from);
+    if (idx === -1) break;
+    ranges.push([idx, idx + lowerQuery.length]);
+    from = idx + lowerQuery.length;
+  }
+
+  return buildWindowedSegments(nfcText, ranges, maxLength);
+}
+
