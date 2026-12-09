@@ -318,29 +318,6 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
     [surahs, draft.endSurahId, defaultSurah]
   );
 
-  if (!open) return null;
-
-  const surface =
-    theme === 'paper'
-      ? 'bg-[#FBF8F1] text-[#1C1917] border-[#E2D8C5]'
-      : theme === 'white'
-        ? 'bg-white text-neutral-900 border-neutral-200'
-        : 'bg-[#181614] text-[#EAE4D7] border-[#2D2823]';
-
-  const muted =
-    theme === 'paper'
-      ? 'text-[#6B6257]'
-      : theme === 'white'
-        ? 'text-neutral-500'
-        : 'text-[#A39A8C]';
-
-  const borderCol =
-    theme === 'paper'
-      ? 'border-[#E7DEC9]'
-      : theme === 'white'
-        ? 'border-neutral-200/80'
-        : 'border-[#2B2621]';
-
   const startAyahCount = startSurah.ayahCount || startSurah.ayahs.length || 1;
   const endAyahCount = endSurah.ayahCount || endSurah.ayahs.length || 1;
 
@@ -376,6 +353,29 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
         })),
     [endAyahCount, draft.endSurahId, draft.startSurahId, draft.startAyah]
   );
+
+  if (!open) return null;
+
+  const surface =
+    theme === 'paper'
+      ? 'bg-[#FBF8F1] text-[#1C1917] border-[#E2D8C5]'
+      : theme === 'white'
+        ? 'bg-white text-neutral-900 border-neutral-200'
+        : 'bg-[#181614] text-[#EAE4D7] border-[#2D2823]';
+
+  const muted =
+    theme === 'paper'
+      ? 'text-[#6B6257]'
+      : theme === 'white'
+        ? 'text-neutral-500'
+        : 'text-[#A39A8C]';
+
+  const borderCol =
+    theme === 'paper'
+      ? 'border-[#E7DEC9]'
+      : theme === 'white'
+        ? 'border-neutral-200/80'
+        : 'border-[#2B2621]';
 
   const handleStartSurahChange = (nextSurahId: number) => {
     const s = surahs.find((x) => x.id === nextSurahId);
