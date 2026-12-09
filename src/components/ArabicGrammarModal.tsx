@@ -21,8 +21,9 @@ interface ArabicGrammarModalProps {
   onClose: () => void;
 }
 
-const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v3';
+const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v4';
 const MAX_CACHED_WORDS = 300;
+const QPC_DOT_GLYPH_RE = /[۞●•\u0602-\u0620\u0659-\u065F\u066A-\u066D\u06DF\u06E4\u06EA\u06EB\u06ED]/g;
 
 function readCachedAnalysis(key: string): WordGrammarAnalysis | null {
   try {
@@ -145,12 +146,13 @@ function getCaseColorStyle(
 }
 
 function splitAnalysisLines(rawArabic: string): string[] {
-  const cleaned = rawArabic.replace(/[۞●•]/g, '');
-  const parts = cleaned
+  const parts = rawArabic
     .split(/[،,\n]+/)
-    .map((s) => s.trim())
+    .map((s) => s.replace(QPC_DOT_GLYPH_RE, '').trim())
     .filter(Boolean);
-  return parts.length > 0 ? parts : [cleaned.trim()].filter(Boolean);
+  if (parts.length > 0) return parts;
+  const fallback = rawArabic.replace(QPC_DOT_GLYPH_RE, '').trim();
+  return fallback ? [fallback] : [];
 }
 
 export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
@@ -822,7 +824,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
                 <p
                   className={`mt-3 text-justify text-xs leading-relaxed sm:text-sm ${muted}`}
                 >
-                  {analysis.irabExplanationBn}
+                  {analysis.irabExplanationBn.replace(QPC_DOT_GLYPH_RE, '')}
                 </p>
               )}
             </div>
