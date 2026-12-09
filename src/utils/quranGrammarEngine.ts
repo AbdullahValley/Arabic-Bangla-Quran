@@ -19,7 +19,9 @@ type SurahMorphMap = Record<string, MorphSegment[][]>;
 const QPC_UNSUPPORTED_DOT_RE = /[۞●•\u0602-\u0620\u0659-\u065F\u066A-\u066D\u06DF\u06E4\u06EA\u06EB\u06ED]/g;
 
 function stripQpcDotGlyphs(text: string): string {
-  return text.replace(QPC_UNSUPPORTED_DOT_RE, '');
+  return text
+    .replace(QPC_UNSUPPORTED_DOT_RE, '')
+    .replace(/\u064E(?=\u0670)/g, '');
 }
 
 interface VerbEntry {
