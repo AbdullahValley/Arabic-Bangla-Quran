@@ -169,8 +169,8 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
           <button
             type="button"
             onClick={onOpenController}
-            aria-label="অডিও কন্ট্রোল"
-            title="অডিও কন্ট্রোল"
+            aria-label="কুরআন তিলাওয়াত কন্ট্রোল"
+            title="কুরআন তিলাওয়াত কন্ট্রোল"
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
               theme === 'dark'
                 ? 'border-[#332D27] hover:bg-[#24201B]'
@@ -180,7 +180,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">অডিও কন্ট্রোল</span>
+            <span className="hidden sm:inline">কুরআন তিলাওয়াত কন্ট্রোল</span>
           </button>
 
           <button
