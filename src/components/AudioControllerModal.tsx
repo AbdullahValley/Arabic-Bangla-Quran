@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   ChevronDown,
-  ChevronRight,
   ChevronsDown,
   Globe,
   PlayCircle,
@@ -52,6 +52,235 @@ const AYAH_REPEAT_OPTIONS = [
   { value: 10, label: '10 times' },
 ];
 
+interface SelectOption {
+  value: number;
+  label: string;
+}
+
+interface ThemedSelectProps {
+  id: string;
+  openMenuId: string | null;
+  setOpenMenuId: React.Dispatch<React.SetStateAction<string | null>>;
+  ariaLabel: string;
+  value: number;
+  options: SelectOption[];
+  onChange: (value: number) => void;
+  theme: ThemeMode;
+  buttonClassName?: string;
+  menuMinWidth?: number;
+  tabularNums?: boolean;
+}
+
+const ThemedSelect: React.FC<ThemedSelectProps> = ({
+  id,
+  openMenuId,
+  setOpenMenuId,
+  ariaLabel,
+  value,
+  options,
+  onChange,
+  theme,
+  buttonClassName = '',
+  menuMinWidth = 140,
+  tabularNums = false,
+}) => {
+  const isOpen = openMenuId === id;
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const activeItemRef = useRef<HTMLButtonElement | null>(null);
+  const [coords, setCoords] = useState<{
+    top?: number;
+    bottom?: number;
+    right: number;
+    minWidth: number;
+    maxWidth: number;
+    maxHeight: number;
+  }>({ top: 0, right: 16, minWidth: menuMinWidth, maxWidth: 260, maxHeight: 260 });
+
+  const selectedOption = useMemo(
+    () => options.find((o) => o.value === value) ?? options[0],
+    [options, value]
+  );
+
+  const updatePosition = () => {
+    const btn = triggerRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const spaceBelow = vh - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openUp = spaceBelow < 210 && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(
+      140,
+      Math.min(280, openUp ? spaceAbove - 6 : spaceBelow - 6)
+    );
+    const right = Math.max(8, Math.min(vw - rect.right, vw - 140));
+    const maxWidth = Math.max(120, Math.min(270, vw - right - 12));
+    const minWidth = Math.min(maxWidth, Math.max(rect.width, menuMinWidth));
+
+    if (openUp) {
+      setCoords({
+        bottom: vh - rect.top + 6,
+        right,
+        minWidth,
+        maxWidth,
+        maxHeight,
+      });
+    } else {
+      setCoords({
+        top: rect.bottom + 6,
+        right,
+        minWidth,
+        maxWidth,
+        maxHeight,
+      });
+    }
+  };
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    updatePosition();
+    const raf = window.requestAnimationFrame(() => {
+      activeItemRef.current?.scrollIntoView({ block: 'center' });
+    });
+    const handleReposition = () => updatePosition();
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        triggerRef.current?.contains(target) ||
+        menuRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setOpenMenuId(null);
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpenMenuId(null);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKey, true);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKey, true);
+    };
+  }, [isOpen, setOpenMenuId]);
+
+  const triggerBg =
+    theme === 'dark'
+      ? 'bg-[#221E1A] text-[#EAE4D7] border-[#38312A] hover:bg-[#2A2520]'
+      : theme === 'paper'
+        ? 'bg-[#F3ECE0] text-[#1C1917] border-[#DFD5C3] hover:bg-[#EAE0CE]'
+        : 'bg-neutral-100 text-neutral-900 border-neutral-200 hover:bg-neutral-200/75';
+
+  const menuSurface =
+    theme === 'dark'
+      ? 'bg-[#1D1A17] text-[#EAE4D7] border-[#352F29] shadow-[0_18px_42px_-10px_rgba(0,0,0,0.8)]'
+      : theme === 'paper'
+        ? 'bg-[#FBF8F1] text-[#1C1917] border-[#DFD5C3] shadow-[0_14px_34px_-8px_rgba(45,34,18,0.22)]'
+        : 'bg-white text-neutral-900 border-neutral-200 shadow-[0_14px_34px_-8px_rgba(0,0,0,0.14)]';
+
+  const itemHover =
+    theme === 'dark'
+      ? 'hover:bg-[#28231E]'
+      : theme === 'paper'
+        ? 'hover:bg-[#EFE8D8]'
+        : 'hover:bg-neutral-100';
+
+  const itemActive =
+    theme === 'dark'
+      ? 'bg-emerald-900/45 text-emerald-300 font-semibold'
+      : theme === 'paper'
+        ? 'bg-[#14532D]/12 text-[#14532D] font-semibold'
+        : 'bg-[#14532D]/10 text-[#14532D] font-semibold';
+
+  const iconColor =
+    theme === 'paper'
+      ? 'text-[#6B6257]'
+      : theme === 'white'
+        ? 'text-neutral-500'
+        : 'text-[#A39A8C]';
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        onClick={() => setOpenMenuId((prev) => (prev === id ? null : id))}
+        className={`font-book-serif inline-flex cursor-pointer items-center justify-between gap-1.5 rounded-md border py-1.5 pr-2 pl-2.5 text-[13px] font-medium outline-none transition-colors ${
+          tabularNums ? 'font-semibold tabular-nums' : ''
+        } ${triggerBg} ${isOpen ? (theme === 'dark' ? 'ring-1 ring-emerald-500/50' : 'ring-1 ring-[#14532D]/35') : ''} ${buttonClassName}`}
+      >
+        <span className="truncate">{selectedOption?.label ?? ''}</span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${iconColor} ${
+            isOpen ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {isOpen && (
+        <div
+          ref={menuRef}
+          role="listbox"
+          aria-label={ariaLabel}
+          className={`toc-scroll font-book-serif fixed z-[70] overflow-y-auto rounded-xl border p-1.5 ${menuSurface}`}
+          style={{
+            top: coords.top,
+            bottom: coords.bottom,
+            right: coords.right,
+            minWidth: coords.minWidth,
+            maxWidth: coords.maxWidth,
+            maxHeight: coords.maxHeight,
+          }}
+        >
+          <div className="space-y-0.5">
+            {options.map((opt) => {
+              const selected = opt.value === value;
+              return (
+                <button
+                  key={opt.value}
+                  ref={selected ? activeItemRef : undefined}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpenMenuId(null);
+                  }}
+                  className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors ${
+                    tabularNums ? 'tabular-nums' : ''
+                  } ${selected ? itemActive : itemHover}`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
 export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
   open,
   onClose,
@@ -62,9 +291,13 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
   onStartPlayback,
 }) => {
   const [draft, setDraft] = useState<AudioConfig>(config);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setOpenMenuId(null);
+      return;
+    }
     const total = defaultSurah.ayahCount || defaultSurah.ayahs.length || 1;
     setDraft({
       ...config,
@@ -108,15 +341,41 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
         ? 'border-neutral-200/80'
         : 'border-[#2B2621]';
 
-  const selectBg =
-    theme === 'dark'
-      ? 'bg-[#221E1A] text-[#EAE4D7] border-[#38312A]'
-      : theme === 'paper'
-        ? 'bg-[#F3ECE0] text-[#1C1917] border-[#DFD5C3]'
-        : 'bg-neutral-100 text-neutral-900 border-neutral-200';
-
   const startAyahCount = startSurah.ayahCount || startSurah.ayahs.length || 1;
   const endAyahCount = endSurah.ayahCount || endSurah.ayahs.length || 1;
+
+  const startSurahOptions = useMemo<SelectOption[]>(
+    () => surahs.map((s) => ({ value: s.id, label: `${s.serialBn}. ${s.name}` })),
+    [surahs]
+  );
+
+  const endSurahOptions = useMemo<SelectOption[]>(
+    () =>
+      surahs
+        .filter((s) => s.id >= draft.startSurahId)
+        .map((s) => ({ value: s.id, label: `${s.serialBn}. ${s.name}` })),
+    [surahs, draft.startSurahId]
+  );
+
+  const startAyahOptions = useMemo<SelectOption[]>(
+    () =>
+      Array.from({ length: startAyahCount }, (_, idx) => idx + 1).map((a) => ({
+        value: a,
+        label: `${toBengaliDigits(draft.startSurahId)}:${toBengaliDigits(a)}`,
+      })),
+    [startAyahCount, draft.startSurahId]
+  );
+
+  const endAyahOptions = useMemo<SelectOption[]>(
+    () =>
+      Array.from({ length: endAyahCount }, (_, idx) => idx + 1)
+        .filter((a) => draft.endSurahId > draft.startSurahId || a >= draft.startAyah)
+        .map((a) => ({
+          value: a,
+          label: `${toBengaliDigits(draft.endSurahId)}:${toBengaliDigits(a)}`,
+        })),
+    [endAyahCount, draft.endSurahId, draft.startSurahId, draft.startAyah]
+  );
 
   const handleStartSurahChange = (nextSurahId: number) => {
     const s = surahs.find((x) => x.id === nextSurahId);
@@ -220,36 +479,30 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
               <span className="font-medium">শুরু</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <div className="relative">
-                <select
-                  aria-label="শুরুর সূরা"
-                  value={draft.startSurahId}
-                  onChange={(e) => handleStartSurahChange(Number(e.target.value))}
-                  className={`font-book-serif max-w-[140px] appearance-none rounded-md border py-1.5 pr-6 pl-2.5 text-[13px] font-medium outline-none ${selectBg}`}
-                >
-                  {surahs.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.serialBn}. {s.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className={`pointer-events-none absolute top-2 right-1.5 h-3.5 w-3.5 ${muted}`} />
-              </div>
-              <div className="relative">
-                <select
-                  aria-label="শুরুর আয়াত"
-                  value={draft.startAyah}
-                  onChange={(e) => handleStartAyahChange(Number(e.target.value))}
-                  className={`font-book-serif appearance-none rounded-md border py-1.5 pr-6 pl-2.5 text-[13px] font-semibold tabular-nums outline-none ${selectBg}`}
-                >
-                  {Array.from({ length: startAyahCount }, (_, idx) => idx + 1).map((a) => (
-                    <option key={a} value={a}>
-                      {toBengaliDigits(draft.startSurahId)}:{toBengaliDigits(a)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className={`pointer-events-none absolute top-2 right-1.5 h-3.5 w-3.5 ${muted}`} />
-              </div>
+              <ThemedSelect
+                id="start-surah"
+                openMenuId={openMenuId}
+                setOpenMenuId={setOpenMenuId}
+                ariaLabel="শুরুর সূরা"
+                value={draft.startSurahId}
+                options={startSurahOptions}
+                onChange={handleStartSurahChange}
+                theme={theme}
+                buttonClassName="max-w-[148px]"
+                menuMinWidth={210}
+              />
+              <ThemedSelect
+                id="start-ayah"
+                openMenuId={openMenuId}
+                setOpenMenuId={setOpenMenuId}
+                ariaLabel="শুরুর আয়াত"
+                value={draft.startAyah}
+                options={startAyahOptions}
+                onChange={handleStartAyahChange}
+                theme={theme}
+                menuMinWidth={96}
+                tabularNums
+              />
             </div>
           </div>
 
@@ -260,40 +513,30 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
               <span className="font-medium">শেষ</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <div className="relative">
-                <select
-                  aria-label="শেষ সূরা"
-                  value={draft.endSurahId}
-                  onChange={(e) => handleEndSurahChange(Number(e.target.value))}
-                  className={`font-book-serif max-w-[140px] appearance-none rounded-md border py-1.5 pr-6 pl-2.5 text-[13px] font-medium outline-none ${selectBg}`}
-                >
-                  {surahs
-                    .filter((s) => s.id >= draft.startSurahId)
-                    .map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.serialBn}. {s.name}
-                      </option>
-                    ))}
-                </select>
-                <ChevronDown className={`pointer-events-none absolute top-2 right-1.5 h-3.5 w-3.5 ${muted}`} />
-              </div>
-              <div className="relative">
-                <select
-                  aria-label="শেষ আয়াত"
-                  value={draft.endAyah}
-                  onChange={(e) => handleEndAyahChange(Number(e.target.value))}
-                  className={`font-book-serif appearance-none rounded-md border py-1.5 pr-6 pl-2.5 text-[13px] font-semibold tabular-nums outline-none ${selectBg}`}
-                >
-                  {Array.from({ length: endAyahCount }, (_, idx) => idx + 1)
-                    .filter((a) => draft.endSurahId > draft.startSurahId || a >= draft.startAyah)
-                    .map((a) => (
-                      <option key={a} value={a}>
-                        {toBengaliDigits(draft.endSurahId)}:{toBengaliDigits(a)}
-                      </option>
-                    ))}
-                </select>
-                <ChevronDown className={`pointer-events-none absolute top-2 right-1.5 h-3.5 w-3.5 ${muted}`} />
-              </div>
+              <ThemedSelect
+                id="end-surah"
+                openMenuId={openMenuId}
+                setOpenMenuId={setOpenMenuId}
+                ariaLabel="শেষ সূরা"
+                value={draft.endSurahId}
+                options={endSurahOptions}
+                onChange={handleEndSurahChange}
+                theme={theme}
+                buttonClassName="max-w-[148px]"
+                menuMinWidth={210}
+              />
+              <ThemedSelect
+                id="end-ayah"
+                openMenuId={openMenuId}
+                setOpenMenuId={setOpenMenuId}
+                ariaLabel="শেষ আয়াত"
+                value={draft.endAyah}
+                options={endAyahOptions}
+                onChange={handleEndAyahChange}
+                theme={theme}
+                menuMinWidth={96}
+                tabularNums
+              />
             </div>
           </div>
 
@@ -303,23 +546,20 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
               <PlayCircle className={`h-4 w-4 shrink-0 ${muted}`} />
               <span className="font-medium">ধীরে/দ্রুত শুনুন</span>
             </div>
-            <div className="relative">
-              <select
-                aria-label="তিলাওয়াতের গতি"
-                value={draft.playbackRate}
-                onChange={(e) =>
-                  setDraft((prev) => ({ ...prev, playbackRate: Number(e.target.value) }))
-                }
-                className={`font-book-serif appearance-none rounded-md border py-1 pr-6 pl-2.5 text-xs font-medium outline-none ${selectBg}`}
-              >
-                {SPEED_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className={`pointer-events-none absolute top-1.5 right-1.5 h-3.5 w-3.5 ${muted}`} />
-            </div>
+            <ThemedSelect
+              id="playback-speed"
+              openMenuId={openMenuId}
+              setOpenMenuId={setOpenMenuId}
+              ariaLabel="তিলাওয়াতের গতি"
+              value={draft.playbackRate}
+              options={SPEED_OPTIONS}
+              onChange={(val) =>
+                setDraft((prev) => ({ ...prev, playbackRate: val }))
+              }
+              theme={theme}
+              buttonClassName="text-xs"
+              menuMinWidth={135}
+            />
           </div>
 
           {/* 4. Play selected range */}
@@ -328,23 +568,20 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
               <RotateCw className={`h-4 w-4 shrink-0 ${muted}`} />
               <span className="font-medium">Play selected range</span>
             </div>
-            <div className="relative flex items-center">
-              <select
-                aria-label="Play selected range"
-                value={draft.rangeRepeat}
-                onChange={(e) =>
-                  setDraft((prev) => ({ ...prev, rangeRepeat: Number(e.target.value) }))
-                }
-                className={`font-book-serif appearance-none rounded-md border py-1 pr-6 pl-2.5 text-xs font-medium outline-none ${selectBg}`}
-              >
-                {RANGE_REPEAT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronRight className={`pointer-events-none absolute top-1.5 right-1.5 h-3.5 w-3.5 ${muted}`} />
-            </div>
+            <ThemedSelect
+              id="range-repeat"
+              openMenuId={openMenuId}
+              setOpenMenuId={setOpenMenuId}
+              ariaLabel="Play selected range"
+              value={draft.rangeRepeat}
+              options={RANGE_REPEAT_OPTIONS}
+              onChange={(val) =>
+                setDraft((prev) => ({ ...prev, rangeRepeat: val }))
+              }
+              theme={theme}
+              buttonClassName="text-xs"
+              menuMinWidth={145}
+            />
           </div>
 
           {/* 5. Play each ayah */}
@@ -353,23 +590,20 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
               <Repeat className={`h-4 w-4 shrink-0 ${muted}`} />
               <span className="font-medium">Play each ayah</span>
             </div>
-            <div className="relative flex items-center">
-              <select
-                aria-label="Play each ayah"
-                value={draft.ayahRepeat}
-                onChange={(e) =>
-                  setDraft((prev) => ({ ...prev, ayahRepeat: Number(e.target.value) }))
-                }
-                className={`font-book-serif appearance-none rounded-md border py-1 pr-6 pl-2.5 text-xs font-medium outline-none ${selectBg}`}
-              >
-                {AYAH_REPEAT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronRight className={`pointer-events-none absolute top-1.5 right-1.5 h-3.5 w-3.5 ${muted}`} />
-            </div>
+            <ThemedSelect
+              id="ayah-repeat"
+              openMenuId={openMenuId}
+              setOpenMenuId={setOpenMenuId}
+              ariaLabel="Play each ayah"
+              value={draft.ayahRepeat}
+              options={AYAH_REPEAT_OPTIONS}
+              onChange={(val) =>
+                setDraft((prev) => ({ ...prev, ayahRepeat: val }))
+              }
+              theme={theme}
+              buttonClassName="text-xs"
+              menuMinWidth={120}
+            />
           </div>
 
           {/* 6. ডাউনলোড না করেই স্ট্রিম করুন */}
