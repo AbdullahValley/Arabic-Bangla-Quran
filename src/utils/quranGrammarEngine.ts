@@ -15,6 +15,13 @@ import {
 type MorphSegment = [string, string, string];
 type SurahMorphMap = Record<string, MorphSegment[][]>;
 
+/** Characters that KFGQPCNastaleeq-Regular maps to a solid black dotted circle placeholder glyph */
+const QPC_UNSUPPORTED_DOT_RE = /[۞●•\u0602-\u0620\u0659-\u065F\u066A-\u066D\u06DF\u06E4\u06EA\u06EB\u06ED]/g;
+
+function stripQpcDotGlyphs(text: string): string {
+  return text.replace(QPC_UNSUPPORTED_DOT_RE, '');
+}
+
 interface VerbEntry {
   madi?: string;
   mudari?: string;
@@ -505,7 +512,7 @@ function describePrefixSegment(form: string, pos: string, feats: string[]): {
       bn: `"${form}" সম্বোধন অব্যয় (ইয়া/আয়া)`,
     };
   }
-  if (pos === 'P' || feats.includes('P')) {
+  if (feats.includes('P')) {
     return {
       ar: `${form} : حَرْفُ جَرٍّ مَبْنِيٌّ`,
       bn: `"${form}" অব্যয় (হার্ফে জার)`,
@@ -1285,7 +1292,7 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
   const segments: MorphSegment[] = ayahWords[alignedIdx] ?? [];
   const wbw = wbwMap.get(alignedIdx);
 
-  const cleanWord = stripArabicWaqf(target.word) || target.word;
+  const cleanWord = stripQpcDotGlyphs(stripArabicWaqf(target.word) || target.word);
   const resolvedAudioUrl =
     wbw?.audioUrl ||
     getQuranWbwAudioUrl(target.surahId, target.ayahNumber, alignedIdx);
@@ -1322,7 +1329,8 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
     };
   }
 
-  const parsedSegs = segments.map(([form, pos, featStr]) => {
+  const parsedSegs = segments.map(([rawForm, pos, featStr]) => {
+    const form = stripQpcDotGlyphs(rawForm);
     const feats = featStr ? featStr.split('|').filter(Boolean) : [];
     const isPref = feats.includes('PREF');
     const isSuff = feats.includes('SUFF');
@@ -1337,8 +1345,8 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
 
   const mainFeats = mainSeg.feats;
   const specPos = getSpecificPosFromFeatures(mainSeg.pos, mainFeats);
-  const rootTag = mainFeats.find((f) => f.startsWith('ROOT:'))?.slice(5) ?? '';
-  const lemTag = mainFeats.find((f) => f.startsWith('LEM:'))?.slice(4) ?? '';
+  const rootTag = stripQpcDotGlyphs(mainFeats.find((f) => f.startsWith('ROOT:'))?.slice(5) ?? '');
+  const lemTag = stripQpcDotGlyphs(mainFeats.find((f) => f.startsWith('LEM:'))?.slice(4) ?? '');
   const vfTag = mainFeats.find((f) => f.startsWith('VF:'))?.slice(3) ?? '';
   const pgnTag = mainFeats.find((f) => PGN_AR[f]);
 
@@ -1480,12 +1488,12 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
 
     verbDetails = {
       babName: BAAB_NAMES[vf] || `ফর্ম ${vf}`,
-      madi: attested?.madi || lemSafeMadi || synth.madi || '—',
-      mudari: attested?.mudari || synth.mudari || '—',
-      amr: attested?.amr || synth.amr || '—',
-      activeParticiple: attested?.act || synth.activeParticiple || '—',
-      passiveParticiple: attested?.pass || synth.passiveParticiple || '—',
-      masdar: attested?.vn || synth.masdar || '—',
+      madi: stripQpcDotGlyphs(attested?.madi || lemSafeMadi || synth.madi || '—'),
+      mudari: stripQpcDotGlyphs(attested?.mudari || synth.mudari || '—'),
+      amr: stripQpcDotGlyphs(attested?.amr || synth.amr || '—'),
+      activeParticiple: stripQpcDotGlyphs(attested?.act || synth.activeParticiple || '—'),
+      passiveParticiple: stripQpcDotGlyphs(attested?.pass || synth.passiveParticiple || '—'),
+      masdar: stripQpcDotGlyphs(attested?.vn || synth.masdar || '—'),
     };
   }
 
