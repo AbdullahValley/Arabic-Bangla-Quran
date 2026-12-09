@@ -196,7 +196,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
             id="audio-controller-title"
             className="font-book-serif text-lg font-bold tracking-tight"
           >
-            অডিও
+            কুরআন তিলাওয়াত শুনুন
           </h2>
           <p className={`mt-0.5 text-xs ${muted}`}>
             শাইখ মাহমূদ খলিল আল-হুসারি
