@@ -91,15 +91,25 @@ function normalizeArabicForSearch(text: string): string {
     .trim();
 }
 
+export function normalizeQuranArabicForDisplay(text: string): string {
+  // KFGQPC Nastaleeq positions U+064E (fatha) and U+0670 (khara zabar) at the same anchor on non-joining letters,
+  // causing them to overlap/collide (e.g. ذَٰلِكَ, صِرَٰطَ). Keep khara zabar alone (ذٰلِكَ, صِرٰطَ).
+  return text.replace(/\u064E(?=\u0670)/g, '');
+}
+
 export async function loadArabicQuranMap(): Promise<ArabicVerseMap> {
   if (cachedArabicMap) return cachedArabicMap;
   const res = await fetch('/assets/aistudio/arabic_indopak_6236.json?v=3');
   if (!res.ok) {
     throw new Error('কুরআনের আরবি ডেটা লোড করতে সমস্যা হয়েছে।');
   }
-  const map = (await res.json()) as ArabicVerseMap;
-  cachedArabicMap = map;
-  return map;
+  const rawMap = (await res.json()) as ArabicVerseMap;
+  const normalizedMap: ArabicVerseMap = {};
+  for (const [key, value] of Object.entries(rawMap)) {
+    normalizedMap[key] = typeof value === 'string' ? normalizeQuranArabicForDisplay(value) : value;
+  }
+  cachedArabicMap = normalizedMap;
+  return normalizedMap;
 }
 
 export function mergeQuranDatasets(
@@ -127,12 +137,12 @@ export function mergeQuranDatasets(
     const arabicParts: ArabicVersePart[] = [];
     if (resolvedArabicMap) {
       for (const verseNum of range) {
-        const ar = resolvedArabicMap[`${item.sura}:${verseNum}`];
-        if (ar) {
+        const rawAr = resolvedArabicMap[`${item.sura}:${verseNum}`];
+        if (rawAr) {
           arabicParts.push({
             ayah: verseNum,
             ayahAr: toArabicDigits(verseNum),
-            text: ar,
+            text: normalizeQuranArabicForDisplay(rawAr),
           });
         }
       }
