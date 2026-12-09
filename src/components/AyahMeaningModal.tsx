@@ -129,7 +129,7 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
               সূরা {surah.name} · আয়াত {ayah.displayNumber}
             </h2>
             <p className={`mt-0.5 text-xs ${muted}`}>
-              বাংলা অনুবাদ ও তাফসীর
+              আল মুখতাসার ফী তাফসীরিল কুরআনিল কারীম
             </p>
           </div>
 
