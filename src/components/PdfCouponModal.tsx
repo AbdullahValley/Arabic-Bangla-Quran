@@ -1,20 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Lock, ShieldCheck, X } from 'lucide-react';
+import { Lock, MessageCircle, ShieldCheck, X } from 'lucide-react';
 import type { ThemeMode } from '../types/quran';
-import { toEnglishDigits } from '../utils/quranMerge';
+import {
+  sanitizeCouponDigits,
+  validatePdfCoupon,
+} from '../utils/pdfCoupons';
 
 interface PdfCouponModalProps {
   open: boolean;
   onClose: () => void;
-  onVerified: () => void;
+  onVerified: (couponCode: string) => void;
   theme: ThemeMode;
 }
-
-const EXPECTED_CODES: readonly [string, string, string] = [
-  '373128',
-  '229976',
-  '426194',
-];
 
 export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
   open,
@@ -22,20 +19,16 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
   onVerified,
   theme,
 }) => {
-  const [codes, setCodes] = useState<[string, string, string]>(['', '', '']);
+  const [code, setCode] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const inputRefs = [
-    useRef<HTMLInputElement | null>(null),
-    useRef<HTMLInputElement | null>(null),
-    useRef<HTMLInputElement | null>(null),
-  ];
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setCodes(['', '', '']);
+    setCode('');
     setErrorMsg(null);
     const timer = window.setTimeout(() => {
-      inputRefs[0].current?.focus();
+      inputRef.current?.focus();
     }, 40);
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -74,6 +67,13 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
         ? 'text-neutral-500'
         : 'text-[#A39A8C]';
 
+  const noteBoxClass =
+    theme === 'paper'
+      ? 'border-[#E2D8C5] bg-[#F4EEE0]/80'
+      : theme === 'white'
+        ? 'border-neutral-200 bg-neutral-50'
+        : 'border-[#2E2924] bg-[#1E1B18]';
+
   const inputBgClass =
     theme === 'paper'
       ? 'bg-white border-[#D6C9B0] text-[#1C1917] focus:border-[#14532D]'
@@ -84,90 +84,32 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
   const accentTextClass =
     theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]';
 
-  const sanitizeDigits = (raw: string) =>
-    toEnglishDigits(raw).replace(/\D/g, '');
-
-  const handleChange = (idx: 0 | 1 | 2, rawValue: string) => {
+  const handleChange = (rawValue: string) => {
     setErrorMsg(null);
-    const digitsOnly = sanitizeDigits(rawValue);
-
-    // If user typed/pasted multiple codes into one field (e.g., "373128,229976,426194")
-    const splitParts = toEnglishDigits(rawValue)
-      .split(/[\s,;|\-/]+/)
-      .map((p) => p.replace(/\D/g, ''))
-      .filter(Boolean);
-
-    if (idx === 0 && splitParts.length === 3) {
-      setCodes([
-        splitParts[0].slice(0, 6),
-        splitParts[1].slice(0, 6),
-        splitParts[2].slice(0, 6),
-      ]);
-      inputRefs[2].current?.focus();
-      return;
-    }
-
-    if (idx === 0 && digitsOnly.length > 6) {
-      const c0 = digitsOnly.slice(0, 6);
-      const c1 = digitsOnly.slice(6, 12);
-      const c2 = digitsOnly.slice(12, 18);
-      setCodes([c0, c1, c2]);
-      if (c2.length > 0) {
-        inputRefs[2].current?.focus();
-      } else if (c1.length > 0) {
-        inputRefs[1].current?.focus();
-      }
-      return;
-    }
-
-    const nextDigit = digitsOnly.slice(0, 6);
-    setCodes((prev) => {
-      const copy: [string, string, string] = [...prev] as [
-        string,
-        string,
-        string,
-      ];
-      copy[idx] = nextDigit;
-      return copy;
-    });
-
-    if (nextDigit.length === 6 && idx < 2) {
-      inputRefs[idx + 1].current?.focus();
-    }
-  };
-
-  const handleInputKeyDown = (
-    idx: 0 | 1 | 2,
-    e: React.KeyboardEvent<HTMLInputElement>
-  ) => {
-    if (e.key === 'Backspace' && codes[idx].length === 0 && idx > 0) {
-      inputRefs[idx - 1].current?.focus();
-    }
+    setCode(sanitizeCouponDigits(rawValue));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = codes.map((c) => sanitizeDigits(c).trim());
+    const res = validatePdfCoupon(code);
 
-    if (cleaned.some((c) => c.length !== 6)) {
-      setErrorMsg('অনুগ্রহ করে ৩টি বক্সেই সঠিক ৬ সংখ্যার গোপন নম্বর লিখুন।');
-      return;
-    }
-
-    const isMatch =
-      cleaned[0] === EXPECTED_CODES[0] &&
-      cleaned[1] === EXPECTED_CODES[1] &&
-      cleaned[2] === EXPECTED_CODES[2];
-
-    if (!isMatch) {
-      setErrorMsg(
-        'গোপন কুপন কোড সঠিক হয়নি। অনুগ্রহ করে ৩টি সঠিক নম্বর যাচাই করে আবার দিন।'
-      );
+    if (!res.valid) {
+      if (res.reason === 'empty' || res.reason === 'format') {
+        setErrorMsg('অনুগ্রহ করে ৬ সংখ্যার সঠিক কুপন কোড লিখুন।');
+      } else if (res.reason === 'used') {
+        setErrorMsg(
+          'এই কুপন কোডটি ইতোমধ্যে একবার ব্যবহার করা হয়েছে। ১টি কুপন দিয়ে ১ বারই PDF ডাউনলোড করা যায় — অনুগ্রহ করে নতুন কুপন কোড ব্যবহার করুন।'
+        );
+      } else {
+        setErrorMsg(
+          'কুপন কোডটি সঠিক নয়। অনুগ্রহ করে সঠিক ৬ সংখ্যার কোড দিন অথবা নিচের হোয়াটসঅ্যাপ লিংক থেকে কোড সংগ্রহ করুন।'
+        );
+      }
       return;
     }
 
     setErrorMsg(null);
-    onVerified();
+    onVerified(res.normalized);
   };
 
   return (
@@ -194,10 +136,10 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
                 id="pdf-coupon-modal-title"
                 className="font-book-serif text-base font-bold sm:text-lg"
               >
-                গোপন কুপন কোড যাচাইকরণ
+                PDF ডাউনলোড কুপন যাচাইকরণ
               </h2>
               <p className={`text-xs ${mutedClass}`}>
-                পিডিএফ ডাউনলোড ও প্রিন্টের জন্য কুপন কোড প্রয়োজন
+                ডাউনলোডের আগে ৬ সংখ্যার গোপন কুপন কোড দিন
               </p>
             </div>
           </div>
@@ -216,36 +158,66 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5">
-          <p className={`text-xs leading-relaxed sm:text-sm ${mutedClass}`}>
-            পিডিএফ (PDF) ডাউনলোড অপশন খুলতে অনুগ্রহ করে নির্ধারিত ৩টি গোপন কুপন
-            নম্বর নিচের ঘরে লিখুন:
-          </p>
+          <div>
+            <label
+              htmlFor="pdf-coupon-single-input"
+              className="font-book-serif mb-1.5 block text-xs font-semibold sm:text-sm"
+            >
+              ৬ সংখ্যার কুপন কোড লিখুন
+            </label>
+            <input
+              ref={inputRef}
+              id="pdf-coupon-single-input"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={12}
+              value={code}
+              onChange={(e) => handleChange(e.target.value)}
+              placeholder="• • • • • •"
+              className={`w-full rounded-lg border px-4 py-3 text-center font-mono text-lg font-bold tracking-[0.35em] outline-none transition-colors sm:text-xl ${inputBgClass}`}
+            />
+          </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
-            {([0, 1, 2] as const).map((idx) => (
-              <div key={idx}>
-                <label
-                  htmlFor={`pdf-coupon-input-${idx}`}
-                  className={`font-book-serif mb-1 block text-center text-[11px] font-semibold ${mutedClass}`}
-                >
-                  নম্বর {idx === 0 ? '১' : idx === 1 ? '২' : '৩'}
-                </label>
-                <input
-                  ref={inputRefs[idx]}
-                  id={`pdf-coupon-input-${idx}`}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  spellCheck={false}
-                  maxLength={idx === 0 ? 24 : 6}
-                  value={codes[idx]}
-                  onChange={(e) => handleChange(idx, e.target.value)}
-                  onKeyDown={(e) => handleInputKeyDown(idx, e)}
-                  placeholder="••••••"
-                  className={`w-full rounded-md border px-2 py-2.5 text-center font-mono text-sm font-semibold tracking-widest outline-none transition-colors sm:text-base ${inputBgClass}`}
-                />
-              </div>
-            ))}
+          {/* Concise Bengali Note */}
+          <div
+            className={`rounded-lg border px-3.5 py-3 text-xs leading-relaxed ${noteBoxClass}`}
+          >
+            <p className={`font-semibold ${accentTextClass}`}>গুরুত্বপূর্ণ নোট:</p>
+            <p className={`mt-1 ${mutedClass}`}>
+              আপনি শুধু{' '}
+              <span className="font-semibold">
+                &lsquo;বাংলা সংক্ষিপ্ত ব্যাখ্যা&rsquo;
+              </span>
+              , <span className="font-semibold">&lsquo;আরবি ও বাংলা&rsquo;</span>,
+              অথবা <span className="font-semibold">&lsquo;শুধু আরবি&rsquo;</span>{' '}
+              ফরম্যাটে PDF ডাউনলোড করতে পারবেন — এই পিডিএফে আরবি গ্রামার থাকবে না।
+              একটি কুপন কোড দিয়ে সর্বোচ্চ <span className="font-semibold">১ বারই</span>{' '}
+              PDF ডাউনলোড করা যাবে।
+            </p>
+          </div>
+
+          {/* WhatsApp Help / Coupon Request Link */}
+          <div
+            className={`flex items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-xs ${borderClass}`}
+          >
+            <span className={mutedClass}>
+              সহায়তা বা নতুন কুপন কোড প্রয়োজন?
+            </span>
+            <a
+              href="https://wa.me/GoAbdullah"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-white transition-colors ${
+                theme === 'dark'
+                  ? 'bg-emerald-600 hover:bg-emerald-500'
+                  : 'bg-[#14532D] hover:bg-[#166534]'
+              }`}
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span>WhatsApp করুন</span>
+            </a>
           </div>
 
           {errorMsg && (

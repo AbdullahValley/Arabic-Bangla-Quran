@@ -7,6 +7,7 @@ import { AyahPlayButton } from './AyahPlayButton';
 
 interface AudioMiniPlayerProps {
   mode: AudioPlayMode;
+  isMiniPlayerVisible: boolean;
   activeTarget: AudioTarget | null;
   surahs: MergedSurah[];
   isPlaying: boolean;
@@ -26,6 +27,7 @@ interface AudioMiniPlayerProps {
 
 export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
   mode,
+  isMiniPlayerVisible,
   activeTarget,
   surahs,
   isPlaying,
@@ -42,7 +44,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
   onOpenController,
   onStop,
 }) => {
-  if (mode !== 'range' || !activeTarget) return null;
+  if (!isMiniPlayerVisible || !activeTarget) return null;
 
   const surah = surahs.find((s) => s.id === activeTarget.surahId);
   const surface =
@@ -153,8 +155,13 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
           <button
             type="button"
             onClick={onNextAyah}
+            disabled={
+              mode === 'single' &&
+              queuePosition.total > 0 &&
+              queuePosition.index >= queuePosition.total - 1
+            }
             aria-label="পরবর্তী আয়াত"
-            className="rounded-full p-2 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+            className="rounded-full p-2 transition-colors hover:bg-black/5 disabled:opacity-35 dark:hover:bg-white/10"
           >
             <SkipForward className="h-4 w-4" />
           </button>

@@ -5,7 +5,6 @@ import {
   Download,
   Eye,
   EyeOff,
-  FileText,
   List,
   Menu,
   Minus,
@@ -13,18 +12,19 @@ import {
   Plus,
   SlidersHorizontal,
   Sun,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type {
-  ActiveView,
   MergedSurah,
   ReadingLayout,
   ThemeMode,
 } from '../types/quran';
-import { RevelationIcon } from './RevelationIcon';
+import { HeaderSearch } from './HeaderSearch';
 
 interface TopBarProps {
-  activeView: ActiveView;
-  currentSurah: MergedSurah | null;
+  surahs: MergedSurah[];
+  onSelectSurah: (surahId: number, ayahNumber?: number) => void;
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
   onGoIndex: () => void;
@@ -40,7 +40,6 @@ interface TopBarProps {
   onToggleBengali: () => void;
   readingLayout: ReadingLayout;
   onChangeLayout: (layout: ReadingLayout) => void;
-  onDownloadHtml: () => void;
   onOpenPdfModal: () => void;
   canDownload: boolean;
   bookmarkCount: number;
@@ -49,8 +48,8 @@ interface TopBarProps {
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
-  activeView,
-  currentSurah,
+  surahs,
+  onSelectSurah,
   sidebarOpen,
   onToggleSidebar,
   onGoIndex,
@@ -66,7 +65,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleBengali,
   readingLayout,
   onChangeLayout,
-  onDownloadHtml,
   onOpenPdfModal,
   canDownload,
   bookmarkCount,
@@ -75,6 +73,8 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [closeSearchSeq, setCloseSearchSeq] = useState(0);
   const popoverRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
 
@@ -127,17 +127,17 @@ export const TopBar: React.FC<TopBarProps> = ({
         ? 'bg-white border-neutral-200 text-neutral-900'
         : 'bg-[#1F1C19] border-[#332E29] text-[#EAE4D7]';
 
-  const showBar = headerVisible || settingsOpen || mobileMenuOpen;
+  const showBar = headerVisible || settingsOpen || mobileMenuOpen || searchOpen;
 
   return (
     <header
-      className={`no-print fixed top-0 right-0 left-0 z-40 h-14 border-b backdrop-blur-sm transition-all duration-300 ease-out ${
+      className={`no-print fixed top-0 right-0 left-0 z-40 border-b backdrop-blur-sm transition-all duration-300 ease-out sm:h-14 ${
         showBar ? 'translate-y-0' : '-translate-y-full'
       } ${surfaceClass}`}
     >
-      <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
-        {/* Left Zone: Sidebar toggle + Title */}
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-2 gap-y-2 px-3 py-2 sm:h-full sm:flex-nowrap sm:px-5 sm:py-0">
+        {/* Left Zone: Sidebar toggle + Brand (Book icon shown across mobile, tablet & desktop) */}
+        <div className="order-1 flex shrink-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onToggleSidebar}
@@ -160,7 +160,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             className="flex shrink-0 items-center gap-1.5 text-left whitespace-nowrap transition-opacity hover:opacity-80 sm:gap-2"
           >
             <BookOpen
-              className={`hidden h-4 w-4 shrink-0 sm:block ${
+              className={`h-4 w-4 shrink-0 ${
                 theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]'
               }`}
             />
@@ -170,44 +170,25 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
         </div>
 
-        {/* Center Zone: Current Surah Indicator (strictly bounded & truncated so it never overlaps sides) */}
-        <div className="hidden min-w-0 flex-1 items-center justify-center overflow-hidden px-2 md:flex">
-          {activeView === 'reader' && currentSurah ? (
-            <button
-              type="button"
-              onClick={onGoIndex}
-              title="সব সূরার সূচিপত্রে যান"
-              className={`font-book-serif flex min-w-0 max-w-full items-center gap-2 overflow-hidden text-sm whitespace-nowrap transition-opacity hover:opacity-80 ${mutedClass}`}
-            >
-              <span
-                className={`truncate font-semibold ${
-                  theme === 'dark' ? 'text-[#EAE4D7]' : 'text-[#1C1917]'
-                }`}
-              >
-                {currentSurah.serialBn}. {currentSurah.name}
-              </span>
-              <span className="hidden shrink-0 xl:inline">·</span>
-              <span className="hidden shrink-0 items-center gap-1 xl:inline-flex">
-                <RevelationIcon type={currentSurah.revelationType} theme={theme} />
-                <span>{currentSurah.revelationType}</span>
-              </span>
-              <span className="hidden shrink-0 xl:inline">·</span>
-              <span className="hidden shrink-0 xl:inline">
-                {currentSurah.ayahCountBn} আয়াত
-              </span>
-            </button>
-          ) : (
-            <span
-              className={`font-book-serif truncate text-sm whitespace-nowrap ${mutedClass}`}
-            >
-              ১১৪টি সূরা
-              <span className="hidden xl:inline"> · تَدَبُّر اَلْقُرْاٰنُ</span>
-            </span>
-          )}
+        {/* Center Zone: Always-visible Global Search Bar (2nd row on mobile, center inline on tablet & desktop) */}
+        <div className="order-3 w-full sm:order-2 sm:w-auto sm:max-w-md sm:flex-1 sm:px-2 lg:max-w-lg">
+          <HeaderSearch
+            surahs={surahs}
+            onSelectSurah={onSelectSurah}
+            theme={theme}
+            closeSignal={closeSearchSeq}
+            onOpenChange={(isOpen) => {
+              setSearchOpen(isOpen);
+              if (isOpen) {
+                setMobileMenuOpen(false);
+                setSettingsOpen(false);
+              }
+            }}
+          />
         </div>
 
-        {/* Right Zone (Desktop >= lg): Bookmarks + Settings + Standalone HTML Book Export */}
-        <div className="hidden shrink-0 items-center gap-1.5 lg:flex xl:gap-2">
+        {/* Right Zone (Desktop >= lg): Bookmarks + Settings + PDF Download */}
+        <div className="order-2 hidden shrink-0 items-center gap-1.5 sm:order-3 lg:flex xl:gap-2">
           <button
             type="button"
             onClick={onOpenBookmarks}
@@ -222,7 +203,13 @@ export const TopBar: React.FC<TopBarProps> = ({
           <div className="relative" ref={popoverRef}>
             <button
               type="button"
-              onClick={() => setSettingsOpen((prev) => !prev)}
+              onClick={() =>
+                setSettingsOpen((prev) => {
+                  const next = !prev;
+                  if (next) setCloseSearchSeq((s) => s + 1);
+                  return next;
+                })
+              }
               aria-expanded={settingsOpen}
               className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors xl:px-2.5 xl:text-sm ${btnBorderClass}`}
             >
@@ -293,7 +280,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                         onChangeLayout(readingLayout === 'book' ? 'verse' : 'book')
                       }
                       aria-pressed={readingLayout === 'book'}
-                      className={`rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                      className={`inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                         readingLayout === 'book'
                           ? theme === 'dark'
                             ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
@@ -301,7 +288,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                           : btnBorderClass
                       }`}
                     >
-                      {readingLayout === 'book' ? 'গ্রামার চালু' : 'গ্রামার বন্ধ'}
+                      <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                      <span>{readingLayout === 'book' ? 'গ্রামার চালু' : 'গ্রামার বন্ধ'}</span>
                     </button>
                     <button
                       type="button"
@@ -309,7 +297,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                         onChangeLayout(readingLayout === 'verse' ? 'book' : 'verse')
                       }
                       aria-pressed={readingLayout === 'verse'}
-                      className={`rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                      className={`inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                         readingLayout === 'verse'
                           ? theme === 'dark'
                             ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
@@ -317,7 +305,12 @@ export const TopBar: React.FC<TopBarProps> = ({
                           : btnBorderClass
                       }`}
                     >
-                      {readingLayout === 'verse' ? 'তিলাওয়াত চালু' : 'তিলাওয়াত বন্ধ'}
+                      {readingLayout === 'verse' ? (
+                        <Volume2 className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <VolumeX className="h-3.5 w-3.5 shrink-0" />
+                      )}
+                      <span>{readingLayout === 'verse' ? 'তিলাওয়াত চালু' : 'তিলাওয়াত বন্ধ'}</span>
                     </button>
                   </div>
                 </div>
@@ -435,7 +428,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           <button
             type="button"
-            onClick={onDownloadHtml}
+            onClick={onOpenPdfModal}
             disabled={!canDownload}
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 xl:px-3 xl:text-sm ${
               theme === 'dark'
@@ -444,25 +437,21 @@ export const TopBar: React.FC<TopBarProps> = ({
             }`}
           >
             <Download className="h-3.5 w-3.5" />
-            <span>অফলাইন ডাউনলোড</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenPdfModal}
-            disabled={!canDownload}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 xl:px-3 xl:text-sm ${btnBorderClass}`}
-          >
-            <FileText className="h-3.5 w-3.5" />
             <span>PDF ডাউনলোড</span>
           </button>
         </div>
 
         {/* Right Zone (Mobile & Tablet < lg): Single Menu Button housing all controls */}
-        <div className="relative shrink-0 lg:hidden" ref={mobileMenuRef}>
+        <div className="static order-2 shrink-0 sm:relative sm:order-3 lg:hidden" ref={mobileMenuRef}>
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            onClick={() =>
+              setMobileMenuOpen((prev) => {
+                const next = !prev;
+                if (next) setCloseSearchSeq((s) => s + 1);
+                return next;
+              })
+            }
             aria-expanded={mobileMenuOpen}
             aria-label="মেনু খুলুন"
             className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${btnBorderClass}`}
@@ -473,7 +462,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           {mobileMenuOpen && (
             <div
-              className={`toc-scroll absolute right-0 mt-2 max-h-[calc(100vh-4.5rem)] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-md border p-4 shadow-xl ${popoverSurface}`}
+              className={`toc-scroll absolute right-3 top-[calc(100%+6px)] z-50 max-h-[calc(100vh-7rem)] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-md border p-4 shadow-xl sm:top-full sm:right-0 sm:mt-3 sm:max-h-[calc(100vh-4.5rem)] ${popoverSurface}`}
             >
               <div className="mb-4">
                 <button
@@ -546,7 +535,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       onChangeLayout(readingLayout === 'book' ? 'verse' : 'book')
                     }
                     aria-pressed={readingLayout === 'book'}
-                    className={`rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    className={`inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                       readingLayout === 'book'
                         ? theme === 'dark'
                           ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
@@ -554,7 +543,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                         : btnBorderClass
                     }`}
                   >
-                    {readingLayout === 'book' ? 'গ্রামার চালু' : 'গ্রামার বন্ধ'}
+                    <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                    <span>{readingLayout === 'book' ? 'গ্রামার চালু' : 'গ্রামার বন্ধ'}</span>
                   </button>
                   <button
                     type="button"
@@ -562,7 +552,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       onChangeLayout(readingLayout === 'verse' ? 'book' : 'verse')
                     }
                     aria-pressed={readingLayout === 'verse'}
-                    className={`rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    className={`inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                       readingLayout === 'verse'
                         ? theme === 'dark'
                           ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
@@ -570,7 +560,12 @@ export const TopBar: React.FC<TopBarProps> = ({
                         : btnBorderClass
                     }`}
                   >
-                    {readingLayout === 'verse' ? 'তিলাওয়াত চালু' : 'তিলাওয়াত বন্ধ'}
+                    {readingLayout === 'verse' ? (
+                      <Volume2 className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <VolumeX className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span>{readingLayout === 'verse' ? 'তিলাওয়াত চালু' : 'তিলাওয়াত বন্ধ'}</span>
                   </button>
                 </div>
               </div>
@@ -688,7 +683,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    onDownloadHtml();
+                    onOpenPdfModal();
                     setMobileMenuOpen(false);
                   }}
                   disabled={!canDownload}
@@ -699,19 +694,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                   }`}
                 >
                   <Download className="h-3.5 w-3.5" />
-                  <span>অফলাইন ডাউনলোড</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenPdfModal();
-                    setMobileMenuOpen(false);
-                  }}
-                  disabled={!canDownload}
-                  className={`flex w-full items-center justify-center gap-1.5 rounded border py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${btnBorderClass}`}
-                >
-                  <FileText className="h-3.5 w-3.5" />
                   <span>PDF ডাউনলোড</span>
                 </button>
               </div>

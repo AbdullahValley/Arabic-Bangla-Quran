@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Download, FileText, Search, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Download, Search, X } from 'lucide-react';
 import type { MergedSurah, ThemeMode } from '../types/quran';
 import {
   getArabicPreviewWithHighlights,
   getBengaliPreviewWithHighlights,
+  getSurahExtraInfo,
+  matchesSurahQuery,
   searchAyahs,
   toBengaliDigits,
-  toEnglishDigits,
 } from '../utils/quranMerge';
 import { RevelationIcon } from './RevelationIcon';
 
@@ -14,7 +15,6 @@ interface SurahIndexProps {
   surahs: MergedSurah[];
   lastReadSurahId: number;
   onSelectSurah: (surahId: number, ayahNumber?: number) => void;
-  onDownloadHtml: () => void;
   onOpenPdfModal: () => void;
   theme: ThemeMode;
 }
@@ -23,7 +23,6 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
   surahs,
   lastReadSurahId,
   onSelectSurah,
-  onDownloadHtml,
   onOpenPdfModal,
   theme,
 }) => {
@@ -43,17 +42,9 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
   }, [surahs, filterType]);
 
   const visibleSurahs = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const qEn = toEnglishDigits(q);
-    return tabSurahs.filter((s) => {
-      if (!q) return true;
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.nameMeaning.toLowerCase().includes(q) ||
-        s.serialBn.includes(q) ||
-        String(s.id) === qEn
-      );
-    });
+    const q = query.trim();
+    if (!q) return tabSurahs;
+    return tabSurahs.filter((s) => matchesSurahQuery(s, q));
   }, [tabSurahs, query]);
 
   const ayahMatches = useMemo(() => {
@@ -115,10 +106,10 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
           اَلْقُرْاٰنُ الْكَرِيْمُ
         </div>
         <h1 className="font-book-serif mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-          তাদাব্বুর কুরআনুল কারীম
+          তাদাব্বুর
         </h1>
         <p className={`font-book-serif mt-2 text-sm sm:text-base ${mutedClass}`}>
-          ১১৪টি সূরা · মূল আরবি, বাংলা অনুবাদ ও সংক্ষিপ্ত ব্যাখ্যা
+          আরবি গ্রামার · কুরআন তিলাওয়াত · বাংলা সংক্ষিপ্ত ব্যাখ্যা
         </p>
 
         {/* Primary Action Strip */}
@@ -143,19 +134,10 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
 
           <button
             type="button"
-            onClick={onDownloadHtml}
-            className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition-colors ${borderClass} ${cardHover}`}
-          >
-            <Download className="h-4 w-4" />
-            <span>অফলাইন ডাউনলোড</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onOpenPdfModal}
             className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition-colors ${borderClass} ${cardHover}`}
           >
-            <FileText className="h-4 w-4" />
+            <Download className="h-4 w-4" />
             <span>PDF ডাউনলোড</span>
           </button>
         </div>
@@ -230,45 +212,59 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
       {/* Matching Surahs Grid */}
       {visibleSurahs.length > 0 && (
         <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {visibleSurahs.map((surah) => (
-            <button
-              key={surah.id}
-              type="button"
-              onClick={() => onSelectSurah(surah.id)}
-              className={`group flex items-start justify-between gap-3 rounded-md border p-3.5 text-left transition-colors ${borderClass} ${cardHover}`}
-            >
-              <div className="min-w-0">
-                <div className="flex items-baseline gap-2">
-                  <span
-                    className={`font-book-serif text-sm font-bold print:text-black ${
+          {visibleSurahs.map((surah) => {
+            const extra = trimmedQuery ? getSurahExtraInfo(surah.id) : undefined;
+            return (
+              <button
+                key={surah.id}
+                type="button"
+                onClick={() => onSelectSurah(surah.id)}
+                className={`group flex items-start justify-between gap-3 rounded-md border p-3.5 text-left transition-colors ${borderClass} ${cardHover}`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex min-w-0 items-baseline gap-2">
+                      <span
+                        className={`font-book-serif text-sm font-bold print:text-black ${
+                          theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
+                        }`}
+                      >
+                        {surah.serialBn}.
+                      </span>
+                      <span className="font-book-serif truncate text-base font-semibold">
+                        {surah.name}
+                      </span>
+                    </div>
+                    {extra?.ar && (
+                      <span
+                        dir="rtl"
+                        lang="ar"
+                        className={`font-qpc-nastaleeq quran-text shrink-0 text-lg leading-none ${accentTextClass}`}
+                      >
+                        {extra.ar}
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    className={`mt-1 truncate text-xs print:text-black ${
                       theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
                     }`}
                   >
-                    {surah.serialBn}.
-                  </span>
-                  <span className="font-book-serif truncate text-base font-semibold">
-                    {surah.name}
-                  </span>
+                    {surah.nameMeaning}
+                  </div>
+                  <div className={`font-book-serif mt-1.5 flex items-center gap-1 text-xs ${mutedClass}`}>
+                    <RevelationIcon type={surah.revelationType} theme={theme} className="h-3 w-3" />
+                    <span>
+                      {surah.revelationType} · {surah.ayahCountBn} আয়াত
+                    </span>
+                  </div>
                 </div>
-                <div
-                  className={`mt-1 truncate text-xs print:text-black ${
-                    theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
-                  }`}
-                >
-                  {surah.nameMeaning}
-                </div>
-                <div className={`font-book-serif mt-1.5 flex items-center gap-1 text-xs ${mutedClass}`}>
-                  <RevelationIcon type={surah.revelationType} theme={theme} className="h-3 w-3" />
-                  <span>
-                    {surah.revelationType} · {surah.ayahCountBn} আয়াত
-                  </span>
-                </div>
-              </div>
-              <ArrowRight
-                className={`mt-1 h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-70 ${mutedClass}`}
-              />
-            </button>
-          ))}
+                <ArrowRight
+                  className={`mt-1 h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-70 ${mutedClass}`}
+                />
+              </button>
+            );
+          })}
         </div>
       )}
 

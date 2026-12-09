@@ -8,8 +8,8 @@ import type {
 } from '../types/quran';
 import {
   getArabicPreviewWithHighlights,
+  matchesSurahQuery,
   searchAyahs,
-  toEnglishDigits,
 } from '../utils/quranMerge';
 import { RevelationIcon } from './RevelationIcon';
 
@@ -45,16 +45,9 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
   const [query, setQuery] = useState('');
 
   const filteredSurahs = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) return surahs;
-    const qEn = toEnglishDigits(q);
-    return surahs.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.nameMeaning.toLowerCase().includes(q) ||
-        s.serialBn.includes(q) ||
-        String(s.id) === qEn
-    );
+    return surahs.filter((s) => matchesSurahQuery(s, q));
   }, [surahs, query]);
 
   const ayahMatches = useMemo(() => {
@@ -116,7 +109,7 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
       <aside
         className={`no-print fixed top-0 left-0 z-30 flex h-screen w-[300px] shrink-0 flex-col border-r transition-[background-color,border-color,padding,top,height] duration-300 lg:sticky lg:pt-0 ${
           headerVisible
-            ? 'pt-14 lg:top-14 lg:h-[calc(100vh-3.5rem)]'
+            ? 'pt-[92px] sm:pt-14 lg:top-14 lg:h-[calc(100vh-3.5rem)]'
             : 'pt-0 lg:top-0 lg:h-screen'
         } ${bgClass}`}
       >

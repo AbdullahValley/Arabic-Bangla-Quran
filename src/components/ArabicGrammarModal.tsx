@@ -21,7 +21,7 @@ interface ArabicGrammarModalProps {
   onClose: () => void;
 }
 
-const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v2';
+const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v3';
 const MAX_CACHED_WORDS = 300;
 
 function readCachedAnalysis(key: string): WordGrammarAnalysis | null {
@@ -144,12 +144,13 @@ function getCaseColorStyle(
   }
 }
 
-function splitIrabLines(irabArabic: string): string[] {
-  const parts = irabArabic
+function splitAnalysisLines(rawArabic: string): string[] {
+  const cleaned = rawArabic.replace(/[۞●•]/g, '');
+  const parts = cleaned
     .split(/[،,\n]+/)
     .map((s) => s.trim())
     .filter(Boolean);
-  return parts.length > 0 ? parts : [irabArabic.trim()].filter(Boolean);
+  return parts.length > 0 ? parts : [cleaned.trim()].filter(Boolean);
 }
 
 export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
@@ -327,8 +328,16 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
   );
 
   const irabLines = useMemo(
-    () => (analysis?.irabArabic ? splitIrabLines(analysis.irabArabic) : []),
+    () => (analysis?.irabArabic ? splitAnalysisLines(analysis.irabArabic) : []),
     [analysis?.irabArabic]
+  );
+
+  const morphologyLines = useMemo(
+    () =>
+      analysis?.morphologyArabic
+        ? splitAnalysisLines(analysis.morphologyArabic)
+        : [],
+    [analysis?.morphologyArabic]
   );
 
   if (!target) return null;
@@ -468,6 +477,52 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
               })}
             </div>
           </div>
+
+          {/* Sentence / Clause Structure: Jumla Ismiyyah vs Jumla Fi'liyyah */}
+          {!loading && analysis?.clauseInfo && (
+            <div className={`rounded-xl border p-4 ${cardBg}`}>
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold sm:text-sm">
+                  আয়াতের অংশবিশেষের বাক্য ধরন
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+                    analysis.clauseInfo.clauseType === 'filiyyah'
+                      ? theme === 'dark'
+                        ? 'border-sky-700/70 bg-sky-950/50 text-sky-300'
+                        : 'border-sky-200 bg-sky-50 text-sky-800'
+                      : theme === 'dark'
+                        ? 'border-emerald-700/70 bg-emerald-950/50 text-emerald-300'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  }`}
+                >
+                  <span>{analysis.clauseInfo.labelBn}</span>
+                  <span>·</span>
+                  <span
+                    dir="rtl"
+                    lang="ar"
+                    className="font-qpc-nastaleeq quran-text text-lg font-normal leading-[1.7] sm:text-xl"
+                  >
+                    {analysis.clauseInfo.labelAr}
+                  </span>
+                </span>
+              </div>
+
+              {analysis.clauseInfo.clauseArabic && (
+                <div
+                  dir="rtl"
+                  lang="ar"
+                  className={`font-qpc-nastaleeq quran-text rounded-lg border px-4 py-3 text-right text-2xl leading-[2.1] sm:text-[28px] ${subCardBg}`}
+                >
+                  {analysis.clauseInfo.clauseArabic}
+                </div>
+              )}
+
+              <p className={`mt-2.5 text-xs leading-relaxed sm:text-sm ${muted}`}>
+                {analysis.clauseInfo.reasonBn}
+              </p>
+            </div>
+          )}
 
           {/* Hero Word Focus Card (Word + Meaning + D Voice + E Root) */}
           <div className={`rounded-xl border p-4 sm:p-5 ${cardBg}`}>
@@ -729,52 +784,6 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
             </div>
           )}
 
-          {/* Sentence / Clause Structure: Jumla Ismiyyah vs Jumla Fi'liyyah */}
-          {!loading && analysis?.clauseInfo && (
-            <div className={`rounded-xl border p-4 ${cardBg}`}>
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold sm:text-sm">
-                  আয়াতের অংশবিশেষের বাক্য ধরন
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
-                    analysis.clauseInfo.clauseType === 'filiyyah'
-                      ? theme === 'dark'
-                        ? 'border-sky-700/70 bg-sky-950/50 text-sky-300'
-                        : 'border-sky-200 bg-sky-50 text-sky-800'
-                      : theme === 'dark'
-                        ? 'border-emerald-700/70 bg-emerald-950/50 text-emerald-300'
-                        : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  }`}
-                >
-                  <span>{analysis.clauseInfo.labelBn}</span>
-                  <span>·</span>
-                  <span
-                    dir="rtl"
-                    lang="ar"
-                    className="font-qpc-nastaleeq quran-text text-lg font-normal leading-[1.7] sm:text-xl"
-                  >
-                    {analysis.clauseInfo.labelAr}
-                  </span>
-                </span>
-              </div>
-
-              {analysis.clauseInfo.clauseArabic && (
-                <div
-                  dir="rtl"
-                  lang="ar"
-                  className={`font-qpc-nastaleeq quran-text rounded-lg border px-4 py-3 text-right text-2xl leading-[2.1] sm:text-[28px] ${subCardBg}`}
-                >
-                  {analysis.clauseInfo.clauseArabic}
-                </div>
-              )}
-
-              <p className={`mt-2.5 text-xs leading-relaxed sm:text-sm ${muted}`}>
-                {analysis.clauseInfo.reasonBn}
-              </p>
-            </div>
-          )}
-
           {/* Detailed Arabic I'rab (Line-by-Line) & Bengali Explanation */}
           {!loading && analysis && (
             <div className={`rounded-xl border p-4 ${cardBg}`}>
@@ -791,22 +800,24 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
                 </span>
               </div>
 
-              {/* Arabic I'rab rendered cleanly line-by-line (no unsupported comma glyph) */}
               {irabLines.length > 0 && (
                 <div
                   dir="rtl"
                   lang="ar"
-                  className={`font-qpc-nastaleeq quran-text space-y-2.5 rounded-lg border px-4 py-3.5 text-right text-2xl leading-[2.15] sm:text-[27px] ${subCardBg}`}
+                  className={`font-qpc-nastaleeq quran-text divide-y rounded-lg border px-4 py-1 text-right text-2xl leading-[2.15] sm:text-[27px] ${
+                    theme === 'dark'
+                      ? 'divide-white/[0.06]'
+                      : 'divide-black/[0.06]'
+                  } ${subCardBg}`}
                 >
                   {irabLines.map((clause, i) => (
-                    <div key={i} className="leading-[2.15]">
+                    <div key={i} className="py-2 leading-[2.15]">
                       {clause}
                     </div>
                   ))}
                 </div>
               )}
 
-              {/* Bengali explanation */}
               {analysis.irabExplanationBn && (
                 <p
                   className={`mt-3 text-justify text-xs leading-relaxed sm:text-sm ${muted}`}
@@ -816,6 +827,52 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
               )}
             </div>
           )}
+
+          {/* Detailed Arabic Morphology / Sarf (Line-by-Line) & Bengali Explanation */}
+          {!loading &&
+            analysis &&
+            (morphologyLines.length > 0 || analysis.morphologyExplanationBn) && (
+              <div className={`rounded-xl border p-4 ${cardBg}`}>
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold sm:text-sm">
+                    বিস্তারিত রূপতত্ত্ব ও সরফ (
+                    <span className="font-qpc-nastaleeq quran-text text-lg font-normal">
+                      الصرف
+                    </span>
+                    )
+                  </span>
+                  <span className={`text-[11px] font-medium ${muted}`}>
+                    গঠন, ওজন, তা&apos;লীল ও মাদ্দা
+                  </span>
+                </div>
+
+                {morphologyLines.length > 0 && (
+                  <div
+                    dir="rtl"
+                    lang="ar"
+                    className={`font-qpc-nastaleeq quran-text divide-y rounded-lg border px-4 py-1 text-right text-2xl leading-[2.15] sm:text-[27px] ${
+                      theme === 'dark'
+                        ? 'divide-white/[0.06]'
+                        : 'divide-black/[0.06]'
+                    } ${subCardBg}`}
+                  >
+                    {morphologyLines.map((line, i) => (
+                      <div key={i} className="py-2 leading-[2.15]">
+                        {line}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {analysis.morphologyExplanationBn && (
+                  <p
+                    className={`mt-3 text-justify text-xs leading-relaxed sm:text-sm ${muted}`}
+                  >
+                    {analysis.morphologyExplanationBn}
+                  </p>
+                )}
+              </div>
+            )}
 
           {/* Case Color Legend */}
           <div

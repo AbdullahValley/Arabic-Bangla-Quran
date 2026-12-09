@@ -119,5 +119,7 @@ export interface WordGrammarAnalysis {
   verbDetails: VerbDetails;
   irabArabic: string;
   irabExplanationBn: string;
+  morphologyArabic?: string;
+  morphologyExplanationBn?: string;
   clauseInfo?: SentenceClauseInfo;
 }

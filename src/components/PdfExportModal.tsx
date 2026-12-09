@@ -4,7 +4,9 @@ import {
   ChevronRight,
   Download,
   FileText,
+  Lock,
   Printer,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import type {
@@ -26,6 +28,7 @@ import {
   renderPdfPagePreviewUrl,
   type PdfImageQuality,
 } from '../utils/exportBookPdf';
+import { PDF_PRINT_SECRET_PASSWORD } from '../utils/pdfCoupons';
 import { toBengaliDigits } from '../utils/quranMerge';
 
 function formatMbBn(mb: number): string {
@@ -40,6 +43,8 @@ interface PdfExportModalProps {
   defaultShowArabic?: boolean;
   defaultShowBengali?: boolean;
   theme: ThemeMode;
+  verifiedCouponCode: string | null;
+  onConsumeCoupon: (code: string) => void;
   onSuccessNotice: (message: string) => void;
 }
 
@@ -54,6 +59,8 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   defaultShowArabic = true,
   defaultShowBengali = true,
   theme,
+  verifiedCouponCode,
+  onConsumeCoupon,
   onSuccessNotice,
 }) => {
   const [pageSize, setPageSize] = useState<PdfPageSize>('B5');
@@ -75,6 +82,11 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [printNotice, setPrintNotice] = useState<string | null>(null);
+  const [vectorUnlocked, setVectorUnlocked] = useState(false);
+  const [showVectorPasswordPrompt, setShowVectorPasswordPrompt] = useState(false);
+  const [vectorPasswordInput, setVectorPasswordInput] = useState('');
+  const [vectorPasswordError, setVectorPasswordError] = useState<string | null>(null);
+  const [sessionConsumed, setSessionConsumed] = useState(false);
   const [calibratedMbByQuality, setCalibratedMbByQuality] = useState<
     Partial<Record<PdfImageQuality, number>>
   >({});
@@ -88,6 +100,11 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     setIncludeBengali(defaultShowBengali || !defaultShowArabic);
     setErrorMsg(null);
     setPrintNotice(null);
+    setVectorUnlocked(false);
+    setShowVectorPasswordPrompt(false);
+    setVectorPasswordInput('');
+    setVectorPasswordError(null);
+    setSessionConsumed(false);
     let active = true;
     void ensurePdfFontsLoaded().then(() => {
       if (active) setFontsReady(true);
@@ -202,6 +219,12 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
 
   const handleStartDownload = async () => {
     if (isGenerating || isPreparingPrint || surahs.length === 0) return;
+    if (sessionConsumed || !verifiedCouponCode) {
+      setErrorMsg(
+        'এই কুপন কোডটি ইতোমধ্যে একবার ব্যবহার করা হয়েছে। নতুন ডাউনলোডের জন্য আরেকটি কুপন কোড ব্যবহার করুন।'
+      );
+      return;
+    }
     setErrorMsg(null);
     setPrintNotice(null);
     setIsGenerating(true);
@@ -220,6 +243,8 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
         imageQuality,
         { includeArabic, includeBengali }
       );
+      setSessionConsumed(true);
+      onConsumeCoupon(verifiedCouponCode);
       onSuccessNotice(
         `${pageSize} মাপে (${PDF_IMAGE_QUALITY_SPECS[imageQuality].sublabel}) ${toBengaliDigits(total)} পৃষ্ঠার PDF ডাউনলোড হয়েছে।`
       );
@@ -238,8 +263,15 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     }
   };
 
-  const handlePrintVectorPdf = async () => {
+  const handlePrintVectorPdf = async (couponOverride?: string) => {
+    const activeCoupon = couponOverride ?? verifiedCouponCode;
     if (isGenerating || isPreparingPrint || surahs.length === 0) return;
+    if (sessionConsumed || !activeCoupon) {
+      setErrorMsg(
+        'এই কুপন কোডটি ইতোমধ্যে একবার ব্যবহার করা হয়েছে। নতুন ডাউনলোডের জন্য আরেকটি কুপন কোড ব্যবহার করুন।'
+      );
+      return;
+    }
     setErrorMsg(null);
     setPrintNotice(null);
     setIsPreparingPrint(true);
@@ -248,6 +280,8 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
         includeArabic,
         includeBengali,
       });
+      setSessionConsumed(true);
+      onConsumeCoupon(activeCoupon);
       if (res.mode === 'fallback-downloaded') {
         setPrintNotice(
           `প্রিভিউ ফ্রেমে ব্রাউজার সরাসরি প্রিন্ট ডায়ালগ ব্লক করেছে, তাই প্রিন্ট-রেডি ফাইল (${res.fallbackFileName}) ডাউনলোড হয়েছে। ফাইলটি ব্রাউজারে খুললেই প্রিন্ট / Save as PDF ডায়ালগ চালু হবে।`
@@ -266,6 +300,36 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     } finally {
       setIsPreparingPrint(false);
     }
+  };
+
+  const handleVectorButtonClick = () => {
+    if (sessionConsumed || !verifiedCouponCode) {
+      setErrorMsg(
+        'এই কুপন কোডটি ইতোমধ্যে একবার ব্যবহার করা হয়েছে। নতুন ডাউনলোডের জন্য আরেকটি কুপন কোড ব্যবহার করুন।'
+      );
+      return;
+    }
+    if (!vectorUnlocked) {
+      setVectorPasswordError(null);
+      setVectorPasswordInput('');
+      setShowVectorPasswordPrompt((prev) => !prev);
+      return;
+    }
+    void handlePrintVectorPdf();
+  };
+
+  const handleVerifyVectorPassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (vectorPasswordInput !== PDF_PRINT_SECRET_PASSWORD) {
+      setVectorPasswordError(
+        'গোপন পাসওয়ার্ড সঠিক নয় (বড় ও ছোট হাতের অক্ষর সঠিকভাবে লিখুন)। অনুগ্রহ করে সঠিক পাসওয়ার্ড দিন।'
+      );
+      return;
+    }
+    setVectorPasswordError(null);
+    setVectorUnlocked(true);
+    setShowVectorPasswordPrompt(false);
+    void handlePrintVectorPdf(verifiedCouponCode ?? undefined);
   };
 
   const pct =
@@ -579,7 +643,12 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                     <div className="font-book-serif mb-1.5 flex items-center justify-between gap-2 font-semibold">
                       <span>ডাউনলোড ফাইলের আকার ও ডেটা খরচ</span>
                       <span className={`text-[11px] font-normal ${mutedClass}`}>
-                        {pageSize} · {layout === 'book' ? 'বই ধারা' : 'আয়াত তালিকা'}
+                        {pageSize} ·{' '}
+                        {includeArabic && includeBengali
+                          ? 'আরবি ও বাংলা'
+                          : includeArabic
+                            ? 'শুধু আরবি'
+                            : 'বাংলা সংক্ষিপ্ত ব্যাখ্যা'}
                       </span>
                     </div>
                     <div className="space-y-1">
@@ -627,7 +696,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
 
                   <button
                     type="button"
-                    disabled={!paginated || isPreparingPrint}
+                    disabled={!paginated || isPreparingPrint || sessionConsumed}
                     onClick={() => void handleStartDownload()}
                     className={`flex w-full items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-50 ${
                       theme === 'dark'
@@ -646,15 +715,19 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
 
                   <button
                     type="button"
-                    disabled={!paginated || isPreparingPrint}
-                    onClick={() => void handlePrintVectorPdf()}
+                    disabled={!paginated || isPreparingPrint || sessionConsumed}
+                    onClick={handleVectorButtonClick}
                     className={`flex w-full items-center justify-center gap-2 rounded-md border px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-50 sm:text-sm ${borderClass} ${
                       theme === 'dark'
                         ? 'hover:bg-[#24201C]'
                         : 'hover:bg-black/5'
                     }`}
                   >
-                    <Printer className="h-4 w-4" />
+                    {vectorUnlocked ? (
+                      <Printer className="h-4 w-4" />
+                    ) : (
+                      <Lock className="h-4 w-4" />
+                    )}
                     <span className="font-book-serif">
                       {isPreparingPrint
                         ? `${pageSize} প্রিন্ট / টেক্সট PDF প্রস্তুত হচ্ছে...`
@@ -665,9 +738,65 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                           }`}
                     </span>
                   </button>
-                  <p className={`text-center text-[11px] leading-snug ${mutedClass}`}>
-                    ইমেজ PDF ({PDF_IMAGE_QUALITY_SPECS[imageQuality].sublabel}) সরাসরি ডাউনলোড হয়; ভেক্টর টেক্সট চাইলে প্রিন্ট অপশন থেকে &ldquo;Save as PDF&rdquo; ব্যবহার করুন।
-                  </p>
+
+                  {showVectorPasswordPrompt && !vectorUnlocked && !sessionConsumed && (
+                    <form
+                      onSubmit={handleVerifyVectorPassword}
+                      className={`space-y-2.5 rounded-md border p-3 ${borderClass} ${
+                        theme === 'dark' ? 'bg-[#141210]' : 'bg-black/[0.03]'
+                      }`}
+                    >
+                      <div className="font-book-serif text-xs font-semibold">
+                        ধাপ ২: প্রিন্ট / টেক্সট PDF-এর গোপন পাসওয়ার্ড দিন
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="password"
+                          autoComplete="off"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          value={vectorPasswordInput}
+                          onChange={(e) => {
+                            setVectorPasswordError(null);
+                            setVectorPasswordInput(e.target.value);
+                          }}
+                          placeholder="গোপন পাসওয়ার্ড লিখুন"
+                          className={`flex-1 rounded border px-3 py-1.5 text-center font-mono text-sm tracking-wide outline-none ${borderClass} ${
+                            theme === 'dark'
+                              ? 'bg-[#1C1916] text-[#EAE4D7] focus:border-emerald-500'
+                              : 'bg-white text-[#1C1917] focus:border-[#14532D]'
+                          }`}
+                        />
+                        <button
+                          type="submit"
+                          className={`inline-flex shrink-0 items-center gap-1 rounded px-3 py-1.5 text-xs font-semibold text-white transition-colors ${
+                            theme === 'dark'
+                              ? 'bg-emerald-600 hover:bg-emerald-500'
+                              : 'bg-[#14532D] hover:bg-[#166534]'
+                          }`}
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          <span>আনলক</span>
+                        </button>
+                      </div>
+                      {vectorPasswordError && (
+                        <p className="text-[11px] leading-snug text-red-600 dark:text-red-400">
+                          {vectorPasswordError}
+                        </p>
+                      )}
+                    </form>
+                  )}
+
+                  {sessionConsumed ? (
+                    <p className="text-center text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                      এই কুপন কোডটি ব্যবহার হয়ে গেছে। আবার ডাউনলোড করতে নতুন কুপন কোড দিয়ে প্রবেশ করুন।
+                    </p>
+                  ) : (
+                    <p className={`text-center text-[11px] leading-snug ${mutedClass}`}>
+                      ইমেজ PDF ({PDF_IMAGE_QUALITY_SPECS[imageQuality].sublabel}) সরাসরি ডাউনলোড হয়; প্রিন্ট / কপিযোগ্য টেক্সট PDF পেতে ২য় ধাপে আলাদা গোপন পাসওয়ার্ড দিয়ে আনলক করুন।
+                    </p>
+                  )}
                 </div>
               )}
             </div>

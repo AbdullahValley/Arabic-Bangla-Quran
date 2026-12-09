@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioControllerModal } from './components/AudioControllerModal';
 import { AudioMiniPlayer } from './components/AudioMiniPlayer';
 import { BookPage } from './components/BookPage';
-import { OfflineHtmlModal } from './components/OfflineHtmlModal';
 import { PdfCouponModal } from './components/PdfCouponModal';
 import { PdfExportModal } from './components/PdfExportModal';
 import { SurahIndex } from './components/SurahIndex';
@@ -16,7 +15,7 @@ import type {
   ReadingLayout,
   ThemeMode,
 } from './types/quran';
-import { downloadStandaloneBookHtml } from './utils/exportStandaloneHtml';
+import { markPdfCouponUsed } from './utils/pdfCoupons';
 import { loadDefaultMergedQuran } from './utils/quranMerge';
 
 const STORAGE_SURAH = 'quran_book_last_surah_v1';
@@ -51,8 +50,7 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
   const [pdfCouponModalOpen, setPdfCouponModalOpen] = useState(false);
-  const [pdfCouponVerified, setPdfCouponVerified] = useState(false);
-  const [offlineHtmlModalOpen, setOfflineHtmlModalOpen] = useState(false);
+  const [verifiedPdfCoupon, setVerifiedPdfCoupon] = useState<string | null>(null);
   const [audioModalOpen, setAudioModalOpen] = useState(false);
   const [headerVisible, setHeaderVisible] = useState(true);
   const lastScrollYRef = useRef(0);
@@ -301,19 +299,6 @@ export default function App() {
     );
   }, []);
 
-  const handleConfirmDownloadHtml = useCallback(async () => {
-    if (surahs.length === 0) return;
-    await downloadStandaloneBookHtml(surahs, {
-      initialShowArabic: showArabic,
-      initialShowBengali: showBengali,
-      initialArabicFontSize: arabicFontSize,
-      initialBengaliFontSize: fontSize,
-      initialReadingLayout: readingLayout,
-    });
-    setNotice('একক HTML বই (Tadabbur-Al-Quran.html) ডাউনলোড শুরু হয়েছে।');
-    setTimeout(() => setNotice(null), 3500);
-  }, [surahs, showArabic, showBengali, arabicFontSize, fontSize, readingLayout]);
-
   const deskClass =
     theme === 'paper'
       ? 'bg-[#F3EDE0] text-[#1C1917]'
@@ -324,8 +309,8 @@ export default function App() {
   return (
     <div className={`min-h-screen transition-colors ${deskClass}`}>
       <TopBar
-        activeView={activeView}
-        currentSurah={currentSurah}
+        surahs={surahs}
+        onSelectSurah={handleSelectSurah}
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         onGoIndex={() => {
@@ -344,9 +329,8 @@ export default function App() {
         onToggleBengali={() => setShowBengali((prev) => !prev)}
         readingLayout={readingLayout}
         onChangeLayout={setReadingLayout}
-        onDownloadHtml={() => setOfflineHtmlModalOpen(true)}
         onOpenPdfModal={() => {
-          setPdfCouponVerified(false);
+          setVerifiedPdfCoupon(null);
           setPdfModalOpen(false);
           setPdfCouponModalOpen(true);
         }}
@@ -367,7 +351,7 @@ export default function App() {
         <div
           role="status"
           className={`no-print fixed right-4 z-50 rounded-md border px-4 py-2.5 text-xs font-medium shadow-lg sm:text-sm ${
-            audio.mode === 'range' ? 'bottom-20' : 'bottom-4'
+            audio.isMiniPlayerVisible ? 'bottom-20' : 'bottom-4'
           } ${
             theme === 'dark'
               ? 'border-[#332E29] bg-[#1F1C19] text-[#EAE4D7]'
@@ -379,8 +363,8 @@ export default function App() {
       )}
 
       <div
-        className={`flex min-h-screen pt-14 ${
-          audio.mode === 'range' ? 'pb-20' : ''
+        className={`flex min-h-screen pt-[92px] sm:pt-14 ${
+          audio.isMiniPlayerVisible ? 'pb-20' : ''
         }`}
       >
         <SurahSidebar
@@ -425,9 +409,8 @@ export default function App() {
               surahs={surahs}
               lastReadSurahId={currentSurahId}
               onSelectSurah={handleSelectSurah}
-              onDownloadHtml={() => setOfflineHtmlModalOpen(true)}
               onOpenPdfModal={() => {
-                setPdfCouponVerified(false);
+                setVerifiedPdfCoupon(null);
                 setPdfModalOpen(false);
                 setPdfCouponModalOpen(true);
               }}
@@ -450,7 +433,9 @@ export default function App() {
               isAudioPlaying={audio.isPlaying}
               isAudioBuffering={audio.isBuffering}
               audioProgress={audio.progress}
-              onPlaySingleAyah={(sId, aNum) => audio.playSingleAyah(sId, aNum)}
+              onPlaySingleAyah={(sId, aNum, showMini) =>
+                audio.playSingleAyah(sId, aNum, showMini)
+              }
               onToggleAyahPlayPause={(sId, nums) => audio.toggleAyahPlayPause(sId, nums)}
               onPlayFullSurah={(s) => audio.playFullSurah(s)}
               onToggleGlobalAudio={() => audio.togglePlayPause()}
@@ -470,6 +455,7 @@ export default function App() {
 
       <AudioMiniPlayer
         mode={audio.mode}
+        isMiniPlayerVisible={audio.isMiniPlayerVisible}
         activeTarget={audio.activeTarget}
         surahs={surahs}
         isPlaying={audio.isPlaying}
@@ -502,41 +488,33 @@ export default function App() {
       <PdfCouponModal
         open={pdfCouponModalOpen}
         onClose={() => setPdfCouponModalOpen(false)}
-        onVerified={() => {
+        onVerified={(couponCode) => {
           setPdfCouponModalOpen(false);
-          setPdfCouponVerified(true);
+          setVerifiedPdfCoupon(couponCode);
           setPdfModalOpen(true);
         }}
         theme={theme}
       />
 
       <PdfExportModal
-        open={pdfModalOpen && pdfCouponVerified}
+        open={pdfModalOpen && Boolean(verifiedPdfCoupon)}
         onClose={() => {
           setPdfModalOpen(false);
-          setPdfCouponVerified(false);
+          setVerifiedPdfCoupon(null);
         }}
         surahs={surahs}
         defaultLayout={readingLayout}
         defaultShowArabic={showArabic}
         defaultShowBengali={showBengali}
         theme={theme}
+        verifiedCouponCode={verifiedPdfCoupon}
+        onConsumeCoupon={(code) => {
+          markPdfCouponUsed(code);
+        }}
         onSuccessNotice={(msg) => {
           setNotice(msg);
           setTimeout(() => setNotice(null), 4000);
         }}
-      />
-
-      <OfflineHtmlModal
-        open={offlineHtmlModalOpen}
-        onClose={() => setOfflineHtmlModalOpen(false)}
-        onConfirmDownload={handleConfirmDownloadHtml}
-        theme={theme}
-        showArabic={showArabic}
-        showBengali={showBengali}
-        readingLayout={readingLayout}
-        arabicFontSize={arabicFontSize}
-        fontSize={fontSize}
       />
     </div>
   );

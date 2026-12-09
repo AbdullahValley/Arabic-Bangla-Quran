@@ -83,6 +83,7 @@ export function useQuranAudio({
   });
 
   const [mode, setMode] = useState<AudioPlayMode>('idle');
+  const [showSingleMiniPlayer, setShowSingleMiniPlayer] = useState(false);
   const [activeTarget, setActiveTarget] = useState<AudioTarget | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
@@ -180,6 +181,7 @@ export function useQuranAudio({
     rangePassRef.current = 1;
     modeRef.current = 'idle';
     setMode('idle');
+    setShowSingleMiniPlayer(false);
     setActiveTarget(null);
     setIsPlaying(false);
     setIsBuffering(false);
@@ -403,7 +405,7 @@ export function useQuranAudio({
   }, []);
 
   const playSingleAyah = useCallback(
-    (surahId: number, ayahNumbers: number | number[]) => {
+    (surahId: number, ayahNumbers: number | number[], showMiniPlayer = false) => {
       const list = Array.isArray(ayahNumbers) ? ayahNumbers : [ayahNumbers];
       if (list.length === 0) return;
 
@@ -420,6 +422,7 @@ export function useQuranAudio({
       rangePassRef.current = 1;
       modeRef.current = 'single';
       setMode('single');
+      setShowSingleMiniPlayer(showMiniPlayer);
       setQueuePosition({ index: 0, total: targets.length, rangePass: 1 });
       void playTargetAt(targets[0], false);
     },
@@ -480,6 +483,7 @@ export function useQuranAudio({
       rangePassRef.current = 1;
       modeRef.current = 'range';
       setMode('range');
+      setShowSingleMiniPlayer(false);
       setQueuePosition({ index: 0, total: queue.length, rangePass: 1 });
 
       if (!activeCfg.streamWithoutDownload) {
@@ -547,10 +551,15 @@ export function useQuranAudio({
     audio.currentTime = Math.max(0, Math.min(1, ratio)) * audio.duration;
   }, []);
 
+  const isMiniPlayerVisible = Boolean(
+    activeTarget && (mode === 'range' || (mode === 'single' && showSingleMiniPlayer))
+  );
+
   return {
     config,
     setConfig,
     mode,
+    isMiniPlayerVisible,
     activeTarget,
     isPlaying,
     isBuffering,

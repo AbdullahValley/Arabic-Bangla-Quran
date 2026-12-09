@@ -7,6 +7,7 @@ import type {
   RawSurah,
   SearchMatch,
 } from '../types/quran';
+import { SURAH_NAMES_BY_ID, type SurahNameEntry } from './surahNames';
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -466,4 +467,85 @@ export function getBengaliPreviewWithHighlights(
 
   return buildWindowedSegments(nfcText, ranges, maxLength);
 }
+
+function normalizeLatinSurahQuery(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/['‘’`]/g, '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripSurahPrefixEn(norm: string): string {
+  return norm
+    .replace(/^(?:surah|sura)\s+/i, '')
+    .replace(/^(?:al|an|ar|as|at|az|ash|adh|ad)\s+/i, '')
+    .trim();
+}
+
+export function getSurahExtraInfo(surahId: number): SurahNameEntry | undefined {
+  return SURAH_NAMES_BY_ID[surahId];
+}
+
+export function matchesSurahQuery(surah: MergedSurah, query: string): boolean {
+  const qRaw = query.trim();
+  if (!qRaw) return true;
+
+  const qNfc = qRaw.normalize('NFC').toLowerCase();
+  const qEnDigits = toEnglishDigits(qNfc);
+
+  // Bengali name / meaning / serial number / English digit serial
+  if (
+    surah.name.normalize('NFC').toLowerCase().includes(qNfc) ||
+    surah.nameMeaning.normalize('NFC').toLowerCase().includes(qNfc) ||
+    surah.serialBn.includes(qNfc) ||
+    String(surah.id) === qEnDigits
+  ) {
+    return true;
+  }
+
+  const entry = SURAH_NAMES_BY_ID[surah.id];
+  if (!entry) return false;
+
+  // Arabic Surah name match
+  if (/[\u0600-\u06FF]/.test(qRaw)) {
+    const qAr = normalizeArabicForSearch(qRaw).replace(/^سوره\s+/, '').trim();
+    const targetAr = normalizeArabicForSearch(entry.ar);
+    const targetNoAl = targetAr.startsWith('ال') ? targetAr.slice(2) : targetAr;
+    const qNoAl = qAr.startsWith('ال') ? qAr.slice(2) : qAr;
+
+    if (qAr.length === 1) {
+      if (targetAr === qAr) return true;
+    } else if (qAr.length >= 2) {
+      if (
+        targetAr.includes(qAr) ||
+        (qNoAl.length >= 2 && targetNoAl.includes(qNoAl))
+      ) {
+        return true;
+      }
+    }
+  }
+
+  // English Surah name & aliases match
+  if (/[a-z]/i.test(qRaw)) {
+    const qLat = normalizeLatinSurahQuery(qRaw);
+    const qBase = stripSurahPrefixEn(qLat);
+    const candidates = [entry.en, ...(entry.aliases ?? [])];
+
+    for (const candidate of candidates) {
+      const cLat = normalizeLatinSurahQuery(candidate);
+      const cBase = stripSurahPrefixEn(cLat);
+      if (qLat.length >= 3 && cLat.includes(qLat)) {
+        return true;
+      }
+      if (qBase.length >= 2 && (cBase.includes(qBase) || cLat === qLat)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 
