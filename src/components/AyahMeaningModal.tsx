@@ -144,7 +144,7 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-5 py-5">
+        <div className="toc-scroll flex-1 overflow-y-auto px-5 py-5">
           <div
             className="font-book-serif text-justify"
             style={{
