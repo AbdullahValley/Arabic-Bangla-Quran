@@ -415,7 +415,7 @@ export const BookPage: React.FC<BookPageProps> = ({
               className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:text-sm ${btnBorder}`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>অডিও কন্ট্রোল</span>
+              <span>কুরআন তিলাওয়াত কন্ট্রোল</span>
             </button>
           </div>
         </header>
