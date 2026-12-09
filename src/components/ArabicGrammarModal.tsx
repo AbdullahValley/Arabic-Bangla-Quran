@@ -21,7 +21,7 @@ interface ArabicGrammarModalProps {
   onClose: () => void;
 }
 
-const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v4';
+const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v5';
 const MAX_CACHED_WORDS = 300;
 const QPC_DOT_GLYPH_RE = /[۞●•\u0602-\u0620\u0659-\u065F\u066A-\u066D\u06DF\u06E4\u06EA\u06EB\u06ED]/g;
 
@@ -146,12 +146,14 @@ function getCaseColorStyle(
 }
 
 function splitAnalysisLines(rawArabic: string): string[] {
+  const cleanStr = (s: string) =>
+    s.replace(QPC_DOT_GLYPH_RE, '').replace(/\u064E(?=\u0670)/g, '').trim();
   const parts = rawArabic
     .split(/[،,\n]+/)
-    .map((s) => s.replace(QPC_DOT_GLYPH_RE, '').trim())
+    .map(cleanStr)
     .filter(Boolean);
   if (parts.length > 0) return parts;
-  const fallback = rawArabic.replace(QPC_DOT_GLYPH_RE, '').trim();
+  const fallback = cleanStr(rawArabic);
   return fallback ? [fallback] : [];
 }
 
