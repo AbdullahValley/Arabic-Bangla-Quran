@@ -236,9 +236,10 @@ export const BookPage: React.FC<BookPageProps> = ({
     return tokens.map((tok, tIdx) => {
       if (tok.isWaqf) {
         return (
-          <span key={`w-${part.ayah}-${tIdx}`} className="mx-0.5">
-            {tok.text}
-          </span>
+          <React.Fragment key={`w-${part.ayah}-${tIdx}`}>
+            {tIdx > 0 ? ' ' : ''}
+            <span>{tok.text}</span>
+          </React.Fragment>
         );
       }
       const isSelected =
@@ -281,14 +282,14 @@ export const BookPage: React.FC<BookPageProps> = ({
                 });
               }
             }}
-            className={`inline cursor-pointer rounded px-0.5 transition-colors ${
+            className={`inline cursor-pointer rounded transition-[color,background-color,box-shadow] ${
               isSelected
                 ? theme === 'dark'
-                  ? 'bg-emerald-900/65 text-emerald-300'
-                  : 'bg-[#14532D]/15 text-[#14532D]'
+                  ? 'bg-emerald-900/65 text-emerald-300 shadow-[0_0_0_2px_rgba(6,78,59,0.65)]'
+                  : 'bg-[#14532D]/15 text-[#14532D] shadow-[0_0_0_2px_rgba(20,83,45,0.15)]'
                 : theme === 'dark'
-                  ? 'hover:bg-white/[0.08] hover:text-emerald-300'
-                  : 'hover:bg-[#14532D]/[0.09] hover:text-[#14532D]'
+                  ? 'hover:bg-white/[0.08] hover:text-emerald-300 hover:shadow-[0_0_0_2px_rgba(255,255,255,0.08)]'
+                  : 'hover:bg-[#14532D]/[0.09] hover:text-[#14532D] hover:shadow-[0_0_0_2px_rgba(20,83,45,0.09)]'
             }`}
           >
             {tok.text}
@@ -504,7 +505,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                               }
                             }}
                             title="ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন"
-                            className={`cursor-pointer rounded px-0.5 transition-colors ${
+                            className={`cursor-pointer rounded transition-colors ${
                               isPartAudioActive
                                 ? audioHighlightBg
                                 : isHighlighted
@@ -519,7 +520,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                         ) : (
                           <span
                             data-audio-ayah={`${surah.id}:${part.ayah}`}
-                            className={`rounded px-0.5 transition-colors ${
+                            className={`rounded transition-colors ${
                               isPartAudioActive
                                 ? audioHighlightBg
                                 : isHighlighted
@@ -538,7 +539,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                           }}
                           aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ দেখুন`}
                           title="ক্লিক করে বাংলা অর্থ দেখুন"
-                          className={`font-arabic mx-0.5 inline-flex cursor-pointer items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
+                          className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
                             theme === 'dark'
                               ? 'hover:bg-white/[0.13]'
                               : 'hover:bg-neutral-200/80'
@@ -657,7 +658,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                                 }}
                                 aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ দেখুন`}
                                 title="ক্লিক করে বাংলা অর্থ দেখুন"
-                                className={`font-arabic mx-1 inline-flex cursor-pointer items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
+                                className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
                                   theme === 'dark'
                                     ? 'hover:bg-white/[0.13]'
                                     : 'hover:bg-neutral-200/80'
@@ -671,7 +672,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                               </button>
                             ) : (
                               <span
-                                className={`font-arabic mx-1 inline-flex items-center justify-center rounded-full border align-middle leading-none font-normal print:border-black print:bg-transparent print:text-black print:shadow-none ${
+                                className={`font-arabic inline-flex select-none items-center justify-center rounded-full border align-middle leading-none font-normal print:border-black print:bg-transparent print:text-black print:shadow-none ${
                                   part.ayahAr.length >= 3
                                     ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
                                     : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
@@ -715,7 +716,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                                   }
                                 }}
                                 title="ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন"
-                                className={`cursor-pointer rounded px-1 -mx-1 transition-colors ${
+                                className={`cursor-pointer rounded transition-colors ${
                                   isPartAudioActive
                                     ? audioHighlightBg
                                     : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
@@ -732,7 +733,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                                   }}
                                   aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ দেখুন`}
                                   title="ক্লিক করে বাংলা অর্থ দেখুন"
-                                  className={`font-arabic mx-1 inline-flex cursor-pointer items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
+                                  className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
                                     theme === 'dark'
                                       ? 'hover:bg-white/[0.13]'
                                       : 'hover:bg-neutral-200/80'
@@ -746,7 +747,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                                 </button>
                               ) : (
                                 <span
-                                  className={`font-arabic mx-1 inline-flex items-center justify-center rounded-full border align-middle leading-none font-normal print:border-black print:bg-transparent print:text-black print:shadow-none ${
+                                  className={`font-arabic inline-flex select-none items-center justify-center rounded-full border align-middle leading-none font-normal print:border-black print:bg-transparent print:text-black print:shadow-none ${
                                     part.ayahAr.length >= 3
                                       ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
                                       : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
