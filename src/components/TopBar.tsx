@@ -6,11 +6,10 @@ import {
   Eye,
   EyeOff,
   List,
-  Menu,
   Minus,
   Moon,
   Plus,
-  SlidersHorizontal,
+  Settings,
   Sun,
   Volume2,
   VolumeX,
@@ -213,8 +212,8 @@ export const TopBar: React.FC<TopBarProps> = ({
               aria-expanded={settingsOpen}
               className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors xl:px-2.5 xl:text-sm ${btnBorderClass}`}
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>পাঠ সেটিংস</span>
+              <Settings className="h-3.5 w-3.5" />
+              <span>কুরআন সেটিংস</span>
             </button>
 
             {settingsOpen && (
@@ -453,11 +452,11 @@ export const TopBar: React.FC<TopBarProps> = ({
               })
             }
             aria-expanded={mobileMenuOpen}
-            aria-label="মেনু খুলুন"
+            aria-label="কুরআন সেটিংস খুলুন"
             className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${btnBorderClass}`}
           >
-            <Menu className="h-4 w-4" />
-            <span>মেনু</span>
+            <Settings className="h-3.5 w-3.5" />
+            <span>কুরআন সেটিংস</span>
           </button>
 
           {mobileMenuOpen && (
