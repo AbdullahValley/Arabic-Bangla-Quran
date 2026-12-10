@@ -1,5 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Link2, Loader2, RefreshCw, Volume2, X } from 'lucide-react';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Link2,
+  Loader2,
+  RefreshCw,
+  Volume2,
+  X,
+} from 'lucide-react';
 import type {
   ArabicWordTarget,
   GrammaticalCaseType,
@@ -172,6 +181,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
   const resolvedAudioUrlRef = useRef<string | null>(null);
   const requestIdRef = useRef(0);
   const copyTimerRef = useRef<number | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
 
   const cacheKey = target
     ? `${target.surahId}:${target.ayahNumber}:${target.wordIndex}:${target.word}`
@@ -211,6 +221,49 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
     };
   }, [stopWordAudio]);
 
+  const tokens = useMemo(
+    () => (target ? tokenizeArabicAyah(target.fullAyahText) : []),
+    [target]
+  );
+
+  const contentWords = useMemo(
+    () => tokens.filter((t) => !t.isWaqf),
+    [tokens]
+  );
+
+  const currentContentIdx = useMemo(
+    () =>
+      target
+        ? contentWords.findIndex((t) => t.wordIndex === target.wordIndex)
+        : -1,
+    [contentWords, target]
+  );
+
+  const prevWord =
+    currentContentIdx > 0 ? contentWords[currentContentIdx - 1] : null;
+  const nextWord =
+    currentContentIdx >= 0 && currentContentIdx < contentWords.length - 1
+      ? contentWords[currentContentIdx + 1]
+      : null;
+
+  const handleGoPrevWord = useCallback(() => {
+    if (!target || !prevWord) return;
+    onSelectWord({
+      ...target,
+      wordIndex: prevWord.wordIndex,
+      word: prevWord.text,
+    });
+  }, [target, prevWord, onSelectWord]);
+
+  const handleGoNextWord = useCallback(() => {
+    if (!target || !nextWord) return;
+    onSelectWord({
+      ...target,
+      wordIndex: nextWord.wordIndex,
+      word: nextWord.text,
+    });
+  }, [target, nextWord, onSelectWord]);
+
   useEffect(() => {
     if (!target) {
       stopWordAudio();
@@ -220,11 +273,17 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleGoPrevWord();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleGoNextWord();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [target, onClose, stopWordAudio]);
+  }, [target, onClose, stopWordAudio, handleGoPrevWord, handleGoNextWord]);
 
   const fetchGrammar = useCallback(async (wordTarget: ArabicWordTarget) => {
     const reqId = ++requestIdRef.current;
@@ -344,11 +403,6 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
     }
   }, [target, stopWordAudio]);
 
-  const tokens = useMemo(
-    () => (target ? tokenizeArabicAyah(target.fullAyahText) : []),
-    [target]
-  );
-
   const irabLines = useMemo(
     () => (analysis?.irabArabic ? splitAnalysisLines(analysis.irabArabic) : []),
     [analysis?.irabArabic]
@@ -454,6 +508,36 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
     }
   };
 
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY, time: Date.now() };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || e.changedTouches.length !== 1) {
+      return;
+    }
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    const elapsed = Date.now() - start.time;
+
+    if (elapsed > 700) return;
+    if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+
+    if (dx < -55) {
+      handleGoNextWord();
+    } else if (dx > 55) {
+      handleGoPrevWord();
+    }
+  };
+
   return (
     <div
       className="no-print fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[2px] sm:items-center sm:p-4"
@@ -465,6 +549,8 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
       }}
     >
       <div
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
         className={`font-book-serif flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border shadow-2xl transition-all sm:rounded-2xl ${surface}`}
       >
         {/* Section A: Surah Number, Surah Name, Ayah Number, Word Number */}
@@ -989,12 +1075,12 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
 
         {/* Footer */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3 ${borderCol}`}
+          className={`flex items-center justify-between gap-2 border-t px-3.5 py-3 sm:px-5 ${borderCol}`}
         >
           <button
             type="button"
             onClick={() => void handleCopyShareLink()}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:text-sm ${btnBorder}`}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm ${btnBorder}`}
           >
             {copiedLink ? (
               <Check className={`h-3.5 w-3.5 ${accentText}`} />
@@ -1004,10 +1090,35 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
             <span>{copiedLink ? 'লিংক কপি হয়েছে' : 'লিংক কপি করুন'}</span>
           </button>
 
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleGoPrevWord}
+              disabled={!prevWord}
+              aria-label="পূর্বের শব্দ"
+              title="পূর্বের শব্দ"
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:px-3 sm:text-sm ${btnBorder}`}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">পূর্বের শব্দ</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleGoNextWord}
+              disabled={!nextWord}
+              aria-label="পরের শব্দ"
+              title="পরের শব্দ"
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:px-3 sm:text-sm ${btnBorder}`}
+            >
+              <span className="hidden sm:inline">পরের শব্দ</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={onClose}
-            className={`rounded-full px-5 py-1.5 text-xs font-semibold text-white transition-colors sm:text-sm ${
+            className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold text-white transition-colors sm:px-5 sm:text-sm ${
               theme === 'dark'
                 ? 'bg-emerald-600 hover:bg-emerald-500'
                 : 'bg-[#1F6B3B] hover:bg-[#16532D]'
