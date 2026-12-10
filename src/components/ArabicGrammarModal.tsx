@@ -855,7 +855,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
             <div className={`rounded-xl border p-4 ${cardBg}`}>
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold sm:text-sm">
-                  বিস্তারিত ব্যাকরণ ও ই&apos;রাব (
+                  ব্যাকরণ ও ই&apos;রাব (
                   <span className="font-qpc-nastaleeq quran-text text-lg font-normal">
                     الإعراب
                   </span>
@@ -901,7 +901,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
               <div className={`rounded-xl border p-4 ${cardBg}`}>
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold sm:text-sm">
-                    বিস্তারিত রূপতত্ত্ব ও সরফ (
+                    রূপতত্ত্ব ও সরফ (
                     <span className="font-qpc-nastaleeq quran-text text-lg font-normal">
                       الصرف
                     </span>
