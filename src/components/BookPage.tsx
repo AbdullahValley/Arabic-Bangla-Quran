@@ -51,6 +51,9 @@ interface BookPageProps {
   onGoIndex: () => void;
   onEnableArabic: () => void;
   onEnableBengali: () => void;
+  grammarTarget: ArabicWordTarget | null;
+  onSelectGrammarTarget: (target: ArabicWordTarget) => void;
+  onCloseGrammarTarget: () => void;
 }
 
 export const BookPage: React.FC<BookPageProps> = ({
@@ -79,15 +82,16 @@ export const BookPage: React.FC<BookPageProps> = ({
   onGoIndex,
   onEnableArabic,
   onEnableBengali,
+  grammarTarget,
+  onSelectGrammarTarget,
+  onCloseGrammarTarget,
 }) => {
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
   const [meaningModalAyah, setMeaningModalAyah] = useState<MergedAyah | null>(null);
-  const [grammarTarget, setGrammarTarget] = useState<ArabicWordTarget | null>(null);
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
 
   useEffect(() => {
     setMeaningModalAyah(null);
-    setGrammarTarget(null);
   }, [surah.id, showBengali]);
 
   useEffect(() => {
@@ -255,7 +259,7 @@ export const BookPage: React.FC<BookPageProps> = ({
             title="ক্লিক করে এই শব্দের আরবি গ্রামার (ই'রাব) দেখুন"
             onClick={(e) => {
               e.stopPropagation();
-              setGrammarTarget({
+              onSelectGrammarTarget({
                 surahId: surah.id,
                 surahSerialBn: surah.serialBn,
                 surahName: surah.name,
@@ -270,7 +274,7 @@ export const BookPage: React.FC<BookPageProps> = ({
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 e.stopPropagation();
-                setGrammarTarget({
+                onSelectGrammarTarget({
                   surahId: surah.id,
                   surahSerialBn: surah.serialBn,
                   surahName: surah.name,
@@ -873,8 +877,8 @@ export const BookPage: React.FC<BookPageProps> = ({
       <ArabicGrammarModal
         target={grammarTarget}
         theme={theme}
-        onSelectWord={setGrammarTarget}
-        onClose={() => setGrammarTarget(null)}
+        onSelectWord={onSelectGrammarTarget}
+        onClose={onCloseGrammarTarget}
       />
     </article>
   );
