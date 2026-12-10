@@ -450,7 +450,7 @@ export const BookPage: React.FC<BookPageProps> = ({
               আরবি ও বাংলা দুটি প্রদর্শনই বর্তমানে বন্ধ রাখা হয়েছে।
             </p>
             <p className={`mt-1.5 text-xs sm:text-sm ${mutedClass}`}>
-              পড়া চালিয়ে যেতে নিচ থেকে অথবা হেডারের &ldquo;পাঠ সেটিংস&rdquo; থেকে যেকোনো একটি বা উভয় ভাষা চালু করুন।
+              পড়া চালিয়ে যেতে নিচ থেকে অথবা হেডারের &ldquo;কুরআন সেটিংস&rdquo; থেকে যেকোনো একটি বা উভয় ভাষা চালু করুন।
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
               <button
