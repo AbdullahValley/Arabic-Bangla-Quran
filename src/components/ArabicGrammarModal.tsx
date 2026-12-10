@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, RefreshCw, Volume2, X } from 'lucide-react';
+import { Check, Link2, Loader2, RefreshCw, Volume2, X } from 'lucide-react';
 import type {
   ArabicWordTarget,
   GrammaticalCaseType,
@@ -21,7 +21,7 @@ interface ArabicGrammarModalProps {
   onClose: () => void;
 }
 
-const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v5';
+const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v6';
 const MAX_CACHED_WORDS = 300;
 const QPC_DOT_GLYPH_RE = /[۞●•\u0602-\u0620\u0659-\u065F\u066A-\u066D\u06DF\u06E4\u06EA\u06EB\u06ED]/g;
 
@@ -167,13 +167,31 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const wordAudioRef = useRef<HTMLAudioElement | null>(null);
   const resolvedAudioUrlRef = useRef<string | null>(null);
   const requestIdRef = useRef(0);
+  const copyTimerRef = useRef<number | null>(null);
 
   const cacheKey = target
     ? `${target.surahId}:${target.ayahNumber}:${target.wordIndex}:${target.word}`
     : '';
+
+  useEffect(() => {
+    setCopiedLink(false);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+  }, [cacheKey]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const stopWordAudio = useCallback(() => {
     if (wordAudioRef.current) {
@@ -384,6 +402,13 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
   const accentText =
     theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]';
 
+  const btnBorder =
+    theme === 'paper'
+      ? 'border-[#DFD5C3] hover:bg-[#EFE8D8]'
+      : theme === 'white'
+        ? 'border-neutral-200 hover:bg-neutral-100'
+        : 'border-[#2D2823] hover:bg-[#24201C]';
+
   const caseStyle = getCaseColorStyle(
     analysis?.grammaticalCase ?? 'none',
     theme
@@ -391,6 +416,43 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
 
   const wordNumBn = toBengaliDigits(target.wordIndex + 1);
   const ayahNumBn = toBengaliDigits(target.ayahNumber);
+
+  const handleCopyShareLink = async () => {
+    const shareUrl = `${window.location.origin}${window.location.pathname}?surah=${target.surahId}&ayah=${target.ayahNumber}&word=${target.wordIndex + 1}`;
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        ok = true;
+      }
+    } catch {
+      // Fallback below
+    }
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = shareUrl;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setCopiedLink(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedLink(false);
+        copyTimerRef.current = null;
+      }, 1800);
+    }
+  };
 
   return (
     <div
@@ -920,15 +982,28 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
               >
                 ●
               </span>
-              মাজ্জুম
+              মাজযুম
             </span>
           </div>
         </div>
 
         {/* Footer */}
         <div
-          className={`flex items-center justify-end border-t px-5 py-3 ${borderCol}`}
+          className={`flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3 ${borderCol}`}
         >
+          <button
+            type="button"
+            onClick={() => void handleCopyShareLink()}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:text-sm ${btnBorder}`}
+          >
+            {copiedLink ? (
+              <Check className={`h-3.5 w-3.5 ${accentText}`} />
+            ) : (
+              <Link2 className="h-3.5 w-3.5" />
+            )}
+            <span>{copiedLink ? 'লিংক কপি হয়েছে' : 'লিংক কপি করুন'}</span>
+          </button>
+
           <button
             type="button"
             onClick={onClose}
