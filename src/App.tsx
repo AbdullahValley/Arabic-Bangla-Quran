@@ -10,13 +10,41 @@ import { TopBar } from './components/TopBar';
 import { useQuranAudio } from './hooks/useQuranAudio';
 import type {
   ActiveView,
+  ArabicWordTarget,
   BookmarkItem,
   MergedSurah,
   ReadingLayout,
   ThemeMode,
 } from './types/quran';
+import { tokenizeArabicAyah } from './utils/arabicWords';
 import { markPdfCouponUsed } from './utils/pdfCoupons';
 import { loadDefaultMergedQuran } from './utils/quranMerge';
+
+interface GrammarDeepLink {
+  surahId: number;
+  ayahNumber: number;
+  wordNumber: number; // 1-based word number
+}
+
+function parseGrammarDeepLink(): GrammarDeepLink | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const surahId = Number(params.get('surah'));
+  const ayahNumber = Number(params.get('ayah'));
+  const wordNumber = Number(params.get('word'));
+  if (
+    Number.isInteger(surahId) &&
+    surahId >= 1 &&
+    surahId <= 114 &&
+    Number.isInteger(ayahNumber) &&
+    ayahNumber >= 1 &&
+    Number.isInteger(wordNumber) &&
+    wordNumber >= 1
+  ) {
+    return { surahId, ayahNumber, wordNumber };
+  }
+  return null;
+}
 
 const STORAGE_SURAH = 'quran_book_last_surah_v1';
 const STORAGE_THEME = 'quran_book_theme_v2';
@@ -44,6 +72,9 @@ function getDefaultBangladeshTheme(): ThemeMode {
 }
 
 export default function App() {
+  const initialDeepLinkRef = useRef<GrammarDeepLink | null>(parseGrammarDeepLink());
+  const deepLinkConsumedRef = useRef(false);
+
   const [surahs, setSurahs] = useState<MergedSurah[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,11 +83,15 @@ export default function App() {
   const [pdfCouponModalOpen, setPdfCouponModalOpen] = useState(false);
   const [verifiedPdfCoupon, setVerifiedPdfCoupon] = useState<string | null>(null);
   const [audioModalOpen, setAudioModalOpen] = useState(false);
+  const [grammarTarget, setGrammarTarget] = useState<ArabicWordTarget | null>(null);
   const [headerVisible, setHeaderVisible] = useState(true);
   const lastScrollYRef = useRef(0);
 
   const [activeView, setActiveView] = useState<ActiveView>('reader');
   const [currentSurahId, setCurrentSurahId] = useState<number>(() => {
+    if (initialDeepLinkRef.current) {
+      return initialDeepLinkRef.current.surahId;
+    }
     const saved = Number(localStorage.getItem(STORAGE_SURAH));
     return saved >= 1 && saved <= 114 ? saved : 1;
   });
@@ -86,6 +121,7 @@ export default function App() {
   });
 
   const [showArabic, setShowArabic] = useState<boolean>(() => {
+    if (initialDeepLinkRef.current) return true;
     const saved = localStorage.getItem(STORAGE_SHOW_ARABIC);
     return saved === 'false' ? false : true;
   });
@@ -129,6 +165,64 @@ export default function App() {
   useEffect(() => {
     void loadDefaultData();
   }, [loadDefaultData]);
+
+  // Resolve deep link (?surah=...&ayah=...&word=...) once Quran data is loaded
+  useEffect(() => {
+    const deepLink = initialDeepLinkRef.current;
+    if (!deepLink || deepLinkConsumedRef.current || surahs.length === 0) return;
+
+    const targetSurah = surahs.find((s) => s.id === deepLink.surahId);
+    if (!targetSurah) {
+      deepLinkConsumedRef.current = true;
+      return;
+    }
+
+    const matchedAyah = targetSurah.ayahs.find(
+      (a) =>
+        a.ayah === deepLink.ayahNumber ||
+        a.arabicParts?.some((p) => p.ayah === deepLink.ayahNumber)
+    );
+    if (!matchedAyah) {
+      deepLinkConsumedRef.current = true;
+      return;
+    }
+
+    const matchedPart =
+      matchedAyah.arabicParts?.find((p) => p.ayah === deepLink.ayahNumber) ??
+      matchedAyah.arabicParts?.[0];
+    if (!matchedPart) {
+      deepLinkConsumedRef.current = true;
+      return;
+    }
+
+    const contentWords = tokenizeArabicAyah(matchedPart.text).filter(
+      (t) => !t.isWaqf
+    );
+    if (contentWords.length === 0) {
+      deepLinkConsumedRef.current = true;
+      return;
+    }
+
+    const desiredIdx = deepLink.wordNumber - 1;
+    const matchedToken =
+      contentWords.find((t) => t.wordIndex === desiredIdx) ??
+      contentWords[Math.min(Math.max(0, desiredIdx), contentWords.length - 1)];
+
+    deepLinkConsumedRef.current = true;
+    setCurrentSurahId(targetSurah.id);
+    setActiveView('reader');
+    setHighlightedAyah(matchedAyah.ayah);
+    setGrammarTarget({
+      surahId: targetSurah.id,
+      surahSerialBn: targetSurah.serialBn,
+      surahName: targetSurah.name,
+      ayahNumber: matchedPart.ayah,
+      ayahNumberAr: matchedPart.ayahAr,
+      wordIndex: matchedToken.wordIndex,
+      word: matchedToken.text,
+      fullAyahText: matchedPart.text,
+    });
+  }, [surahs]);
 
   // Sync Tailwind dark class on <html>
   useEffect(() => {
@@ -204,6 +298,7 @@ export default function App() {
   const handleSelectSurah = useCallback(
     (surahId: number, ayahNumber?: number) => {
       setHeaderVisible(true);
+      setGrammarTarget(null);
       setCurrentSurahId(surahId);
       setActiveView('reader');
       setHighlightedAyah(ayahNumber ?? null);
@@ -213,6 +308,23 @@ export default function App() {
     },
     []
   );
+
+  const handleCloseGrammarTarget = useCallback(() => {
+    setGrammarTarget(null);
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('surah') || params.has('ayah') || params.has('word')) {
+        params.delete('surah');
+        params.delete('ayah');
+        params.delete('word');
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+        window.history.replaceState(null, '', nextUrl);
+      }
+    } catch {
+      // Ignore history API restrictions
+    }
+  }, []);
 
   const handleNavigateForAudio = useCallback(
     (surahId: number, ayahNumber: number) => {
@@ -448,6 +560,9 @@ export default function App() {
               }}
               onEnableArabic={() => setShowArabic(true)}
               onEnableBengali={() => setShowBengali(true)}
+              grammarTarget={grammarTarget}
+              onSelectGrammarTarget={setGrammarTarget}
+              onCloseGrammarTarget={handleCloseGrammarTarget}
             />
           ) : null}
         </main>
