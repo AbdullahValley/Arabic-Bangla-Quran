@@ -1377,7 +1377,7 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
     caseLabelBn = 'মাজরুর (مجرور)';
   } else if (mainFeats.includes('MOOD:JUS')) {
     grammaticalCase = 'majzum';
-    caseLabelBn = 'মাজ্জুম (مجزوم)';
+    caseLabelBn = 'মাজযুম (مجزوم)';
   } else if (mainFeats.includes('PRON') || specPos === 'PRON') {
     grammaticalCase = 'damir';
     caseLabelBn = 'দমির (ضمير)';
@@ -1458,7 +1458,7 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
         : grammaticalCase === 'mansub'
           ? 'ফে\'ল মুদারি মানসুব'
           : grammaticalCase === 'majzum'
-            ? 'ফে\'ল মুদারি মাজ্জুম'
+            ? 'ফে\'ল মুদারি মাজযুম'
             : mainFeats.includes('IMPV')
               ? 'ফে\'লে আমর (আদেশ)'
               : 'ফে\'লে মাদী (অতীত)';
@@ -1600,21 +1600,21 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
               `${partOfSpeechAr} مَجْزُومٌ وَعَلَامَةُ جَزْمِهِ حَذْفُ النُّونِ لِأَنَّهُ مِنَ الْأَفْعَالِ الْخَمْسَةِ`
             );
             bnNotes.push(
-              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn} (মাজ্জুম); আফ'আলুল খামসাহ হওয়ায় জযম অবস্থায় শেষের নূন (ن) বিলুপ্ত হয়েছে`
+              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn} (মাজযুম); আফ'আলুল খামসাহ হওয়ায় জযম অবস্থায় শেষের নূন (ن) বিলুপ্ত হয়েছে`
             );
           } else if (rootNature?.isNaqis) {
             irabClausesAr.push(
               `${partOfSpeechAr} مَجْزُومٌ وَعَلَامَةُ جَزْمِهِ حَذْفُ حَرْفِ الْعِلَّةِ`
             );
             bnNotes.push(
-              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn} (মাজ্জুম); দুর্বল ধাতু হওয়ায় জযম অবস্থায় শেষের হরফে ইল্লাত বিলুপ্ত হয়েছে`
+              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn} (মাজযুম); দুর্বল ধাতু হওয়ায় জযম অবস্থায় শেষের হরফে ইল্লাত বিলুপ্ত হয়েছে`
             );
           } else {
             irabClausesAr.push(
               `${partOfSpeechAr} مَجْزُومٌ وَعَلَامَةُ جَزْمِهِ السُّكُونُ الظَّاهِرُ عَلَى آخِرِهِ`
             );
             bnNotes.push(
-              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn} (মাজ্জুম) এবং এর জযমের চিহ্ন হলো স্পষ্ট সুকুন`
+              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn} (মাজযুম) এবং এর জযমের চিহ্ন হলো স্পষ্ট সুকুন`
             );
           }
         } else {
