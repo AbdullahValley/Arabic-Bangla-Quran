@@ -356,7 +356,12 @@ export default function App() {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || activeView !== 'reader') {
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        activeView !== 'reader' ||
+        grammarTarget
+      ) {
         return;
       }
       if (e.key === 'ArrowRight' && currentSurahId < surahs.length) {
@@ -367,7 +372,7 @@ export default function App() {
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeView, currentSurahId, surahs.length, handleSelectSurah]);
+  }, [activeView, currentSurahId, surahs.length, handleSelectSurah, grammarTarget]);
 
   const handleToggleBookmark = useCallback(
     (
