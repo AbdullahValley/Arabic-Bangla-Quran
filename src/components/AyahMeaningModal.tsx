@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Bookmark, Check, Copy, X } from 'lucide-react';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import type { MergedAyah, MergedSurah, ThemeMode } from '../types/quran';
 
 interface AyahMeaningModalProps {
@@ -38,6 +39,8 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [ayah, onClose]);
+
+  useModalBackHandler(Boolean(ayah), onClose);
 
   if (!ayah) return null;
 

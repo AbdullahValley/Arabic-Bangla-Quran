@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioControllerModal } from './components/AudioControllerModal';
 import { AudioMiniPlayer } from './components/AudioMiniPlayer';
 import { BookPage } from './components/BookPage';
+import { ExitConfirmModal } from './components/ExitConfirmModal';
 import { PdfCouponModal } from './components/PdfCouponModal';
 import { PdfExportModal } from './components/PdfExportModal';
 import { SurahIndex } from './components/SurahIndex';
 import { SurahSidebar } from './components/SurahSidebar';
 import { TopBar } from './components/TopBar';
+import { useExitConfirmationGuard } from './hooks/useModalBackHandler';
 import { useQuranAudio } from './hooks/useQuranAudio';
 import type {
   ActiveView,
@@ -83,7 +85,10 @@ export default function App() {
   const [pdfCouponModalOpen, setPdfCouponModalOpen] = useState(false);
   const [verifiedPdfCoupon, setVerifiedPdfCoupon] = useState<string | null>(null);
   const [audioModalOpen, setAudioModalOpen] = useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [grammarTarget, setGrammarTarget] = useState<ArabicWordTarget | null>(null);
+  const grammarTargetRef = useRef<ArabicWordTarget | null>(null);
+  grammarTargetRef.current = grammarTarget;
   const [headerVisible, setHeaderVisible] = useState(true);
   const lastScrollYRef = useRef(0);
 
@@ -133,7 +138,10 @@ export default function App() {
 
   const [readingLayout, setReadingLayout] = useState<ReadingLayout>(() => {
     const saved = localStorage.getItem(STORAGE_LAYOUT);
-    return saved === 'verse' ? 'verse' : 'book';
+    if (saved === 'verse' || saved === 'read' || saved === 'book') {
+      return saved;
+    }
+    return 'book';
   });
 
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => {
@@ -295,22 +303,7 @@ export default function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const handleSelectSurah = useCallback(
-    (surahId: number, ayahNumber?: number) => {
-      setHeaderVisible(true);
-      setGrammarTarget(null);
-      setCurrentSurahId(surahId);
-      setActiveView('reader');
-      setHighlightedAyah(ayahNumber ?? null);
-      if (ayahNumber == null) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-    },
-    []
-  );
-
-  const handleCloseGrammarTarget = useCallback(() => {
-    setGrammarTarget(null);
+  const clearDeepLinkParams = useCallback(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.has('surah') || params.has('ayah') || params.has('word')) {
@@ -319,12 +312,60 @@ export default function App() {
         params.delete('word');
         const nextSearch = params.toString();
         const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
-        window.history.replaceState(null, '', nextUrl);
+        window.history.replaceState(window.history.state, '', nextUrl);
       }
     } catch {
       // Ignore history API restrictions
     }
   }, []);
+
+  const handleCloseGrammarTarget = useCallback(() => {
+    setGrammarTarget(null);
+    clearDeepLinkParams();
+  }, [clearDeepLinkParams]);
+
+  const { confirmExit, markStayInApp } = useExitConfirmationGuard(
+    exitConfirmOpen,
+    () => setExitConfirmOpen(true)
+  );
+
+  const handleStayInApp = useCallback(() => {
+    setExitConfirmOpen(false);
+    markStayInApp();
+  }, [markStayInApp]);
+
+  const handleConfirmExit = useCallback(() => {
+    confirmExit(() => setExitConfirmOpen(false));
+  }, [confirmExit]);
+
+  // Clean up deep-link params after any popstate once grammar modal is closed
+  useEffect(() => {
+    const onPopState = () => {
+      window.setTimeout(() => {
+        if (!grammarTargetRef.current) {
+          clearDeepLinkParams();
+        }
+      }, 20);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [clearDeepLinkParams]);
+
+  const handleSelectSurah = useCallback(
+    (surahId: number, ayahNumber?: number) => {
+      setHeaderVisible(true);
+      if (grammarTargetRef.current) {
+        handleCloseGrammarTarget();
+      }
+      setCurrentSurahId(surahId);
+      setActiveView('reader');
+      setHighlightedAyah(ayahNumber ?? null);
+      if (ayahNumber == null) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [handleCloseGrammarTarget]
+  );
 
   const handleNavigateForAudio = useCallback(
     (surahId: number, ayahNumber: number) => {
@@ -360,7 +401,8 @@ export default function App() {
         tag === 'INPUT' ||
         tag === 'TEXTAREA' ||
         activeView !== 'reader' ||
-        grammarTarget
+        grammarTarget ||
+        exitConfirmOpen
       ) {
         return;
       }
@@ -372,7 +414,7 @@ export default function App() {
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeView, currentSurahId, surahs.length, handleSelectSurah, grammarTarget]);
+  }, [activeView, currentSurahId, surahs.length, handleSelectSurah, grammarTarget, exitConfirmOpen]);
 
   const handleToggleBookmark = useCallback(
     (
@@ -635,6 +677,13 @@ export default function App() {
           setNotice(msg);
           setTimeout(() => setNotice(null), 4000);
         }}
+      />
+
+      <ExitConfirmModal
+        open={exitConfirmOpen}
+        theme={theme}
+        onStay={handleStayInApp}
+        onConfirmExit={handleConfirmExit}
       />
     </div>
   );

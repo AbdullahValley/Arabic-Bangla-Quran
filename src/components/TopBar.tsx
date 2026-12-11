@@ -276,7 +276,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        onChangeLayout(readingLayout === 'book' ? 'verse' : 'book')
+                        onChangeLayout(readingLayout === 'book' ? 'read' : 'book')
                       }
                       aria-pressed={readingLayout === 'book'}
                       className={`inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
@@ -293,7 +293,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        onChangeLayout(readingLayout === 'verse' ? 'book' : 'verse')
+                        onChangeLayout(readingLayout === 'verse' ? 'read' : 'verse')
                       }
                       aria-pressed={readingLayout === 'verse'}
                       className={`inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
@@ -531,7 +531,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      onChangeLayout(readingLayout === 'book' ? 'verse' : 'book')
+                      onChangeLayout(readingLayout === 'book' ? 'read' : 'book')
                     }
                     aria-pressed={readingLayout === 'book'}
                     className={`inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
@@ -548,7 +548,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      onChangeLayout(readingLayout === 'verse' ? 'book' : 'verse')
+                      onChangeLayout(readingLayout === 'verse' ? 'read' : 'verse')
                     }
                     aria-pressed={readingLayout === 'verse'}
                     className={`inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${

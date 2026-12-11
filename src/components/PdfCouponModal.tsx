@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Lock, MessageCircle, ShieldCheck, X } from 'lucide-react';
 import type { ThemeMode } from '../types/quran';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import {
   sanitizeCouponDigits,
   validatePdfCoupon,
@@ -43,6 +44,8 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [open, onClose]);
+
+  useModalBackHandler(open, onClose);
 
   if (!open) return null;
 

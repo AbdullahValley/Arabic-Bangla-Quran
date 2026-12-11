@@ -43,7 +43,7 @@ export interface MergedSurah {
 }
 
 export type ThemeMode = 'paper' | 'white' | 'dark';
-export type ReadingLayout = 'book' | 'verse';
+export type ReadingLayout = 'book' | 'verse' | 'read';
 export type ActiveView = 'reader' | 'index';
 export type PdfPageSize = 'B5' | 'A5' | 'A4';
 

@@ -28,6 +28,7 @@ import {
   renderPdfPagePreviewUrl,
   type PdfImageQuality,
 } from '../utils/exportBookPdf';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { PDF_PRINT_SECRET_PASSWORD } from '../utils/pdfCoupons';
 import { toBengaliDigits } from '../utils/quranMerge';
 
@@ -186,6 +187,16 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     ? estimateVectorPdfSizeMb(paginated, { includeArabic, includeBengali })
     : null;
 
+  const handleClose = () => {
+    if (isGenerating) {
+      abortRef.current?.abort();
+      setIsGenerating(false);
+    }
+    onClose();
+  };
+
+  useModalBackHandler(open, handleClose);
+
   if (!open) return null;
 
   const surfaceClass =
@@ -208,14 +219,6 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
       : theme === 'white'
         ? 'text-neutral-500'
         : 'text-[#A39A8C]';
-
-  const handleClose = () => {
-    if (isGenerating) {
-      abortRef.current?.abort();
-      setIsGenerating(false);
-    }
-    onClose();
-  };
 
   const handleStartDownload = async () => {
     if (isGenerating || isPreparingPrint || surahs.length === 0) return;

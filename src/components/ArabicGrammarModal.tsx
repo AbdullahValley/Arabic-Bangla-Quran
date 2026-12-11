@@ -20,6 +20,7 @@ import {
   stripArabicWaqf,
   tokenizeArabicAyah,
 } from '../utils/arabicWords';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { analyzeWordHybrid } from '../utils/quranGrammarEngine';
 import { toBengaliDigits } from '../utils/quranMerge';
 
@@ -415,6 +416,8 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
         : [],
     [analysis?.morphologyArabic]
   );
+
+  useModalBackHandler(Boolean(target), onClose);
 
   if (!target) return null;
 

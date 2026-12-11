@@ -11,6 +11,7 @@ import {
   SkipForward,
   X,
 } from 'lucide-react';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import type { AudioConfig } from '../types/audio';
 import type { MergedSurah, ThemeMode } from '../types/quran';
 import { toBengaliDigits } from '../utils/quranMerge';
@@ -353,6 +354,8 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
         })),
     [endAyahCount, draft.endSurahId, draft.startSurahId, draft.startAyah]
   );
+
+  useModalBackHandler(open, onClose);
 
   if (!open) return null;
 

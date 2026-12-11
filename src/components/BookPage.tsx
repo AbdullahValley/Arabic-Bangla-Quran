@@ -195,6 +195,8 @@ export const BookPage: React.FC<BookPageProps> = ({
     showArabic && !showBengali && readingLayout === 'book';
   const arabicOnlyTilawatFlow =
     showArabic && !showBengali && readingLayout === 'verse';
+  const arabicOnlyPlainFlow =
+    showArabic && !showBengali && readingLayout === 'read';
   const isThisSurahRangeActive =
     audioMode === 'range' && activeAudioTarget?.surahId === surah.id;
 
@@ -426,18 +428,40 @@ export const BookPage: React.FC<BookPageProps> = ({
 
         {/* Bismillah header for Surahs 2..114 (excluding Surah 9) when Arabic is enabled */}
         {showArabic && surah.hasBismillah && (
-          <div
-            dir="rtl"
-            lang="ar"
-            className={`font-qpc-nastaleeq quran-text mb-7 text-center print:text-black ${
-              theme === 'dark' ? 'text-[#F3EDE0]' : 'text-[#14532D]'
-            }`}
-            style={{
-              fontSize: `${Math.max(24, arabicFontSize + 2)}px`,
-              lineHeight: 2.1,
-            }}
-          >
-            بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ
+          <div className="mb-5 flex items-center justify-center gap-3 print:text-black">
+            <span
+              aria-hidden="true"
+              className={`h-px max-w-[84px] flex-1 ${
+                theme === 'paper'
+                  ? 'bg-gradient-to-r from-transparent to-[#C9B794]'
+                  : theme === 'white'
+                    ? 'bg-gradient-to-r from-transparent to-neutral-300'
+                    : 'bg-gradient-to-r from-transparent to-[#544632]'
+              }`}
+            />
+            <div
+              dir="rtl"
+              lang="ar"
+              className={`font-qpc-nastaleeq quran-text shrink-0 rounded-lg border px-5 py-0.5 text-center text-[22px] leading-[1.85] sm:text-[25px] print:border-neutral-400 print:bg-transparent print:text-black ${
+                theme === 'paper'
+                  ? 'border-[#DFD2BA] bg-[#F4ECDC]/75 text-[#5C3F15]'
+                  : theme === 'white'
+                    ? 'border-neutral-200 bg-neutral-50 text-neutral-800'
+                    : 'border-[#383026] bg-[#211D18] text-[#DEC48C]'
+              }`}
+            >
+              بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ
+            </div>
+            <span
+              aria-hidden="true"
+              className={`h-px max-w-[84px] flex-1 ${
+                theme === 'paper'
+                  ? 'bg-gradient-to-l from-transparent to-[#C9B794]'
+                  : theme === 'white'
+                    ? 'bg-gradient-to-l from-transparent to-neutral-300'
+                    : 'bg-gradient-to-l from-transparent to-[#544632]'
+              }`}
+            />
           </div>
         )}
 
@@ -473,8 +497,8 @@ export const BookPage: React.FC<BookPageProps> = ({
               </button>
             </div>
           </div>
-        ) : arabicOnlyBookFlow || arabicOnlyTilawatFlow ? (
-          /* Mushaf-style continuous RTL flow when Arabic-only (Grammar ON or Tilawat ON) */
+        ) : arabicOnlyBookFlow || arabicOnlyTilawatFlow || arabicOnlyPlainFlow ? (
+          /* Mushaf-style continuous RTL flow when Arabic-only (Grammar ON, Tilawat ON, or Plain Reading) */
           <div
             dir="rtl"
             lang="ar"
@@ -521,7 +545,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                           >
                             {part.text}
                           </span>
-                        ) : (
+                        ) : arabicOnlyBookFlow ? (
                           <span
                             data-audio-ayah={`${surah.id}:${part.ayah}`}
                             className={`rounded transition-colors ${
@@ -534,6 +558,19 @@ export const BookPage: React.FC<BookPageProps> = ({
                           >
                             {renderClickableArabicWords(part)}
                           </span>
+                        ) : (
+                          <span
+                            data-audio-ayah={`${surah.id}:${part.ayah}`}
+                            className={`rounded transition-colors ${
+                              isPartAudioActive
+                                ? audioHighlightBg
+                                : isHighlighted
+                                  ? highlightBg
+                                  : ''
+                            }`}
+                          >
+                            {part.text}
+                          </span>
                         )}{' '}
                         <button
                           type="button"
@@ -541,8 +578,8 @@ export const BookPage: React.FC<BookPageProps> = ({
                             e.stopPropagation();
                             setMeaningModalAyah(ayah);
                           }}
-                          aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ দেখুন`}
-                          title="ক্লিক করে বাংলা অর্থ দেখুন"
+                          aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ ও তাফসীর দেখুন`}
+                          title="ক্লিক করে বাংলা অর্থ ও তাফসীর দেখুন"
                           className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
                             theme === 'dark'
                               ? 'hover:bg-white/[0.13]'
@@ -622,7 +659,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                   key={ayah.ayah}
                   id={`ayah-${surah.id}-${ayah.ayah}`}
                   className={`group relative rounded transition-colors ${
-                    readingLayout === 'book'
+                    readingLayout === 'book' || (readingLayout === 'read' && showArabic)
                       ? 'mb-6'
                       : `border-b py-6 last:border-b-0 ${borderClass}`
                   } ${
@@ -633,9 +670,9 @@ export const BookPage: React.FC<BookPageProps> = ({
                         : ''
                   }`}
                 >
-                  {/* Arabic Ayah (always shown first when enabled). Play button & click-audio only in 'verse' layout; in 'book' layout: full-width justified + word-click Grammar */}
+                  {/* Arabic Ayah (always shown first when enabled). Play button & click-audio only in 'verse' layout; in 'book' layout: full-width justified + word-click Grammar; in 'read' layout: full-width justified plain text */}
                   {showArabic && ayah.arabicParts && ayah.arabicParts.length > 0 && (
-                    readingLayout === 'book' ? (
+                    readingLayout === 'book' || readingLayout === 'read' ? (
                       <div
                         dir="rtl"
                         lang="ar"
@@ -651,41 +688,30 @@ export const BookPage: React.FC<BookPageProps> = ({
                           <React.Fragment key={part.ayah}>
                             {pIdx > 0 ? ' ' : ''}
                             <span data-audio-ayah={`${surah.id}:${part.ayah}`}>
-                              {renderClickableArabicWords(part)}
+                              {readingLayout === 'book'
+                                ? renderClickableArabicWords(part)
+                                : part.text}
                             </span>{' '}
-                            {!showBengali ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setMeaningModalAyah(ayah);
-                                }}
-                                aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ দেখুন`}
-                                title="ক্লিক করে বাংলা অর্থ দেখুন"
-                                className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
-                                  theme === 'dark'
-                                    ? 'hover:bg-white/[0.13]'
-                                    : 'hover:bg-neutral-200/80'
-                                } print:border-black print:bg-transparent print:text-black print:shadow-none ${
-                                  part.ayahAr.length >= 3
-                                    ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
-                                    : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
-                                } ${medallionClass}`}
-                              >
-                                {part.ayahAr}
-                              </button>
-                            ) : (
-                              <span
-                                className={`font-arabic inline-flex select-none items-center justify-center rounded-full border align-middle leading-none font-normal print:border-black print:bg-transparent print:text-black print:shadow-none ${
-                                  part.ayahAr.length >= 3
-                                    ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
-                                    : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
-                                } ${medallionClass}`}
-                                title={`আয়াত ${part.ayahAr}`}
-                              >
-                                {part.ayahAr}
-                              </span>
-                            )}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setMeaningModalAyah(ayah);
+                              }}
+                              aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ ও তাফসীর দেখুন`}
+                              title="ক্লিক করে বাংলা অর্থ ও তাফসীর দেখুন"
+                              className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
+                                theme === 'dark'
+                                  ? 'hover:bg-white/[0.13]'
+                                  : 'hover:bg-neutral-200/80'
+                              } print:border-black print:bg-transparent print:text-black print:shadow-none ${
+                                part.ayahAr.length >= 3
+                                  ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
+                                  : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
+                              } ${medallionClass}`}
+                            >
+                              {part.ayahAr}
+                            </button>
                           </React.Fragment>
                         ))}
                       </div>
@@ -728,39 +754,26 @@ export const BookPage: React.FC<BookPageProps> = ({
                               >
                                 {part.text}
                               </span>{' '}
-                              {!showBengali ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setMeaningModalAyah(ayah);
-                                  }}
-                                  aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ দেখুন`}
-                                  title="ক্লিক করে বাংলা অর্থ দেখুন"
-                                  className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
-                                    theme === 'dark'
-                                      ? 'hover:bg-white/[0.13]'
-                                      : 'hover:bg-neutral-200/80'
-                                  } print:border-black print:bg-transparent print:text-black print:shadow-none ${
-                                    part.ayahAr.length >= 3
-                                      ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
-                                      : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
-                                  } ${medallionClass}`}
-                                >
-                                  {part.ayahAr}
-                                </button>
-                              ) : (
-                                <span
-                                  className={`font-arabic inline-flex select-none items-center justify-center rounded-full border align-middle leading-none font-normal print:border-black print:bg-transparent print:text-black print:shadow-none ${
-                                    part.ayahAr.length >= 3
-                                      ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
-                                      : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
-                                  } ${medallionClass}`}
-                                  title={`আয়াত ${part.ayahAr}`}
-                                >
-                                  {part.ayahAr}
-                                </span>
-                              )}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setMeaningModalAyah(ayah);
+                                }}
+                                aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ ও তাফসীর দেখুন`}
+                                title="ক্লিক করে বাংলা অর্থ ও তাফসীর দেখুন"
+                                className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
+                                  theme === 'dark'
+                                    ? 'hover:bg-white/[0.13]'
+                                    : 'hover:bg-neutral-200/80'
+                                } print:border-black print:bg-transparent print:text-black print:shadow-none ${
+                                  part.ayahAr.length >= 3
+                                    ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
+                                    : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
+                                } ${medallionClass}`}
+                              >
+                                {part.ayahAr}
+                              </button>
                             </React.Fragment>
                           );
                         })}
