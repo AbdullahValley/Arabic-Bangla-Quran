@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import { BookOpen, Heart, LogOut, X } from 'lucide-react';
-import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import type { ThemeMode } from '../types/quran';
 
 interface ExitConfirmModalProps {
@@ -27,8 +26,6 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onStay]);
-
-  useModalBackHandler(open, onStay);
 
   if (!open) return null;
 
