@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
+type QuranHistoryRole = 'exitSlot' | 'exitGuard' | 'modal';
+
 interface ModalStackEntry {
   id: number;
   onClose: () => void;
@@ -11,49 +13,121 @@ let pushedDepth = 0;
 let pendingProgrammaticBacks = 0;
 let reconcileScheduled = false;
 let listenerAttached = false;
-
-// Root Exit Guard state (sits strictly below modalStack in browser history)
-let exitGuardArmed = false;
-let exitGuardEnabled = false;
-let exitConfirming = false;
-let shouldReArmExitGuard = false;
-let exitConfirmed = false;
-let rootBackCallback: (() => void) | null = null;
 let gestureListenersAttached = false;
 
-function pushHistoryState(tag: Record<string, unknown>): boolean {
+// Root Exit Guard & Exit Modal slot state
+let exitGuardEnabled = false;
+let exitConfirming = false;
+let exitConfirmed = false;
+let lastKnownRole: QuranHistoryRole | null = null;
+let lastGestureAt = 0;
+let rootBackCallback: (() => void) | null = null;
+let dismissByBackCallback: (() => void) | null = null;
+
+function getCurrentHistoryRole(): QuranHistoryRole | null {
+  if (typeof window === 'undefined') return null;
+  const st = window.history.state as { quranHistoryRole?: unknown } | null;
+  const role = st?.quranHistoryRole;
+  if (role === 'exitSlot' || role === 'exitGuard' || role === 'modal') {
+    return role;
+  }
+  return null;
+}
+
+function hasUserActivation(): boolean {
+  if (typeof navigator !== 'undefined') {
+    const ua = (
+      navigator as Navigator & { userActivation?: { isActive?: boolean } }
+    ).userActivation;
+    if (ua && typeof ua.isActive === 'boolean') {
+      return ua.isActive;
+    }
+  }
+  return Date.now() - lastGestureAt < 1000;
+}
+
+function pushRoleState(role: QuranHistoryRole, modalDepth: number): boolean {
   if (typeof window === 'undefined') return false;
   try {
     const baseState =
       window.history.state && typeof window.history.state === 'object'
-        ? (window.history.state as Record<string, unknown>)
+        ? { ...(window.history.state as Record<string, unknown>) }
         : {};
     window.history.pushState(
-      { ...baseState, ...tag },
+      {
+        ...baseState,
+        quranHistoryRole: role,
+        quranModalDepth: modalDepth,
+      },
       '',
       window.location.href
     );
+    lastKnownRole = role;
     return true;
   } catch {
     return false;
   }
 }
 
-function tryArmExitGuard() {
-  if (
-    !exitGuardEnabled ||
-    exitGuardArmed ||
-    exitConfirming ||
-    exitConfirmed ||
-    modalStack.length > 0 ||
-    pendingProgrammaticBacks > 0
-  ) {
+function clearRootRoleTagsIfStale() {
+  if (typeof window === 'undefined') return;
+  const role = getCurrentHistoryRole();
+  if (!role) {
+    lastKnownRole = null;
     return;
   }
-  if (pushHistoryState({ quranExitGuard: true })) {
-    exitGuardArmed = true;
-    shouldReArmExitGuard = false;
+  try {
+    const baseState =
+      window.history.state && typeof window.history.state === 'object'
+        ? { ...(window.history.state as Record<string, unknown>) }
+        : {};
+    delete baseState.quranHistoryRole;
+    delete baseState.quranModalDepth;
+    window.history.replaceState(baseState, '', window.location.href);
+    lastKnownRole = null;
+  } catch {
+    // Ignore history API restrictions
   }
+}
+
+/**
+ * Ensures two user-activated history entries sit beneath any open modal:
+ *   [ base -> exitSlot -> exitGuard ]
+ * Because both entries are pushed while user activation is active, Chromium's
+ * History Manipulation Intervention will NOT skip `exitSlot` when the user
+ * presses Back at root (`exitGuard -> exitSlot`), nor skip `base` when the
+ * user presses Back while `ExitConfirmModal` is open (`exitSlot -> base`).
+ */
+function ensureRootCushion(allowWithOpenModals = false): boolean {
+  if (
+    !exitGuardEnabled ||
+    exitConfirming ||
+    exitConfirmed ||
+    pendingProgrammaticBacks > 0
+  ) {
+    return false;
+  }
+  if (!allowWithOpenModals && modalStack.length > 0) {
+    return false;
+  }
+  if (!hasUserActivation()) {
+    return false;
+  }
+
+  const currentRole = getCurrentHistoryRole();
+  if (currentRole === 'exitGuard') {
+    lastKnownRole = 'exitGuard';
+    return true;
+  }
+  if (currentRole === 'exitSlot') {
+    return pushRoleState('exitGuard', 0);
+  }
+  if (currentRole === null) {
+    const slotOk = pushRoleState('exitSlot', 0);
+    if (!slotOk) return false;
+    return pushRoleState('exitGuard', 0);
+  }
+  return true;
 }
 
 function scheduleReconcile() {
@@ -67,30 +141,27 @@ function scheduleReconcile() {
 
 function reconcileHistory() {
   if (typeof window === 'undefined') return;
-  // Wait for any in-flight history.back()/go() popstate before pushing or popping again
   if (pendingProgrammaticBacks > 0) return;
 
   const targetDepth = modalStack.length;
 
-  // Ensure exit guard sits strictly beneath the first modal if not already armed
-  if (
-    targetDepth > 0 &&
-    pushedDepth === 0 &&
-    exitGuardEnabled &&
-    !exitGuardArmed &&
-    !exitConfirming &&
-    !exitConfirmed
-  ) {
-    if (pushHistoryState({ quranExitGuard: true })) {
-      exitGuardArmed = true;
-      shouldReArmExitGuard = false;
-    }
-  }
-
   if (targetDepth > pushedDepth) {
+    if (!hasUserActivation()) {
+      return;
+    }
+
+    if (
+      pushedDepth === 0 &&
+      exitGuardEnabled &&
+      !exitConfirming &&
+      !exitConfirmed
+    ) {
+      ensureRootCushion(true);
+    }
+
     const diff = targetDepth - pushedDepth;
     for (let i = 0; i < diff; i++) {
-      if (pushHistoryState({ quranAppModalDepth: pushedDepth + 1 })) {
+      if (pushRoleState('modal', pushedDepth + 1)) {
         pushedDepth += 1;
       } else {
         break;
@@ -109,27 +180,28 @@ function reconcileHistory() {
     } catch {
       pendingProgrammaticBacks = Math.max(0, pendingProgrammaticBacks - 1);
     }
-    return;
-  }
-
-  // Re-arm exit guard cleanly after user cancels ExitConfirmModal
-  if (
-    targetDepth === 0 &&
-    pushedDepth === 0 &&
-    shouldReArmExitGuard &&
-    !exitConfirming &&
-    !exitConfirmed
-  ) {
-    tryArmExitGuard();
   }
 }
 
 function handleGlobalPopState() {
+  const prevRole = lastKnownRole;
+  const nextRole = getCurrentHistoryRole();
+  lastKnownRole = nextRole;
+
   if (pendingProgrammaticBacks > 0) {
     pendingProgrammaticBacks -= 1;
     if (pendingProgrammaticBacks === 0) {
       scheduleReconcile();
     }
+    return;
+  }
+
+  // Pressing Back Button or Back Gesture while ExitConfirmModal is open:
+  // navigates `exitSlot -> base` (nextRole === null), dismisses the modal
+  // cleanly, and keeps the user inside the app.
+  if (exitConfirming) {
+    exitConfirming = false;
+    dismissByBackCallback?.();
     return;
   }
 
@@ -141,27 +213,38 @@ function handleGlobalPopState() {
     return;
   }
 
-  if (exitGuardArmed) {
-    exitGuardArmed = false;
-    if (!exitConfirmed && exitGuardEnabled) {
-      exitConfirming = true;
-      rootBackCallback?.();
-    }
+  // Pressing Back Button or Back Gesture at root (`exitGuard -> exitSlot`):
+  // opens ExitConfirmModal while resting on the pre-activated `exitSlot`.
+  if (
+    exitGuardEnabled &&
+    !exitConfirmed &&
+    prevRole === 'exitGuard' &&
+    nextRole === 'exitSlot'
+  ) {
+    exitConfirming = true;
+    rootBackCallback?.();
   }
 }
 
-function handleFirstGesture() {
-  tryArmExitGuard();
+function handleUserGesture(event: Event) {
+  if (event.type === 'keydown' && (event as KeyboardEvent).key === 'Escape') {
+    return;
+  }
+  lastGestureAt = Date.now();
+  ensureRootCushion(false);
+  if (modalStack.length > pushedDepth) {
+    reconcileHistory();
+  }
 }
 
 function handlePageShow(e: PageTransitionEvent) {
   if (e.persisted) {
     exitConfirmed = false;
     exitConfirming = false;
-    exitGuardArmed = false;
     pendingProgrammaticBacks = 0;
     pushedDepth = 0;
     modalStack.length = 0;
+    lastKnownRole = getCurrentHistoryRole();
   }
 }
 
@@ -173,17 +256,34 @@ function ensureGlobalListeners() {
     listenerAttached = true;
   }
   if (!gestureListenersAttached) {
-    window.addEventListener('click', handleFirstGesture, { capture: true, passive: true });
-    window.addEventListener('touchend', handleFirstGesture, { capture: true, passive: true });
-    window.addEventListener('keydown', handleFirstGesture, { capture: true, passive: true });
+    window.addEventListener('mousedown', handleUserGesture, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener('pointerup', handleUserGesture, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener('touchend', handleUserGesture, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener('click', handleUserGesture, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener('keydown', handleUserGesture, {
+      capture: true,
+      passive: true,
+    });
     gestureListenersAttached = true;
   }
 }
 
 /**
  * Integrates any modal dialog with the browser/mobile Back Button & Back Gesture.
- * Opening pushes a history entry; pressing Back closes only the topmost open modal.
- * Closing via UI buttons pops the synthetic entry cleanly without double-triggering.
+ * Opening pushes a user-activated history entry; pressing Back closes only the
+ * topmost open modal. Closing via UI buttons pops the synthetic entry cleanly.
  */
 export function useModalBackHandler(isOpen: boolean, onClose: () => void): void {
   const onCloseRef = useRef(onClose);
@@ -211,12 +311,18 @@ export function useModalBackHandler(isOpen: boolean, onClose: () => void): void 
 }
 
 /**
- * Coordinates the root-level exit confirmation prompt when the user presses
- * browser/mobile Back at the root screen (with no other modal open).
+ * Coordinates the root-level Exit Confirmation Modal (`ExitConfirmModal`) with
+ * browser & mobile Back Button / Back Gesture support:
+ * - Back at root (`exitGuard -> exitSlot`) opens the Exit Confirmation Modal.
+ * - Back while Exit Confirmation Modal is open (`exitSlot -> base`) closes the
+ *   modal cleanly and keeps the user inside the app.
+ * - Clicking Stay / × / backdrop closes the modal and re-arms `exitGuard`.
+ * - Clicking Confirm Exit exits cleanly past the base entry.
  */
 export function useExitConfirmationGuard(
   isConfirmOpen: boolean,
-  onExitAttempt: () => void
+  onExitAttempt: () => void,
+  onDismissByBack?: () => void
 ): {
   confirmExit: (closeModalImmediate: () => void) => void;
   markStayInApp: () => void;
@@ -224,15 +330,20 @@ export function useExitConfirmationGuard(
   const onExitAttemptRef = useRef(onExitAttempt);
   onExitAttemptRef.current = onExitAttempt;
 
+  const onDismissByBackRef = useRef(onDismissByBack);
+  onDismissByBackRef.current = onDismissByBack;
+
   useEffect(() => {
     exitGuardEnabled = true;
     rootBackCallback = () => onExitAttemptRef.current();
+    dismissByBackCallback = () => onDismissByBackRef.current?.();
+    clearRootRoleTagsIfStale();
     ensureGlobalListeners();
-    tryArmExitGuard();
 
     return () => {
       exitGuardEnabled = false;
       rootBackCallback = null;
+      dismissByBackCallback = null;
     };
   }, []);
 
@@ -243,23 +354,37 @@ export function useExitConfirmationGuard(
   const markStayInApp = useCallback(() => {
     exitConfirming = false;
     exitConfirmed = false;
-    shouldReArmExitGuard = true;
-    scheduleReconcile();
+    if (!hasUserActivation()) return;
+
+    const currentRole = getCurrentHistoryRole();
+    if (currentRole === 'exitSlot') {
+      pushRoleState('exitGuard', 0);
+    } else if (currentRole === null) {
+      ensureRootCushion(false);
+    } else {
+      lastKnownRole = currentRole;
+    }
   }, []);
 
   const confirmExit = useCallback((closeModalImmediate: () => void) => {
     exitConfirmed = true;
     exitConfirming = false;
-    exitGuardArmed = false;
-    shouldReArmExitGuard = false;
 
+    const currentRole = getCurrentHistoryRole();
     const currentPushed = pushedDepth;
     modalStack.length = 0;
     pushedDepth = 0;
     closeModalImmediate();
 
-    // Jump back past both the modal entry and base app entry to exit cleanly
-    const stepsBack = currentPushed + 1;
+    let stepsBack = 1;
+    if (currentRole === 'exitSlot') {
+      stepsBack = 2;
+    } else if (currentRole === 'exitGuard') {
+      stepsBack = 3;
+    } else if (currentRole === 'modal') {
+      stepsBack = currentPushed + 3;
+    }
+
     pendingProgrammaticBacks += 1;
     try {
       window.history.go(-stepsBack);
@@ -267,18 +392,28 @@ export function useExitConfirmationGuard(
         // Fallback when opened in a fresh tab with fewer than `stepsBack` entries
         if (pendingProgrammaticBacks > 0) {
           pendingProgrammaticBacks = 0;
-          if (currentPushed > 0) {
+          if (stepsBack > 1) {
             pendingProgrammaticBacks += 1;
             try {
-              window.history.back();
+              window.history.go(-(stepsBack - 1));
             } catch {
               pendingProgrammaticBacks = 0;
             }
           }
+          try {
+            window.close();
+          } catch {
+            // Browser may block window.close() for user-opened tabs
+          }
+          window.setTimeout(() => {
+            exitConfirmed = false;
+            lastKnownRole = getCurrentHistoryRole();
+          }, 250);
         }
       }, 160);
     } catch {
       pendingProgrammaticBacks = Math.max(0, pendingProgrammaticBacks - 1);
+      exitConfirmed = false;
     }
   }, []);
 
