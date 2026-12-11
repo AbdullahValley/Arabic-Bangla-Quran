@@ -324,9 +324,14 @@ export default function App() {
     clearDeepLinkParams();
   }, [clearDeepLinkParams]);
 
+  const handleDismissExitByBack = useCallback(() => {
+    setExitConfirmOpen(false);
+  }, []);
+
   const { confirmExit, markStayInApp } = useExitConfirmationGuard(
     exitConfirmOpen,
-    () => setExitConfirmOpen(true)
+    () => setExitConfirmOpen(true),
+    handleDismissExitByBack
   );
 
   const handleStayInApp = useCallback(() => {
