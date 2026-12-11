@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BookOpen, Heart, LogOut, Sparkles, X } from 'lucide-react';
+import { BookOpen, Heart, LogOut, X } from 'lucide-react';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import type { ThemeMode } from '../types/quran';
 
@@ -94,7 +94,9 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
             >
               <BookOpen className="h-4 w-4" />
             </span>
-            <span className="text-sm font-bold sm:text-base">তাদাব্বুর</span>
+            <span className="text-sm font-bold sm:text-base">
+              তাদাব্বুর কুরআনুল কারীম
+            </span>
           </div>
 
           <button
@@ -113,36 +115,31 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
             id="exit-confirm-modal-title"
             className="text-lg font-bold leading-snug sm:text-xl"
           >
-            আপনি কি সত্যিই &ldquo;তাদাব্বুর&rdquo; থেকে বের হতে চাচ্ছেন?
+            কালামুল্লাহর সান্নিধ্য থেকে এখনই বিদায় নিচ্ছেন ?
           </h2>
 
           <p className={`mt-2 text-xs leading-relaxed sm:text-sm ${muted}`}>
-            কুরআনুল কারীমের আয়াত, অর্থ ও ব্যাকরণের এই শান্ত পাঠশালা থেকে এখনই বিদায় নিলে আপনার পড়া এখানেই থেমে যাবে।
+            কুরআন নিয়ে গভীর ভাবনার এই প্রশান্ত মুহূর্তগুলো এখানেই থেমে যাবে।
           </p>
 
           {/* Highlighted Emotional Message */}
           <div
             className={`mt-4 rounded-xl border px-4 py-3.5 text-center shadow-sm ${highlightBox}`}
           >
-            <div className="flex items-center justify-center gap-1.5 text-xs font-bold tracking-wide sm:text-sm">
+            <div className="flex items-center justify-center gap-1.5 text-sm font-bold tracking-wide sm:text-base">
+              <span>আপনার হৃদয়ের প্রশান্তি থেমে না যাক!</span>
               <Heart
                 className={`h-4 w-4 shrink-0 ${
                   theme === 'dark' ? 'text-rose-400' : 'text-rose-600'
                 }`}
                 fill="currentColor"
               />
-              <span>আমরা আপনাকে খুব মিস করবো!</span>
-              <Sparkles
-                className={`h-4 w-4 shrink-0 ${
-                  theme === 'dark' ? 'text-[#D4A853]' : 'text-[#9A6B21]'
-                }`}
-              />
             </div>
-            <p className="mt-1.5 text-sm font-semibold leading-relaxed sm:text-base">
-              প্লিজ কাম ব্যাক সুন — কুরআনের আলোয় আপনার পথচলা আবারও পূর্ণ হোক!
+            <p className="mt-2 text-xs font-medium leading-relaxed sm:text-sm">
+              কুরআনের আলোয় সিক্ত হোক আপনার প্রতিটি ক্ষণ। যখনই মন শান্তি খুঁজবে, জেনে রাখবেন - এই পাতাগুলো আপনার জন্যই খুলে রাখা থাকবে।
             </p>
-            <p className={`mt-1 text-[11px] sm:text-xs ${muted}`}>
-              আপনার ফিরে আসার অপেক্ষায় রইলাম।
+            <p className={`mt-1.5 text-[11px] sm:text-xs ${muted}`}>
+              আল্লাহ আপনার জীবন সহজ ও বরকতময় করুন - এই দোয়া রইল।
             </p>
           </div>
         </div>
@@ -157,7 +154,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
             className={`inline-flex w-full items-center justify-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors sm:w-auto sm:text-sm ${secondaryBtn}`}
           >
             <LogOut className="h-3.5 w-3.5" />
-            <span>হ্যাঁ, বেরিয়ে যান</span>
+            <span>বিদায় নিন</span>
           </button>
 
           <button
@@ -170,7 +167,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            <span>না, পড়া চালিয়ে যান</span>
+            <span>আরও কিছুক্ষণ থাকুন</span>
           </button>
         </div>
       </div>
