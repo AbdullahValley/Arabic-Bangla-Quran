@@ -31,7 +31,7 @@ interface ArabicGrammarModalProps {
   onClose: () => void;
 }
 
-const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v6';
+const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v8';
 const MAX_CACHED_WORDS = 300;
 const QPC_DOT_GLYPH_RE = /[۞●•\u0602-\u0620\u0659-\u065F\u066A-\u066D\u06DF\u06E4\u06EA\u06EB\u06ED]/g;
 
@@ -159,7 +159,7 @@ function splitAnalysisLines(rawArabic: string): string[] {
   const cleanStr = (s: string) =>
     s.replace(QPC_DOT_GLYPH_RE, '').replace(/\u064E(?=\u0670)/g, '').trim();
   const parts = rawArabic
-    .split(/[،,\n]+/)
+    .split(/\n+/)
     .map(cleanStr)
     .filter(Boolean);
   if (parts.length > 0) return parts;
@@ -569,7 +569,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
               {ayahNumBn} · শব্দ {wordNumBn}
             </h2>
             <p className={`mt-0.5 text-xs ${muted}`}>
-              শব্দ বিশ্লেষণ, রূপতত্ত্ব (সরফ) ও ব্যাকরণ (ই&apos;রাব)
+              শব্দ বিশ্লেষণ, সরফ (রূপতত্ত্ব) ও ই&apos;রাব (ব্যাকরণ)
             </p>
           </div>
 
@@ -793,7 +793,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
                 className={`flex flex-col justify-center rounded-lg border px-3 py-2.5 text-center ${subCardBg}`}
               >
                 <span className={`text-[11px] font-medium ${muted}`}>
-                  রুট অক্ষর (<span className="font-qpc-nastaleeq quran-text text-base">الجذر</span>)
+                  মাদ্দাহ · <span className="font-qpc-nastaleeq quran-text text-base">الجذر</span> (মূল অক্ষর)
                 </span>
                 <span
                   dir="rtl"
@@ -850,11 +850,11 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-xs font-bold sm:text-sm">
-                    ক্রিয়া ও বাব পরিচিতি (
+                    সরফ ও বাব পরিচিতি ·{' '}
                     <span className="font-qpc-nastaleeq quran-text text-lg font-normal">
                       الصرف
-                    </span>
-                    )
+                    </span>{' '}
+                    (ক্রিয়া রূপান্তর)
                   </div>
                   {analysis.verbDetails.babName && (
                     <div className={`mt-0.5 text-xs font-semibold ${accentText}`}>
@@ -896,35 +896,53 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
 
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {[
-                  { labelBn: 'মাদী', labelAr: 'الماضي', val: analysis.verbDetails.madi },
-                  { labelBn: 'মুদারি', labelAr: 'المضارع', val: analysis.verbDetails.mudari },
-                  { labelBn: 'আমর', labelAr: 'الأمر', val: analysis.verbDetails.amr },
                   {
-                    labelBn: 'ফায়েল',
+                    labelArBn: 'মাদী',
+                    labelMeaningBn: 'অতীত ক্রিয়া',
+                    labelAr: 'الماضي',
+                    val: analysis.verbDetails.madi,
+                  },
+                  {
+                    labelArBn: 'মুদারি',
+                    labelMeaningBn: 'বর্তমান ও ভবিষ্যৎ',
+                    labelAr: 'المضارع',
+                    val: analysis.verbDetails.mudari,
+                  },
+                  {
+                    labelArBn: 'আমর',
+                    labelMeaningBn: 'আদেশসূচক ক্রিয়া',
+                    labelAr: 'الأمر',
+                    val: analysis.verbDetails.amr,
+                  },
+                  {
+                    labelArBn: 'ইসমে ফায়েল',
+                    labelMeaningBn: 'কর্তা',
                     labelAr: 'اسم الفاعل',
                     val: analysis.verbDetails.activeParticiple,
                   },
                   {
-                    labelBn: 'মাফউল',
+                    labelArBn: 'ইসমে মাফউল',
+                    labelMeaningBn: 'কর্ম',
                     labelAr: 'اسم المفعول',
                     val: analysis.verbDetails.passiveParticiple,
                   },
                   {
-                    labelBn: 'মাসদার',
+                    labelArBn: 'মাসদার',
+                    labelMeaningBn: 'ক্রিয়াবিশেষ্য',
                     labelAr: 'المصدر',
                     val: analysis.verbDetails.masdar,
                   },
                 ].map((item) => (
                   <div
-                    key={item.labelBn}
+                    key={item.labelArBn}
                     className={`rounded-lg border px-3 py-2.5 text-center ${subCardBg}`}
                   >
-                    <div className={`text-[11px] ${muted}`}>
-                      {item.labelBn} (
+                    <div className={`text-[11px] leading-snug ${muted}`}>
+                      {item.labelArBn} ·{' '}
                       <span className="font-qpc-nastaleeq quran-text text-base">
                         {item.labelAr}
-                      </span>
-                      )
+                      </span>{' '}
+                      ({item.labelMeaningBn})
                     </div>
                     <div
                       dir="rtl"
@@ -944,14 +962,14 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
             <div className={`rounded-xl border p-4 ${cardBg}`}>
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold sm:text-sm">
-                  ব্যাকরণ ও ই&apos;রাব (
+                  ই&apos;রাব ·{' '}
                   <span className="font-qpc-nastaleeq quran-text text-lg font-normal">
                     الإعراب
-                  </span>
-                  )
+                  </span>{' '}
+                  (আরবি ব্যাকরণ)
                 </span>
                 <span className={`text-[11px] font-medium ${muted}`}>
-                  {cacheKey ? 'আরবি · বাংলা ব্যাখ্যা' : ''}
+                  {cacheKey ? 'আজুররূমিয়্যাহ · বাংলা ব্যাখ্যা' : ''}
                 </span>
               </div>
 
@@ -990,14 +1008,14 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
               <div className={`rounded-xl border p-4 ${cardBg}`}>
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold sm:text-sm">
-                    রূপতত্ত্ব ও সরফ (
+                    সরফ ·{' '}
                     <span className="font-qpc-nastaleeq quran-text text-lg font-normal">
                       الصرف
-                    </span>
-                    )
+                    </span>{' '}
+                    (রূপতত্ত্ব)
                   </span>
                   <span className={`text-[11px] font-medium ${muted}`}>
-                    গঠন, ওজন, তা&apos;লীল ও মাদ্দা
+                    ওজন, তা&apos;লীল ও মাদ্দাহ (গঠন ও ধাতু রূপান্তর)
                   </span>
                 </div>
 

@@ -93,69 +93,69 @@ const BAAB_ARABIC: Record<string, string> = {
 };
 
 const POS_LABELS: Record<string, { bn: string; ar: string }> = {
-  N: { bn: 'বিশেষ্য (ইসম)', ar: 'اِسْمٌ' },
-  PN: { bn: 'বিশেষ নাম (ইসমে আলাম)', ar: 'اِسْمُ عَلَمٍ' },
-  ADJ: { bn: 'বিশেষণ (সিফাত)', ar: 'صِفَةٌ / نَعْتٌ' },
-  PRON: { bn: 'সর্বনাম (দমির)', ar: 'ضَمِيرٌ' },
-  REL: { bn: 'সম্বন্ধবাচক (ইসম মাওসুল)', ar: 'اِسْمٌ مَوْصُولٌ' },
-  DEM: { bn: 'নির্দেশক (ইসম ইশারা)', ar: 'اِسْمُ إِشَارَةٍ' },
-  T: { bn: 'কালবাচক অব্যয় (জার্ফে জামান)', ar: 'ظَرْفُ زَمَانٍ' },
-  LOC: { bn: 'স্থানবাচক অব্যয় (জার্ফে মাকান)', ar: 'ظَرْفُ مَكَانٍ' },
-  V: { bn: 'ক্রিয়া (ফে\'ল)', ar: 'فِعْلٌ' },
-  P: { bn: 'অব্যয় (হার্ফে জার)', ar: 'حَرْفُ جَرٍّ' },
-  CONJ: { bn: 'সংযোজক অব্যয় (আতফ)', ar: 'حَرْفُ عَطْفٍ' },
-  NEG: { bn: 'না-বাচক অব্যয় (নাফি)', ar: 'حَرْفُ نَفْيٍ' },
-  PRO: { bn: 'নিষেধাজ্ঞামূলক অব্যয় (নাহি)', ar: 'حَرْفُ نَهْيٍ' },
-  COND: { bn: 'শর্তবাচক অব্যয় (শর্ত)', ar: 'حَرْفُ شَرْطٍ' },
-  INTG: { bn: 'প্রশ্নবোধক অব্যয় (ইসতিফহাম)', ar: 'اِسْمُ / حَرْفُ اسْتِفْهَامٍ' },
-  CERT: { bn: 'নিশ্চয়তাবাচক অব্যয় (তাহকীক)', ar: 'حَرْفُ تَحْقِيقٍ' },
-  EMPH: { bn: 'জোরদার অব্যয় (তাওকীদ)', ar: 'حَرْفُ تَوْكِيدٍ' },
-  ACC: { bn: 'ইন্না/নাসব কারক অব্যয়', ar: 'حَرْفٌ نَاسِخٌ مُشَبَّهٌ بِالْفِعْلِ' },
-  SUB: { bn: 'মাসদারিয়্যাহ/নাসব অব্যয়', ar: 'حَرْفٌ مَصْدَرِيٌّ وَنَصْبٍ' },
-  PRP: { bn: 'কারণবাচক অব্যয় (তা\'লীল)', ar: 'لَامُ التَّعْلِيلِ' },
-  FUT: { bn: 'ভবিষ্যৎ সূচক অব্যয়', ar: 'حَرْفُ اسْتِقْبَالٍ' },
-  VOC: { bn: 'সম্বোধন অব্যয় (নিদা)', ar: 'حَرْفُ نِدَاءٍ' },
-  RES: { bn: 'সীমাবদ্ধতাবাচক অব্যয় (হাসর)', ar: 'أَدَاةُ حَصْرٍ' },
-  EXP: { bn: 'ব্যতিক্রমবাচক অব্যয় (ইসতিসনা)', ar: 'أَدَاةُ اسْتِثْنَاءٍ' },
-  EXH: { bn: 'উৎসাহমূলক অব্যয় (তাহদীদ)', ar: 'حَرْفُ تَحْضِيضٍ' },
-  EXL: { bn: 'ব্যাখ্যামূলক অব্যয় (তাফসীর)', ar: 'حَرْفُ تَفْسِيرٍ' },
-  REM: { bn: 'প্রারম্ভিক অব্যয় (ইসতি\'নাফ)', ar: 'حَرْفُ اسْتِئْنَافٍ' },
-  RSLT: { bn: 'ফলাফলবাচক অব্যয় (জাওয়াব)', ar: 'فَاءُ الْجَزَاءِ' },
-  RET: { bn: 'প্রত্যাখ্যানসূচক অব্যয় (রাদ\'আ)', ar: 'حَرْفُ رَدْعٍ وَزَجْرٍ' },
-  AMD: { bn: 'সংশোধনমূলক অব্যয় (ইসতিদরাক)', ar: 'حَرْفُ اسْتِدْرَاكٍ' },
-  ANS: { bn: 'উত্তরবাচক অব্যয় (জাওয়াব)', ar: 'حَرْفُ جَوَابٍ' },
-  ATT: { bn: 'মনোযোগ আকর্ষক (তানবীহ)', ar: 'حَرْفُ تَنْبِيهٍ' },
-  AVR: { bn: 'সতর্কতামূলক অব্যয় (রাদ\'আ)', ar: 'حَرْفُ رَدْعٍ' },
-  CAUS: { bn: 'কারণসূচক অব্যয় (সাবাবিয়্যাহ)', ar: 'حَرْفُ سَبَبِيَّةٍ' },
-  CIRC: { bn: 'অবস্থাসূচক অব্যয় (হাল)', ar: 'وَاوُ الْحَالِ' },
-  COM: { bn: 'সহগামী অব্যয় (মা\'ইয়্যাহ)', ar: 'وَاوُ الْمَعِيَّةِ' },
-  EQ: { bn: 'সমতাবাচক অব্যয় (তাসউইয়াহ)', ar: 'هَمْزَةُ التَّسْوِيَةِ' },
-  INC: { bn: 'সূচনামূলক অব্যয় (ইবতিদা)', ar: 'حَرْفُ ابْتِدَاءٍ' },
-  PREV: { bn: 'বিরতকারী অব্যয় (কাফফাহ)', ar: 'مَا الْكَافَّةُ' },
-  SUP: { bn: 'অতিরিক্ত/সৌন্দর্যবর্ধক অব্যয়', ar: 'حَرْفٌ زَائِدٌ لِلتَّوْكِيدِ' },
-  SUR: { bn: 'বিস্ময়/আকস্মিকতা অব্যয়', ar: 'إِذَا الْفُجَائِيَّةُ' },
-  INL: { bn: 'হুরুফে মুকাত্তাআত', ar: 'حُرُوفٌ مُقَطَّعَةٌ' },
+  N: { bn: 'ইসম (বিশেষ্য)', ar: 'اِسْمٌ' },
+  PN: { bn: 'ইসমে আলাম (বিশেষ নাম)', ar: 'اِسْمُ عَلَمٍ' },
+  ADJ: { bn: 'সিফাত / না\'ত (বিশেষণ)', ar: 'صِفَةٌ / نَعْتٌ' },
+  PRON: { bn: 'দমির (সর্বনাম)', ar: 'ضَمِيرٌ' },
+  REL: { bn: 'ইসমে মাওসূল (সম্বন্ধবাচক)', ar: 'اِسْمٌ مَوْصُولٌ' },
+  DEM: { bn: 'ইসমে ইশারাহ (নির্দেশক)', ar: 'اِسْمُ إِشَارَةٍ' },
+  T: { bn: 'যারফে যামান (কালবাচক অব্যয়)', ar: 'ظَرْفُ زَمَانٍ' },
+  LOC: { bn: 'যারফে মাকান (স্থানবাচক অব্যয়)', ar: 'ظَرْفُ مَكَانٍ' },
+  V: { bn: 'ফে\'ল (ক্রিয়া)', ar: 'فِعْلٌ' },
+  P: { bn: 'হার্ফে জার (অব্যয়)', ar: 'حَرْفُ جَرٍّ' },
+  CONJ: { bn: 'হার্ফে আতফ (সংযোজক অব্যয়)', ar: 'حَرْفُ عَطْفٍ' },
+  NEG: { bn: 'হার্ফে নাফি (না-বাচক অব্যয়)', ar: 'حَرْفُ نَفْيٍ' },
+  PRO: { bn: 'হার্ফে নাহি (নিষেধাজ্ঞামূলক অব্যয়)', ar: 'حَرْفُ نَهْيٍ' },
+  COND: { bn: 'হার্ফে শর্ত (শর্তবাচক অব্যয়)', ar: 'حَرْفُ شَرْطٍ' },
+  INTG: { bn: 'ইসতিফহাম (প্রশ্নবোধক অব্যয়)', ar: 'اِسْمُ / حَرْفُ اسْتِفْهَامٍ' },
+  CERT: { bn: 'হার্ফে তাহকীক (নিশ্চয়তাবাচক অব্যয়)', ar: 'حَرْفُ تَحْقِيقٍ' },
+  EMPH: { bn: 'হার্ফে তাওকীদ (জোরদার অব্যয়)', ar: 'حَرْفُ تَوْكِيدٍ' },
+  ACC: { bn: 'হার্ফে নাসিখ (ইন্না-জাতীয় অব্যয়)', ar: 'حَرْفٌ نَاسِخٌ مُشَبَّهٌ بِالْفِعْلِ' },
+  SUB: { bn: 'হার্ফে মাসদারিয়্যাহ ও নাসব (অব্যয়)', ar: 'حَرْفٌ مَصْدَرِيٌّ وَنَصْبٍ' },
+  PRP: { bn: 'লামে তা\'লীল (কারণবাচক অব্যয়)', ar: 'لَامُ التَّعْلِيلِ' },
+  FUT: { bn: 'হার্ফে ইসতিকবাল (ভবিষ্যৎ সূচক অব্যয়)', ar: 'حَرْفُ اسْتِقْبَالٍ' },
+  VOC: { bn: 'হার্ফে নিদা (সম্বোধন অব্যয়)', ar: 'حَرْفُ نِدَاءٍ' },
+  RES: { bn: 'আদাতু হাসর (সীমাবদ্ধতাবাচক অব্যয়)', ar: 'أَدَاةُ حَصْرٍ' },
+  EXP: { bn: 'আদাতু ইসতিসনা (ব্যতিক্রমবাচক অব্যয়)', ar: 'أَدَاةُ اسْتِثْنَاءٍ' },
+  EXH: { bn: 'হার্ফে তাহদীদ (উৎসাহমূলক অব্যয়)', ar: 'حَرْفُ تَحْضِيضٍ' },
+  EXL: { bn: 'হার্ফে তাফসীর (ব্যাখ্যামূলক অব্যয়)', ar: 'حَرْفُ تَفْسِيرٍ' },
+  REM: { bn: 'হার্ফে ইসতি\'নাফ (প্রারম্ভিক অব্যয়)', ar: 'حَرْفُ اسْتِئْنَافٍ' },
+  RSLT: { bn: 'ফা-উল জাযা (ফলাফলবাচক অব্যয়)', ar: 'فَاءُ الْجَزَاءِ' },
+  RET: { bn: 'হার্ফে রাদ\'আ (প্রত্যাখ্যানসূচক অব্যয়)', ar: 'حَرْفُ رَدْعٍ وَزَجْرٍ' },
+  AMD: { bn: 'হার্ফে ইসতিদরাক (সংশোধনমূলক অব্যয়)', ar: 'حَرْفُ اسْتِدْرَاكٍ' },
+  ANS: { bn: 'হার্ফে জাওয়াব (উত্তরবাচক অব্যয়)', ar: 'حَرْفُ جَوَابٍ' },
+  ATT: { bn: 'হার্ফে তানবীহ (মনোযোগ আকর্ষক)', ar: 'حَرْفُ تَنْبِيهٍ' },
+  AVR: { bn: 'হার্ফে রাদ\'আ (সতর্কতামূলক অব্যয়)', ar: 'حَرْفُ رَدْعٍ' },
+  CAUS: { bn: 'হার্ফে সাবাবিয়্যাহ (কারণসূচক অব্যয়)', ar: 'حَرْفُ سَبَبِيَّةٍ' },
+  CIRC: { bn: 'ওয়াও-উল হাল (অবস্থাসূচক অব্যয়)', ar: 'وَاوُ الْحَالِ' },
+  COM: { bn: 'ওয়াও-উল মা\'ইয়্যাহ (সহগামী অব্যয়)', ar: 'وَاوُ الْمَعِيَّةِ' },
+  EQ: { bn: 'হামযাতুত তাসউইয়াহ (সমতাবাচক অব্যয়)', ar: 'هَمْزَةُ التَّسْوِيَةِ' },
+  INC: { bn: 'হার্ফে ইবতিদা (সূচনামূলক অব্যয়)', ar: 'حَرْفُ ابْتِدَاءٍ' },
+  PREV: { bn: 'মা আল-কাফফাহ (বিরতকারী অব্যয়)', ar: 'مَا الْكَافَّةُ' },
+  SUP: { bn: 'হার্ফ যায়েদ (অতিরিক্ত জোরদার অব্যয়)', ar: 'حَرْفٌ زَائِدٌ لِلتَّوْكِيدِ' },
+  SUR: { bn: 'ইযা আল-ফুজা\'ইয়্যাহ (আকস্মিকতা অব্যয়)', ar: 'إِذَا الْفُجَائِيَّةُ' },
+  INL: { bn: 'হুরুফে মুকাত্তাআত (বিচ্ছিন্ন অক্ষর)', ar: 'حُرُوفٌ مُقَطَّعَةٌ' },
   NV: { bn: 'ইসমে ফে\'ল (ক্রিয়াবাচক শব্দ)', ar: 'اِسْمُ فِعْلٍ' },
-  DET: { bn: 'নির্দিষ্টতাবাচক উপসর্গ (আল)', ar: 'أَلْ التَّعْرِيفِ' },
+  DET: { bn: 'আল-তা\'রীফ (নির্দিষ্টতাবাচক উপসর্গ)', ar: 'أَلْ التَّعْرِيفِ' },
 };
 
 const PGN_BN: Record<string, string> = {
-  '1S': 'উত্তম পুরুষ একবচন (আমি)',
-  '1P': 'উত্তম পুরুষ বহুবচন (আমরা)',
-  '2MS': 'মধ্যম পুরুষ একবচন পুংলিঙ্গ (তুমি)',
-  '2FS': 'মধ্যম পুরুষ একবচন স্ত্রীলিঙ্গ (তুমি)',
-  '2MD': 'মধ্যম পুরুষ দ্বিবচন পুংলিঙ্গ (তোমরা দুজন)',
-  '2FD': 'মধ্যম পুরুষ দ্বিবচন স্ত্রীলিঙ্গ (তোমরা দুজন)',
-  '2D': 'মধ্যম পুরুষ দ্বিবচন',
-  '2MP': 'মধ্যম পুরুষ বহুবচন পুংলিঙ্গ (তোমরা)',
-  '2FP': 'মধ্যম পুরুষ বহুবচন স্ত্রীলিঙ্গ (তোমরা)',
-  '3MS': 'নাম পুরুষ একবচন পুংলিঙ্গ (সে/তিনি)',
-  '3FS': 'নাম পুরুষ একবচন স্ত্রীলিঙ্গ (সে)',
-  '3MD': 'নাম পুরুষ দ্বিবচন পুংলিঙ্গ (তারা দুজন)',
-  '3FD': 'নাম পুরুষ দ্বিবচন স্ত্রীলিঙ্গ (তারা দুজন)',
-  '3D': 'নাম পুরুষ দ্বিবচন (তারা দুজন)',
-  '3MP': 'নাম পুরুষ বহুবচন পুংলিঙ্গ (তারা)',
-  '3FP': 'নাম পুরুষ বহুবচন স্ত্রীলিঙ্গ (তারা)',
+  '1S': 'মুতাকাল্লিম ওয়াহিদ (উত্তম পুরুষ একবচন — আমি)',
+  '1P': 'মুতাকাল্লিম মা\'আল গাইর (উত্তম পুরুষ বহুবচন — আমরা)',
+  '2MS': 'ওয়াহিদ মুযাক্কার হাযির (মধ্যম পুরুষ একবচন পুংলিঙ্গ — তুমি)',
+  '2FS': 'ওয়াহিদ মুয়ান্নাস হাযির (মধ্যম পুরুষ একবচন স্ত্রীলিঙ্গ — তুমি)',
+  '2MD': 'তাসনিয়া মুযাক্কার হাযির (মধ্যম পুরুষ দ্বিবচন পুংলিঙ্গ — তোমরা দুজন)',
+  '2FD': 'তাসনিয়া মুয়ান্নাস হাযির (মধ্যম পুরুষ দ্বিবচন স্ত্রীলিঙ্গ — তোমরা দুজন)',
+  '2D': 'তাসনিয়া হাযির (মধ্যম পুরুষ দ্বিবচন)',
+  '2MP': 'জামা মুযাক্কার হাযির (মধ্যম পুরুষ বহুবচন পুংলিঙ্গ — তোমরা)',
+  '2FP': 'জামা মুয়ান্নাস হাযির (মধ্যম পুরুষ বহুবচন স্ত্রীলিঙ্গ — তোমরা)',
+  '3MS': 'ওয়াহিদ মুযাক্কার গায়েব (নাম পুরুষ একবচন পুংলিঙ্গ — সে/তিনি)',
+  '3FS': 'ওয়াহিদ মুয়ান্নাস গায়েব (নাম পুরুষ একবচন স্ত্রীলিঙ্গ — সে)',
+  '3MD': 'তাসনিয়া মুযাক্কার গায়েব (নাম পুরুষ দ্বিবচন পুংলিঙ্গ — তারা দুজন)',
+  '3FD': 'তাসনিয়া মুয়ান্নাস গায়েব (নাম পুরুষ দ্বিবচন স্ত্রীলিঙ্গ — তারা দুজন)',
+  '3D': 'তাসনিয়া গায়েব (নাম পুরুষ দ্বিবচন — তারা দুজন)',
+  '3MP': 'জামা মুযাক্কার গায়েব (নাম পুরুষ বহুবচন পুংলিঙ্গ — তারা)',
+  '3FP': 'জামা মুয়ান্নাস গায়েব (নাম পুরুষ বহুবচন স্ত্রীলিঙ্গ — তারা)',
 };
 
 const PGN_AR: Record<string, string> = {
@@ -468,62 +468,71 @@ function getSpecificPosFromFeatures(pos: string, feats: string[]): string {
   return pos;
 }
 
+function detectPrefixMabniVowelAr(form: string): string {
+  if (form.includes('\u0650')) return 'مَبْنِيٌّ عَلَى الْكَسْرِ';
+  if (form.includes('\u064E')) return 'مَبْنِيٌّ عَلَى الْفَتْحِ';
+  if (form.includes('\u064F')) return 'مَبْنِيٌّ عَلَى الضَّمِّ';
+  if (form.includes('\u0652')) return 'مَبْنِيٌّ عَلَى السُّكُونِ';
+  return 'مَبْنِيٌّ عَلَى السُّكُونِ';
+}
+
 function describePrefixSegment(form: string, pos: string, feats: string[]): {
   ar: string;
   bn: string;
 } {
+  const mabniVowelAr = detectPrefixMabniVowelAr(form);
   if (feats.includes('DET')) {
     return {
-      ar: `${form} : أَلْ التَّعْرِيفِ`,
-      bn: `"${form}" নির্দিষ্টতাবাচক উপসর্গ (আল-তারিফ)`,
+      ar: `${form} : حَرْفُ تَعْرِيفٍ (أَلْ) مَبْنِيٌّ عَلَى السُّكُونِ لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ`,
+      bn: `"${form}" আল-তা'রীফ (নির্দিষ্টতাবাচক উপসর্গ — মতনুল আজুররূমিয়্যাহ অনুযায়ী ইসমের অন্যতম আলামত)`,
     };
   }
   if (feats.includes('CONJ')) {
     return {
-      ar: `${form} : حَرْفُ عَطْفٍ مَبْنِيٌّ`,
-      bn: `"${form}" সংযোজক অব্যয় (হার্ফে আতফ)`,
+      ar: `${form} : حَرْفُ عَطْفٍ ${mabniVowelAr} لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ`,
+      bn: `"${form}" হার্ফে আতফ (সংযোজক অব্যয়)`,
     };
   }
   if (feats.includes('PRP')) {
     return {
-      ar: `${form} : لَامُ التَّعْلِيلِ`,
-      bn: `"${form}" কারণবাচক লাম (লামে তা'লীল)`,
+      ar: `${form} : لَامُ التَّعْلِيلِ (لَامُ كَيْ — مِنْ نَوَاصِبِ الْمُضَارِعِ) حَرْفٌ مَبْنِيٌّ عَلَى الْكَسْرِ لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ`,
+      bn: `"${form}" লামে তা'লীল / লামে কাই (কারণবাচক ও নাসবদায়ী অব্যয়)`,
     };
   }
   if (feats.includes('EMPH')) {
     return {
-      ar: `${form} : لَامُ التَّوْكِيدِ`,
-      bn: `"${form}" জোরদার লাম (লামে তাওকীদ)`,
+      ar: `${form} : لَامُ التَّوْكِيدِ حَرْفٌ مَبْنِيٌّ عَلَى الْفَتْحِ لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ`,
+      bn: `"${form}" লামে তাওকীদ (জোরদার অব্যয়)`,
     };
   }
   if (feats.includes('FUT')) {
     return {
-      ar: `${form} : حَرْفُ اسْتِقْبَالٍ`,
-      bn: `"${form}" ভবিষ্যৎ সূচক অব্যয়`,
+      ar: `${form} : حَرْفُ تَنْفِيسٍ وَاسْتِقْبَالٍ مَبْنِيٌّ عَلَى الْفَتْحِ لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ`,
+      bn: `"${form}" হার্ফে তানফীস ও ইসতিকবাল (ভবিষ্যৎ সূচক অব্যয়)`,
     };
   }
   if (feats.includes('INTG')) {
     return {
-      ar: `${form} : هَمْزَةُ الِاسْتِفْهَامِ`,
-      bn: `"${form}" প্রশ্নবোধক হামযা`,
+      ar: `${form} : هَمْزَةُ الِاسْتِفْهَامِ حَرْفٌ مَبْنِيٌّ عَلَى الْفَتْحِ لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ`,
+      bn: `"${form}" হামযাতুল ইসতিফহাম (প্রশ্নবোধক হামযা)`,
     };
   }
   if (feats.includes('VOC')) {
     return {
-      ar: `${form} : حَرْفُ نِدَاءٍ`,
-      bn: `"${form}" সম্বোধন অব্যয় (ইয়া/আয়া)`,
+      ar: `${form} : حَرْفُ نِدَاءٍ مَبْنِيٌّ لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ`,
+      bn: `"${form}" হার্ফে নিদা (সম্বোধন অব্যয়)`,
     };
   }
   if (feats.includes('P')) {
     return {
-      ar: `${form} : حَرْفُ جَرٍّ مَبْنِيٌّ`,
-      bn: `"${form}" অব্যয় (হার্ফে জার)`,
+      ar: `${form} : حَرْفُ خَفْضٍ (جَرٍّ) ${mabniVowelAr} لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ`,
+      bn: `"${form}" হার্ফে খাফদ / হার্ফে জার (সম্বন্ধ/অব্যয় পদ)`,
     };
   }
   const spec = getSpecificPosFromFeatures(pos, feats);
   const label = POS_LABELS[spec] ?? POS_LABELS[pos];
   return {
-    ar: `${form} : ${label?.ar ?? 'حَرْفٌ'} مَبْنِيٌّ`,
+    ar: `${form} : ${label?.ar ?? 'حَرْفٌ'} ${mabniVowelAr} لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ`,
     bn: `"${form}" ${label?.bn ?? 'উপসর্গ'}`,
   };
 }
@@ -727,7 +736,7 @@ function detectSentenceClauseInfo(
         labelBn: 'জুমলা ইসমিয়া (নামবাচক বাক্য)',
         labelAr: 'جُمْلَةٌ اسْمِيَّةٌ',
         clauseArabic,
-        reasonBn: 'এই অংশটি ইন্না/আন্না-জাতীয় অব্যয় (حَرْفٌ مُشَبَّهٌ بِالْفِعْلِ) ও ইসম দিয়ে গঠিত হওয়ায় এটি জুমলা ইসমিয়া।',
+        reasonBn: 'এই অংশটি হার্ফ মুশাব্বাহ বিল-ফে’ল (إِنَّ / أَنَّ — ইন্না/আন্না জাতীয় অব্যয়) ও ইসম (নামপদ) দিয়ে গঠিত হওয়ায় এটি জুমলা ইসমিয়া (নামবাচক বাক্য)।',
       };
     }
     // Stop at core verb, noun, pronoun, demonstrative, relative, or prepositional phrase
@@ -736,13 +745,13 @@ function detectSentenceClauseInfo(
       return {
         clauseType: 'filiyyah',
         labelBn: isIncompleteKaan
-          ? 'জুমলা ফেলিয়া (ফে’লে নাকিস)'
+          ? 'জুমলা ফেলিয়া · ফে’লে নাকিস (ক্রিয়াবাচক বাক্য)'
           : 'জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)',
         labelAr: 'جُمْلَةٌ فِعْلِيَّةٌ',
         clauseArabic,
         reasonBn: isIncompleteKaan
-          ? 'এই অংশটি ফে’লে নাকিস (কানা ও তার সমগোত্রীয় ক্রিয়া) দিয়ে শুরু হওয়ায় এটি জুমলা ফেলিয়া (ক্রিয়া-ভিত্তিক) হিসেবে গণ্য।'
-          : 'এই অংশটি ক্রিয়া (ফে’ল) দিয়ে শুরু হয়েছে, তাই এটি জুমলা ফেলিয়া।',
+          ? 'এই অংশটি ফে’লে নাকিস (অসম্পূর্ণ ক্রিয়া — কানা ও তার সমগোত্রীয়) দিয়ে শুরু হওয়ায় এটি জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য) হিসেবে গণ্য।'
+          : 'এই অংশটি ফে’ল (ক্রিয়া) দিয়ে শুরু হয়েছে, তাই এটি জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)।',
       };
     }
     if (m.pos === 'N' && !m.isPrepositional) {
@@ -758,7 +767,7 @@ function detectSentenceClauseInfo(
           labelBn: 'জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)',
           labelAr: 'جُمْلَةٌ فِعْلِيَّةٌ',
           clauseArabic,
-          reasonBn: 'এখানে কর্ম/সর্বনাম আগে এলেও মূল বাক্যটি পরবর্তী ক্রিয়া (ফে’ল)-এর ওপর ভিত্তি করে গঠিত জুমলা ফেলিয়া।',
+          reasonBn: 'এখানে মাফ’উল/দমির (কর্ম/সর্বনাম) আগে এলেও মূল বাক্যটি পরবর্তী ফে’ল (ক্রিয়া)-এর ওপর ভিত্তি করে গঠিত জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)।',
         };
       }
       return {
@@ -766,7 +775,7 @@ function detectSentenceClauseInfo(
         labelBn: 'জুমলা ইসমিয়া (নামবাচক বাক্য)',
         labelAr: 'جُمْلَةٌ اسْمِيَّةٌ',
         clauseArabic,
-        reasonBn: 'এই অংশটি বিশেষ্য বা সর্বনাম (ইসম/মুবতাদা) দিয়ে শুরু হয়েছে, তাই এটি জুমলা ইসমিয়া।',
+        reasonBn: 'এই অংশটি ইসম/মুবতাদা (বিশেষ্য বা সর্বনাম) দিয়ে শুরু হয়েছে, তাই এটি জুমলা ইসমিয়া (নামবাচক বাক্য)।',
       };
     }
     if (m.isPrepositional && m.pos === 'N') {
@@ -782,15 +791,15 @@ function detectSentenceClauseInfo(
           labelBn: 'জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)',
           labelAr: 'جُمْلَةٌ فِعْلِيَّةٌ',
           clauseArabic,
-          reasonBn: 'শুরুতে অব্যয়যুক্ত পদ (মুতাআল্লিক) থাকলেও মূল বাক্যটি ক্রিয়া (ফে’ল)-কেন্দ্রিক হওয়ায় এটি জুমলা ফেলিয়া।',
+          reasonBn: 'শুরুতে মুতাআল্লিক (অব্যয়যুক্ত পদ) থাকলেও মূল বাক্যটি ফে’ল (ক্রিয়া)-কেন্দ্রিক হওয়ায় এটি জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)।',
         };
       }
       return {
         clauseType: 'ismiyyah',
-        labelBn: 'জুমলা ইসমিয়া (শিবহু জুমলা / নামবাচক)',
+        labelBn: 'জুমলা ইসমিয়া · শিবহু জুমলা (নামবাচক বাক্য)',
         labelAr: 'جُمْلَةٌ اسْمِيَّةٌ',
         clauseArabic,
-        reasonBn: 'এই অংশটি যার-মাজরুর (শিবহু জুমলা) ও নামবাচক কাঠামোতে গঠিত হওয়ায় জুমলা ইসমিয়া শ্রেণিভুক্ত।',
+        reasonBn: 'এই অংশটি জার-মাজরুর / শিবহু জুমলা (অব্যয়যুক্ত পদগুচ্ছ) ও ইসম (নামবাচক) কাঠামোতে গঠিত হওয়ায় জুমলা ইসমিয়া শ্রেণিভুক্ত।',
       };
     }
     if (!INTRO_PARTICLES.has(spec) && !INTRO_PARTICLES.has(m.pos)) {
@@ -806,14 +815,14 @@ function detectSentenceClauseInfo(
         labelBn: 'জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)',
         labelAr: 'جُمْلَةٌ فِعْلِيَّةٌ',
         clauseArabic,
-        reasonBn: 'এই অংশে ক্রিয়াপদ (ফে’ল) প্রধান ভূমিকা পালন করছে, তাই এটি জুমলা ফেলিয়া।',
+        reasonBn: 'এই অংশে ফে’ল (ক্রিয়াপদ) প্রধান ভূমিকা পালন করছে, তাই এটি জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)।',
       }
     : {
         clauseType: 'ismiyyah',
         labelBn: 'জুমলা ইসমিয়া (নামবাচক বাক্য)',
         labelAr: 'جُمْلَةٌ اسْمِيَّةٌ',
         clauseArabic,
-        reasonBn: 'এই অংশটি নামবাচক পদ (ইসম) ভিত্তিক হওয়ায় এটি জুমলা ইসমিয়া।',
+        reasonBn: 'এই অংশটি ইসম (নামবাচক পদ) ভিত্তিক হওয়ায় এটি জুমলা ইসমিয়া (নামবাচক বাক্য)।',
       };
 }
 
@@ -835,7 +844,7 @@ const BAAB_SHORT_AR: Record<string, string> = {
 const MAZID_DESC: Record<string, { ar: string; bn: string }> = {
   '1': {
     ar: 'ثُلَاثِيٌّ مُجَرَّدٌ (خَالٍ مِنَ الزِّيَادَةِ)',
-    bn: '৩ অক্ষরের মূল ধাতু (সুলাসী মুজাররাদ — অতিরিক্ত অক্ষর নেই)',
+    bn: 'সুলাসী মুজাররাদ (৩ অক্ষরের মূল ধাতু — অতিরিক্ত অক্ষর নেই)',
   },
   '2': {
     ar: 'ثُلَاثِيٌّ مَزِيدٌ بِحَرْفٍ: تَضْعِيفِ الْعَيْنِ',
@@ -843,11 +852,11 @@ const MAZID_DESC: Record<string, { ar: string; bn: string }> = {
   },
   '3': {
     ar: 'ثُلَاثِيٌّ مَزِيدٌ بِحَرْفٍ: الْأَلِفِ بَعْدَ الْفَاءِ',
-    bn: 'সুলাসী মাযীদ ফীহ (১ অক্ষর বৃদ্ধি — প্রথম অক্ষরের পর আলিফ)',
+    bn: 'সুলাসী মাযীদ ফীহ (১ অক্ষর বৃদ্ধি — ফা কালিমার পর আলিফ)',
   },
   '4': {
     ar: 'رُبَاعِيٌّ مَزِيدٌ بِحَرْفٍ (ثُلَاثِيٌّ مَزِيدٌ بِهَمْزَةِ الْإِفْعَالِ)',
-    bn: 'সুলাসী মাযীদ ফীহ — ৪ অক্ষরের কাঠামো (শুরুতে ইফ\'আলের হামযা যুক্ত)',
+    bn: 'সুলাসী মাযীদ ফীহ (৪ অক্ষরের কাঠামো — শুরুতে ইফ\'আলের হামযা যুক্ত)',
   },
   '5': {
     ar: 'ثُلَاثِيٌّ مَزِيدٌ بِحَرْفَيْنِ: التَّاءِ وَالتَّضْعِيفِ',
@@ -876,11 +885,11 @@ const MAZID_DESC: Record<string, { ar: string; bn: string }> = {
 };
 
 const LATENT_PRONOUN_AR: Record<string, { ar: string; bn: string }> = {
-  '3MS': { ar: 'هُوَ', bn: 'সে/তিনি (হুয়া)' },
-  '3FS': { ar: 'هِيَ', bn: 'সে/তিনি স্ত্রী (হিয়া)' },
-  '2MS': { ar: 'أَنْتَ', bn: 'তুমি (আনতা)' },
-  '1S': { ar: 'أَنَا', bn: 'আমি (আনা)' },
-  '1P': { ar: 'نَحْنُ', bn: 'আমরা (নাহনু)' },
+  '3MS': { ar: 'هُوَ', bn: 'হুয়া (সে/তিনি)' },
+  '3FS': { ar: 'هِيَ', bn: 'হিয়া (সে/তিনি স্ত্রী)' },
+  '2MS': { ar: 'أَنْتَ', bn: 'আনতা (তুমি)' },
+  '1S': { ar: 'أَنَا', bn: 'আনা (আমি)' },
+  '1P': { ar: 'نَحْنُ', bn: 'নাহনু (আমরা)' },
 };
 
 const AFAL_AL_KHAMSAH_PGN = new Set(['3MP', '2MP', '3MD', '2MD', '3FD', '2FD', '2FS']);
@@ -914,7 +923,7 @@ function classifyRootNature(rootRaw: string): RootNatureInfo | null {
   if (letters.length >= 4) {
     return {
       ar: 'رُبَاعِيٌّ مُجَرَّدُ الْأَصْلِ',
-      bn: '৪ অক্ষরের মূল ধাতু (রুবায়ী)',
+      bn: 'রুবায়ী মুজাররাদ (৪ অক্ষরের মূল ধাতু)',
       isHamzatedFirst: isHamzaLetter(letters[0]),
       isHamzatedMid: false,
       isHamzatedLast: false,
@@ -1203,7 +1212,7 @@ function describeSuffixDetailed(
 
     if (isSubject) {
       let pronounTitleAr = 'ضَمِيرٌ مُتَّصِلٌ';
-      let pronounTitleBn = 'যুক্ত সর্বনাম';
+      let pronounTitleBn = '';
       let mabniOnAr = 'عَلَى السُّكُونِ';
       let mabniOnBn = 'সুকুন';
 
@@ -1226,7 +1235,7 @@ function describeSuffixDetailed(
         pronounTitleAr = 'نُونُ النِّسْوَةِ';
         pronounTitleBn = 'নূনুন নিসওয়াহ';
         mabniOnAr = 'عَلَى الْفَتْحِ';
-        mabniOnBn = 'ফাতহাহ';
+        mabniOnBn = 'ফাতহাহ (যবর)';
       } else if (bare === 'نا') {
         pronounTitleAr = 'نَا الْفَاعِلِينَ';
         pronounTitleBn = 'না-ফা\'ইলীন';
@@ -1235,8 +1244,21 @@ function describeSuffixDetailed(
       } else {
         pronounTitleAr = 'تَاءُ الْفَاعِلِ';
         pronounTitleBn = 'তা-উল ফা\'ইল';
-        mabniOnAr = bare === 'ت' ? 'عَلَى الضَّمِّ أَوِ الْفَتْحِ أَوِ الْكَسْرِ' : 'عَلَى السُّكُونِ';
-        mabniOnBn = 'নির্দিষ্ট হরকত';
+        if (bare === 'ت') {
+          if (form.includes('\u064F')) {
+            mabniOnAr = 'عَلَى الضَّمِّ';
+            mabniOnBn = 'দম্মাহ (পেশ)';
+          } else if (form.includes('\u0650')) {
+            mabniOnAr = 'عَلَى الْكَسْرِ';
+            mabniOnBn = 'কাসরাহ (যের)';
+          } else {
+            mabniOnAr = 'عَلَى الْفَتْحِ';
+            mabniOnBn = 'ফাতহাহ (যবর)';
+          }
+        } else {
+          mabniOnAr = 'عَلَى السُّكُونِ';
+          mabniOnBn = 'সুকুন';
+        }
       }
 
       const roleAr = isMainPassive ? 'نَائِبُ فَاعِلٍ' : 'فَاعِلٌ';
@@ -1244,7 +1266,7 @@ function describeSuffixDetailed(
 
       return {
         ar: `وَ(${form} : ${pronounTitleAr}) ضَمِيرٌ مُتَّصِلٌ مَبْنِيٌّ ${mabniOnAr} فِي مَحَلِّ رَفْعٍ ${roleAr}`,
-        bn: `যুক্ত সর্বনাম "${form}" (${pronounTitleBn}) ${mabniOnBn}-এর ওপর মাবনি এবং মারফু স্থানে ${roleBn} হিসেবে ব্যবহৃত${pgnBn}`,
+        bn: `দমির মুত্তাসিল "${form}"${pronounTitleBn ? ` — ${pronounTitleBn}` : ' (যুক্ত সর্বনাম)'} — ${mabniOnBn}-এর ওপর মাবনি (অপরিবর্তনীয়) এবং মারফু স্থানে ${roleBn} হিসেবে ব্যবহৃত${pgnBn}`,
         isSubjectPronoun: true,
       };
     }
@@ -1252,7 +1274,7 @@ function describeSuffixDetailed(
     // Object pronoun attached to verb
     return {
       ar: `وَ(${form}) ضَمِيرٌ مُتَّصِلٌ مَبْنِيٌّ فِي مَحَلِّ نَصْبٍ مَفْعُولٌ بِهِ${pgnAr}`,
-      bn: `যুক্ত সর্বনাম "${form}" মানসুব স্থানে মাফ\'উল বিহি (কর্মপদ) হিসেবে বসেছে${pgnBn}`,
+      bn: `দমির মুত্তাসিল "${form}" (যুক্ত সর্বনাম) মানসুব স্থানে মাফ'উল বিহী (কর্মপদ) হিসেবে বসেছে${pgnBn}`,
       isSubjectPronoun: false,
     };
   }
@@ -1260,21 +1282,21 @@ function describeSuffixDetailed(
   if (mainPos === 'P' || hasInnaPrefix) {
     if (hasInnaPrefix) {
       return {
-        ar: `وَ(${form}) ضَمِيرٌ مُتَّصِلٌ مَبْنِيٌّ فِي مَحَلِّ نَصْبٍ اسْمُ الْحَرْفِ النَّاسِخِ${pgnAr}`,
-        bn: `যুক্ত সর্বনাম "${form}" হরফে নাসিখের (ইন্না/আন্না) ইসম হিসেবে মানসুব স্থানে রয়েছে${pgnBn}`,
+        ar: `وَ(${form}) ضَمِيرٌ مُتَّصِلٌ مَبْنِيٌّ فِي مَحَلِّ نَصْبٍ اسْمُ إِنَّ (أَوْ أَخَوَاتِهَا)${pgnAr}`,
+        bn: `দমির মুত্তাসিল "${form}" (যুক্ত সর্বনাম) হার্ফে নাসিখের (ইন্না ও তার সমগোত্রীয়) ইসম হিসেবে মানসুব স্থানে রয়েছে${pgnBn}`,
         isSubjectPronoun: false,
       };
     }
     return {
-      ar: `وَ(${form}) ضَمِيرٌ مُتَّصِلٌ مَبْنِيٌّ فِي مَحَلِّ جَرٍّ بِحَرْفِ الْجَرِّ${pgnAr}`,
-      bn: `যুক্ত সর্বনাম "${form}" হরফে জারের কারণে মাজরুর স্থানে রয়েছে${pgnBn}`,
+      ar: `وَ(${form}) ضَمِيرٌ مُتَّصِلٌ مَبْنِيٌّ فِي مَحَلِّ خَفْضٍ (جَرٍّ) بِحَرْفِ الْخَفْضِ${pgnAr}`,
+      bn: `দমির মুত্তাসিল "${form}" (যুক্ত সর্বনাম) হার্ফে খাফদ / জারের কারণে মাজরুর (মাখফুদ) স্থানে রয়েছে${pgnBn}`,
       isSubjectPronoun: false,
     };
   }
 
   return {
-    ar: `وَ(${form}) ضَمِيرٌ مُتَّصِلٌ مَبْنِيٌّ فِي مَحَلِّ جَرٍّ مُضَافٌ إِلَيْهِ${pgnAr}`,
-    bn: `যুক্ত সর্বনাম "${form}" মাজরুর স্থানে মুদাফ ইলাইহি (সম্বন্ধ পদ) হিসেবে ব্যবহৃত${pgnBn}`,
+    ar: `وَ(${form}) ضَمِيرٌ مُتَّصِلٌ مَبْنِيٌّ فِي مَحَلِّ خَفْضٍ (جَرٍّ) مُضَافٌ إِلَيْهِ${pgnAr}`,
+    bn: `দমির মুত্তাসিল "${form}" (যুক্ত সর্বনাম) মাখফুদ (মাজরুর) স্থানে মুদাফ ইলাইহি (সম্বন্ধ পদ) হিসেবে ব্যবহৃত${pgnBn}`,
     isSubjectPronoun: false,
   };
 }
@@ -1402,31 +1424,31 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
 
   if (isVerb) {
     if (mainFeats.includes('PERF')) {
-      partOfSpeechBn = 'অতীতকালের ক্রিয়া (ফে\'লে মাদী)';
+      partOfSpeechBn = 'ফে\'লে মাদী (অতীতকালের ক্রিয়া)';
       partOfSpeechAr = isPassive
         ? 'فِعْلٌ مَاضٍ مَبْنِيٌّ لِلْمَجْهُولِ'
         : 'فِعْلٌ مَاضٍ';
     } else if (mainFeats.includes('IMPF')) {
-      partOfSpeechBn = 'বর্তমান/ভবিষ্যৎ ক্রিয়া (ফে\'লে মুদারি)';
+      partOfSpeechBn = 'ফে\'লে মুদারি (বর্তমান/ভবিষ্যৎ ক্রিয়া)';
       partOfSpeechAr = isPassive
         ? 'فِعْلٌ مُضَارِعٌ مَبْنِيٌّ لِلْمَجْهُولِ'
         : 'فِعْلٌ مُضَارِعٌ';
     } else if (mainFeats.includes('IMPV')) {
-      partOfSpeechBn = 'আদেশসূচক ক্রিয়া (ফে\'লে আমর)';
+      partOfSpeechBn = 'ফে\'লে আমর (আদেশসূচক ক্রিয়া)';
       partOfSpeechAr = 'فِعْلُ أَمْرٍ';
     }
   } else if (mainFeats.includes('ACT_PCPL')) {
-    partOfSpeechBn = 'কর্তৃবাচক বিশেষ্য (ইসমে ফায়েল)';
+    partOfSpeechBn = 'ইসমে ফায়েল (কর্তৃবাচক বিশেষ্য)';
     partOfSpeechAr = 'اِسْمُ فَاعِلٍ';
   } else if (mainFeats.includes('PASS_PCPL')) {
-    partOfSpeechBn = 'কর্মবাচক বিশেষ্য (ইসমে মাফউল)';
+    partOfSpeechBn = 'ইসমে মাফউল (কর্মবাচক বিশেষ্য)';
     partOfSpeechAr = 'اِسْمُ مَفْعُولٍ';
   } else if (mainFeats.includes('VN')) {
-    partOfSpeechBn = 'ক্রিয়াবিশেষ্য (মাসদার)';
+    partOfSpeechBn = 'মাসদার (ক্রিয়াবিশেষ্য)';
     partOfSpeechAr = 'مَصْدَرٌ';
   }
 
-  // Syntactic Role (concise label)
+  // Syntactic Role (Arabic term first, Bengali meaning in brackets)
   let grammaticalRoleBn = partOfSpeechBn;
   let grammaticalRoleAr = partOfSpeechAr;
 
@@ -1436,32 +1458,32 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
   } else if (grammaticalCase === 'marfu' && !isVerb) {
     grammaticalRoleBn =
       specPos === 'ADJ'
-        ? 'মারফু বিশেষণ (না\'ত মারফু)'
-        : 'মারফু বিশেষ্য (কর্তা/উদ্দেশ্য পদ)';
+        ? 'না\'ত মারফু (মারফু বিশেষণ)'
+        : 'ইসম মারফু (কর্তা / উদ্দেশ্য বিশেষ্য)';
     grammaticalRoleAr = specPos === 'ADJ' ? 'نَعْتٌ مَرْفُوعٌ' : 'اِسْمٌ مَرْفُوعٌ';
   } else if (grammaticalCase === 'mansub' && !isVerb) {
     grammaticalRoleBn =
       specPos === 'ADJ'
-        ? 'মানসুব বিশেষণ (না\'ত মানসুব)'
-        : 'মানসুব বিশেষ্য (কর্ম/অবস্থা পদ)';
+        ? 'না\'ত মানসুব (মানসুব বিশেষণ)'
+        : 'ইসম মানসুব (কর্ম / অবস্থা বিশেষ্য)';
     grammaticalRoleAr = specPos === 'ADJ' ? 'نَعْتٌ مَنْصُوبٌ' : 'اِسْمٌ مَنْصُوبٌ';
   } else if (grammaticalCase === 'majrur' && !isVerb) {
     grammaticalRoleBn =
       specPos === 'ADJ'
-        ? 'মাজরুর বিশেষণ (না\'ত মাজরুর)'
-        : 'মাজরুর বিশেষ্য (সম্বন্ধ/ইদাফাহ পদ)';
+        ? 'না\'ত মাজরুর (মাজরুর বিশেষণ)'
+        : 'ইসম মাজরুর (সম্বন্ধ / ইদাফাহ বিশেষ্য)';
     grammaticalRoleAr = specPos === 'ADJ' ? 'نَعْتٌ مَجْرُورٌ' : 'اِسْمٌ مَجْرُورٌ';
   } else if (isVerb) {
     grammaticalRoleBn =
       grammaticalCase === 'marfu'
-        ? 'ফে\'ল মুদারি মারফু'
+        ? 'ফে\'ল মুদারি মারফু (বর্তমান/ভবিষ্যৎ ক্রিয়া)'
         : grammaticalCase === 'mansub'
-          ? 'ফে\'ল মুদারি মানসুব'
+          ? 'ফে\'ল মুদারি মানসুব (নাসবযুক্ত ক্রিয়া)'
           : grammaticalCase === 'majzum'
-            ? 'ফে\'ল মুদারি মাজযুম'
+            ? 'ফে\'ল মুদারি মাজযুম (জযমযুক্ত ক্রিয়া)'
             : mainFeats.includes('IMPV')
-              ? 'ফে\'লে আমর (আদেশ)'
-              : 'ফে\'লে মাদী (অতীত)';
+              ? 'ফে\'লে আমর (আদেশসূচক ক্রিয়া)'
+              : 'ফে\'লে মাদী (অতীতকালের ক্রিয়া)';
     grammaticalRoleAr = partOfSpeechAr;
   }
 
@@ -1519,8 +1541,17 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
 
   const rootNature = classifyRootNature(rootTag);
 
+  const isKaanSister = isVerb && mainFeats.some((f) => f === 'FAM:كَان' || f === 'FAM:كَاد');
+  const prevWordIsGen = Boolean(prevWordMeta && prevWordMeta.feats.includes('GEN'));
+  const prevWordIsNom = Boolean(prevWordMeta && prevWordMeta.feats.includes('NOM'));
+  const prevWordIsAcc = Boolean(prevWordMeta && prevWordMeta.feats.includes('ACC'));
+  const prevWordHasDet = Boolean(
+    alignedIdx > 0 &&
+      ayahWords[alignedIdx - 1].some(([, p, f]) => p === 'DET' || f.split('|').includes('DET'))
+  );
+
   // =========================================================================
-  // 1) Rich Grammar / I'rab (الإعراب) Lines in Arabic & Bengali
+  // 1) Classical I'rab (الإعراب) Lines in the style of Matn al-Ajurrumiyyah
   // =========================================================================
   const irabClausesAr: string[] = [];
   const bnNotes: string[] = [];
@@ -1549,77 +1580,97 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
       const isPerf = mainFeats.includes('PERF');
       const isImpv = mainFeats.includes('IMPV');
       const isAfalKhamsah = isImpf && Boolean(pgnTag && AFAL_AL_KHAMSAH_PGN.has(pgnTag));
+      const hasNiswahAttach =
+        isImpf &&
+        (pgnTag === '3FP' || pgnTag === '2FP') &&
+        parsedSegs.some((s) => s.isSuff && normalizeBareArabic(s.form) === 'ن');
       const bareForm = normalizeBareArabic(seg.form);
       const endsWithWeakAlif = /[ىا]$/.test(bareForm);
+      const endsWithWeakWawOrYa = /[وي]$/.test(bareForm);
+      const kaanNoteAr = isKaanSister
+        ? 'نَاقِصٌ (مِنْ أَخَوَاتِ كَانَ) يَرْفَعُ الِاسْمَ وَيَنْصِبُ الْخَبَرَ '
+        : '';
 
       if (isImpf) {
-        if (mainFeats.includes('MOOD:IND')) {
+        if (hasNiswahAttach) {
+          irabClausesAr.push(
+            `${seg.form} : ${partOfSpeechAr} ${kaanNoteAr}مَبْنِيٌّ عَلَى السُّكُونِ لِاتِّصَالِهِ بِنُونِ النِّسْوَةِ`.replace(/\s+/g, ' ').trim()
+          );
+          bnNotes.push(
+            `মূল ফে'ল (ক্রিয়া) "${cleanWord}" হলো ${partOfSpeechBn}; নূনুন নিসওয়াহ (স্ত্রী-বহুবচনের নূন) যুক্ত হওয়ায় এটি সুকুনের ওপর মাবনি`
+          );
+        } else if (mainFeats.includes('MOOD:IND')) {
           if (isAfalKhamsah) {
             irabClausesAr.push(
-              `${partOfSpeechAr} مَرْفُوعٌ وَعَلَامَةُ رَفْعِهِ ثُبُوتُ النُّونِ لِأَنَّهُ مِنَ الْأَفْعَالِ الْخَمْسَةِ`
+              `${seg.form} : ${partOfSpeechAr} ${kaanNoteAr}مَرْفُوعٌ لِتَجَرُّدِهِ عَنِ النَّاصِبِ وَالْجَازِمِ - وَعَلَامَةُ رَفْعِهِ ثُبُوتُ النُّونِ نِيَابَةً عَنِ الضَّمَّةِ لِأَنَّهُ مِنَ الْأَفْعَالِ الْخَمْسَةِ`.replace(/\s+/g, ' ').trim()
             );
             bnNotes.push(
-              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn}; এটি আফ'আলুল খামসাহ (৫টি বিশেষ মুদারি রূপ)-এর অন্তর্ভুক্ত হওয়ায় এর মারফু বা রাফ-এর চিহ্ন হলো শেষে নূন (ن) বহাল থাকা (থুবুতুন নূন)`
+              `মূল ফে'ল (ক্রিয়া) "${cleanWord}" হলো ${partOfSpeechBn}; পূর্বে নাসিব বা জাযিম না থাকায় মারফু এবং আফ'আলুল খামসাহ হওয়ায় এর রাফ-এর চিহ্ন থুবুতুন নূন — শেষে নূন (ن) বহাল থাকা`
             );
-          } else if (rootNature?.isNaqis && endsWithWeakAlif) {
+          } else if (rootNature?.isNaqis && (endsWithWeakAlif || endsWithWeakWawOrYa)) {
+            const muqaddarReasonAr = endsWithWeakAlif
+              ? 'الضَّمَّةُ الْمُقَدَّرَةُ عَلَى الْأَلِفِ مَنَعَ مِنْ ظُهُورِهَا التَّعَذُّرُ'
+              : 'الضَّمَّةُ الْمُقَدَّرَةُ عَلَى آخِرِهِ مَنَعَ مِنْ ظُهُورِهَا الثِّقَلُ';
             irabClausesAr.push(
-              `${partOfSpeechAr} مَرْفُوعٌ وَعَلَامَةُ رَفْعِهِ الضَّمَّةُ الْمُقَدَّرَةُ عَلَى آخِرِهِ لِلتَّعَذُّرِ / لِلثِّقَلِ`
+              `${seg.form} : ${partOfSpeechAr} ${kaanNoteAr}مَرْفُوعٌ لِتَجَرُّدِهِ عَنِ النَّاصِبِ وَالْجَازِمِ - وَعَلَامَةُ رَفْعِهِ ${muqaddarReasonAr}`.replace(/\s+/g, ' ').trim()
             );
             bnNotes.push(
-              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn}; শেষে হরফে ইল্লাত থাকায় এর রাফ-এর চিহ্ন দম্মাহ উহ্য (মুকাদ্দারাহ) অবস্থায় আছে`
+              `মূল ফে'ল (ক্রিয়া) "${cleanWord}" হলো ${partOfSpeechBn}; পূর্বে নাসিব বা জাযিম না থাকায় মারফু এবং শেষে হরফে ইল্লাত থাকায় এর রাফ-এর চিহ্ন দম্মাহ মুকাদ্দারাহ (উহ্য পেশ)`
             );
           } else {
             irabClausesAr.push(
-              `${partOfSpeechAr} مَرْفُوعٌ وَعَلَامَةُ رَفْعِهِ الضَّمَّةُ الظَّاهِرَةُ عَلَى آخِرِهِ`
+              `${seg.form} : ${partOfSpeechAr} ${kaanNoteAr}مَرْفُوعٌ لِتَجَرُّدِهِ عَنِ النَّاصِبِ وَالْجَازِمِ - وَعَلَامَةُ رَفْعِهِ الضَّمَّةُ الظَّاهِرَةُ فِي آخِرِهِ`.replace(/\s+/g, ' ').trim()
             );
             bnNotes.push(
-              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn} (মারফু) এবং এর রাফ-এর চিহ্ন হলো শেষ অক্ষরে স্পষ্ট দম্মাহ বা পেশ`
+              `মূল ফে'ল (ক্রিয়া) "${cleanWord}" হলো ${partOfSpeechBn}; পূর্বে নাসিব বা জাযিম না থাকায় মারফু এবং এর রাফ-এর চিহ্ন শেষ অক্ষরে স্পষ্ট দম্মাহ (পেশ)`
             );
           }
         } else if (mainFeats.includes('MOOD:SUBJ')) {
           if (isAfalKhamsah) {
             irabClausesAr.push(
-              `${partOfSpeechAr} مَنْصُوبٌ وَعَلَامَةُ نَصْبِهِ حَذْفُ النُّونِ لِأَنَّهُ مِنَ الْأَفْعَالِ الْخَمْسَةِ`
+              `${seg.form} : ${partOfSpeechAr} ${kaanNoteAr}مَنْصُوبٌ - وَعَلَامَةُ نَصْبِهِ حَذْفُ النُّونِ نِيَابَةً عَنِ الْفَتْحَةِ لِأَنَّهُ مِنَ الْأَفْعَالِ الْخَمْسَةِ`.replace(/\s+/g, ' ').trim()
             );
             bnNotes.push(
-              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn} (মানসুব); আফ'আলুল খামসাহ হওয়ায় নাসব অবস্থায় শেষের নূন (ن) বিলুপ্ত হয়েছে (হযফুন নূন)`
+              `মূল ফে'ল (ক্রিয়া) "${cleanWord}" হলো ${partOfSpeechBn} — মানসুব; আফ'আলুল খামসাহ হওয়ায় নাসব অবস্থায় হযফুন নূন (শেষের নূন ন-এর বিলুপ্তি) হয়েছে`
             );
           } else {
             irabClausesAr.push(
-              `${partOfSpeechAr} مَنْصُوبٌ وَعَلَامَةُ نَصْبِهِ الْفَتْحَةُ ${
-                endsWithWeakAlif ? 'الْمُقَدَّرَةُ' : 'الظَّاهِرَةُ'
-              } عَلَى آخِرِهِ`
+              `${seg.form} : ${partOfSpeechAr} ${kaanNoteAr}مَنْصُوبٌ - وَعَلَامَةُ نَصْبِهِ الْفَتْحَةُ ${
+                endsWithWeakAlif
+                  ? 'الْمُقَدَّرَةُ عَلَى الْأَلِفِ مَنَعَ مِنْ ظُهُورِهَا التَّعَذُّرُ'
+                  : 'الظَّاهِرَةُ فِي آخِرِهِ'
+              }`.replace(/\s+/g, ' ').trim()
             );
             bnNotes.push(
-              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn} (মানসুব) এবং এর নাসব-এর চিহ্ন হলো ফাতহাহ বা যবর`
+              `মূল ফে'ল (ক্রিয়া) "${cleanWord}" হলো ${partOfSpeechBn} — মানসুব; এর নাসব-এর চিহ্ন হলো ফাতহাহ (যবর)`
             );
           }
         } else if (mainFeats.includes('MOOD:JUS')) {
           if (isAfalKhamsah) {
             irabClausesAr.push(
-              `${partOfSpeechAr} مَجْزُومٌ وَعَلَامَةُ جَزْمِهِ حَذْفُ النُّونِ لِأَنَّهُ مِنَ الْأَفْعَالِ الْخَمْسَةِ`
+              `${seg.form} : ${partOfSpeechAr} ${kaanNoteAr}مَجْزُومٌ - وَعَلَامَةُ جَزْمِهِ حَذْفُ النُّونِ نِيَابَةً عَنِ السُّكُونِ لِأَنَّهُ مِنَ الْأَفْعَالِ الْخَمْسَةِ`.replace(/\s+/g, ' ').trim()
             );
             bnNotes.push(
-              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn} (মাজযুম); আফ'আলুল খামসাহ হওয়ায় জযম অবস্থায় শেষের নূন (ن) বিলুপ্ত হয়েছে`
+              `মূল ফে'ল (ক্রিয়া) "${cleanWord}" হলো ${partOfSpeechBn} — মাজযুম; আফ'আলুল খামসাহ হওয়ায় জযম অবস্থায় হযফুন নূন (শেষের নূন ন-এর বিলুপ্তি) হয়েছে`
             );
           } else if (rootNature?.isNaqis) {
             irabClausesAr.push(
-              `${partOfSpeechAr} مَجْزُومٌ وَعَلَامَةُ جَزْمِهِ حَذْفُ حَرْفِ الْعِلَّةِ`
+              `${seg.form} : ${partOfSpeechAr} ${kaanNoteAr}مَجْزُومٌ - وَعَلَامَةُ جَزْمِهِ حَذْفُ حَرْفِ الْعِلَّةِ لِأَنَّهُ مُعْتَلُّ الْآخِرِ`.replace(/\s+/g, ' ').trim()
             );
             bnNotes.push(
-              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn} (মাজযুম); দুর্বল ধাতু হওয়ায় জযম অবস্থায় শেষের হরফে ইল্লাত বিলুপ্ত হয়েছে`
+              `মূল ফে'ল (ক্রিয়া) "${cleanWord}" হলো ${partOfSpeechBn} — মাজযুম; মু'তাল্লুল আখির (শেষ অক্ষর দুর্বল) হওয়ায় জযম অবস্থায় হযফে হরফে ইল্লাত হয়েছে`
             );
           } else {
             irabClausesAr.push(
-              `${partOfSpeechAr} مَجْزُومٌ وَعَلَامَةُ جَزْمِهِ السُّكُونُ الظَّاهِرُ عَلَى آخِرِهِ`
+              `${seg.form} : ${partOfSpeechAr} ${kaanNoteAr}مَجْزُومٌ - وَعَلَامَةُ جَزْمِهِ السُّكُونُ الظَّاهِرُ فِي آخِرِهِ لِأَنَّهُ صَحِيحُ الْآخِرِ`.replace(/\s+/g, ' ').trim()
             );
             bnNotes.push(
-              `মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn} (মাজযুম) এবং এর জযমের চিহ্ন হলো স্পষ্ট সুকুন`
+              `মূল ফে'ল (ক্রিয়া) "${cleanWord}" হলো ${partOfSpeechBn} — মাজযুম; সহীহুল আখির হওয়ায় এর জযমের চিহ্ন হলো স্পষ্ট সুকুন (হলন্ত)`
             );
           }
         } else {
-          irabClausesAr.push(`${partOfSpeechAr} مَبْنِيٌّ`);
-          bnNotes.push(`মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn}`);
+          irabClausesAr.push(`${seg.form} : ${partOfSpeechAr} ${kaanNoteAr}مَبْنِيٌّ`.replace(/\s+/g, ' ').trim());
+          bnNotes.push(`মূল ফে'ল (ক্রিয়া) "${cleanWord}" হলো ${partOfSpeechBn}`);
         }
       } else if (isPerf) {
         const hasWaaw = parsedSegs.some(
@@ -1636,12 +1687,14 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
             ? 'مَبْنِيٌّ عَلَى السُّكُونِ لِاتِّصَالِهِ بِضَمِيرِ رَفْعٍ مُتَحَرِّكٍ'
             : 'مَبْنِيٌّ عَلَى الْفَتْحِ';
         const mabniSignBn = hasWaaw
-          ? 'ওয়াউল জামাআহ যুক্ত হওয়ায় দম্মাহ-র ওপর মাবনি'
+          ? 'ওয়াউল জামাআহ যুক্ত হওয়ায় দম্মাহ (পেশ)-র ওপর মাবনি'
           : hasSubjSuff
-            ? 'মুতারাহরিক কর্তা সর্বনাম যুক্ত হওয়ায় সুকুনের ওপর মাবনি'
-            : 'ফাতহার ওপর মাবনি';
-        irabClausesAr.push(`${partOfSpeechAr} ${mabniSignAr}`);
-        bnNotes.push(`মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn} (${mabniSignBn})`);
+            ? 'মুতারাহরিক ফা\'ইল দমির (কর্তা সর্বনাম) যুক্ত হওয়ায় সুকুনের ওপর মাবনি'
+            : 'মতনুল আজুররূমিয়্যাহ অনুযায়ী ফে\'লে মাদী ফাতহাহ (যবর)-র ওপর মাবনি';
+        irabClausesAr.push(
+          `${seg.form} : ${partOfSpeechAr} ${kaanNoteAr}${mabniSignAr} - لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ`.replace(/\s+/g, ' ').trim()
+        );
+        bnNotes.push(`মূল ফে'ল (ক্রিয়া) "${cleanWord}" হলো ${partOfSpeechBn} (${mabniSignBn})`);
       } else if (isImpv) {
         const isPluralImpv = Boolean(
           pgnTag && ['2MP', '2MD', '2FD', '2FS'].includes(pgnTag)
@@ -1651,8 +1704,12 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
           : rootNature?.isNaqis
             ? 'مَبْنِيٌّ عَلَى حَذْفِ حَرْفِ الْعِلَّةِ'
             : 'مَبْنِيٌّ عَلَى السُّكُونِ';
-        irabClausesAr.push(`${partOfSpeechAr} ${impvSignAr}`);
-        bnNotes.push(`মূল ক্রিয়া "${cleanWord}" হলো ${partOfSpeechBn}`);
+        irabClausesAr.push(
+          `${seg.form} : ${partOfSpeechAr} ${impvSignAr} (وَمَجْزُومٌ عِنْدَ ابْنِ آجُرُّومَ) - لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ`
+        );
+        bnNotes.push(
+          `মূল ফে'ল (ক্রিয়া) "${cleanWord}" হলো ${partOfSpeechBn} — সুকুন/হযফের ওপর মাবনি (মতনুল আজুররূমিয়্যাহ অনুযায়ী ফে'লে আমর সর্বদা মাজযুম)`
+        );
       }
     } else {
       // Non-verb stem (Noun, Adjective, Pronoun, Relative, Particle, etc.)
@@ -1664,60 +1721,173 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
             : mainFeats.includes('MD') || mainFeats.includes('FD') || mainFeats.includes('D')
               ? 'D'
               : '';
+      const bareForm = normalizeBareArabic(seg.form);
+      const bareLem = normalizeBareArabic(lemTag);
+      const endsWithNun = /ن$/.test(bareForm);
+      const isAsmaKhamsah =
+        !numGender &&
+        (bareLem === 'ذو' || bareLem === 'اب' || bareLem === 'اخ' || bareLem === 'حم' || bareLem === 'فم' || bareLem === 'فو');
+      const isDiptoteGen =
+        mainFeats.includes('GEN') &&
+        !numGender &&
+        !hasDetPrefix &&
+        /\u064E$/.test(seg.form.trim()) &&
+        !/[\u064B\u064C\u064D\u0650]$/.test(seg.form.trim());
+      const isMaqsur =
+        !numGender &&
+        mainSeg.pos === 'N' &&
+        specPos !== 'PRON' &&
+        specPos !== 'REL' &&
+        specPos !== 'DEM' &&
+        /[ىا]$/.test(bareForm) &&
+        bareLem !== 'الله' &&
+        !/[\u064E\u064F\u0650\u064B\u064C\u064D]$/.test(seg.form.trim());
+      const isManqus =
+        !numGender &&
+        mainSeg.pos === 'N' &&
+        specPos !== 'PRON' &&
+        specPos !== 'REL' &&
+        specPos !== 'DEM' &&
+        /ي$/.test(bareForm) &&
+        !/[\u064E\u064F\u0650\u064B\u064C\u064D]$/.test(seg.form.trim());
 
       let caseAr = 'مَبْنِيٌّ';
       let signAr = '';
       let signBn = '';
+      let ajurRoleNoteAr = '';
 
-      if (mainFeats.includes('NOM')) {
+      if (hasInnaSister) {
+        caseAr = 'مَنْصُوبُ الِاسْمِ';
+        ajurRoleNoteAr =
+          'حَرْفُ تَوْكِيدٍ وَنَصْبٍ (مِنْ أَخَوَاتِ إِنَّ) يَنْصِبُ الِاسْمَ وَيَرْفَعُ الْخَبَرَ - مَبْنِيٌّ لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ';
+      } else if (mainFeats.includes('NOM')) {
         caseAr = 'مَرْفُوعٌ';
+        if (specPos === 'ADJ' && prevWordIsNom) {
+          ajurRoleNoteAr = 'نَعْتٌ (صِفَةٌ) ';
+        }
         if (numGender === 'MP') {
-          signAr = 'وَعَلَامَةُ رَفْعِهِ الْوَاوُ لِأَنَّهُ جَمْعُ مُذَكَّرٍ سَالِمٌ';
-          signBn = 'জামা মুযাক্কার সালিম হওয়ায় রাফ-এর চিহ্ন ওয়াও (و)';
+          const nunNote = endsWithNun
+            ? ' - وَالنُّونُ عِوَضٌ عَنِ التَّنْوِينِ فِي الِاسْمِ الْمُفْرَدِ'
+            : ' - وَحُذِفَتِ النُّونُ لِلْإِضَافَةِ';
+          signAr = `وَعَلَامَةُ رَفْعِهِ الْوَاوُ نِيَابَةً عَنِ الضَّمَّةِ لِأَنَّهُ جَمْعُ مُذَكَّرٍ سَالِمٌ${nunNote}`;
+          signBn = 'জামা মুযাক্কার সালিম (নিয়মিত পুং-বহুবচন) হওয়ায় দম্মাহ-র পরিবর্তে রাফ-এর চিহ্ন ওয়াও (و)';
         } else if (numGender === 'D') {
-          signAr = 'وَعَلَامَةُ رَفْعِهِ الْأَلِفُ لِأَنَّهُ مُثَنًّى';
-          signBn = 'দ্বিবচন (মুসান্না) হওয়ায় রাফ-এর চিহ্ন আলিফ (ا)';
+          const nunNote = endsWithNun
+            ? ' - وَالنُّونُ عِوَضٌ عَنِ التَّنْوِينِ فِي الِاسْمِ الْمُفْرَدِ'
+            : ' - وَحُذِفَتِ النُّونُ لِلْإِضَافَةِ';
+          signAr = `وَعَلَامَةُ رَفْعِهِ الْأَلِفُ نِيَابَةً عَنِ الضَّمَّةِ لِأَنَّهُ مُثَنًّى${nunNote}`;
+          signBn = 'মুসান্না (দ্বিবচন) হওয়ায় দম্মাহ-র পরিবর্তে রাফ-এর চিহ্ন আলিফ (ا)';
+        } else if (isAsmaKhamsah && bareForm.endsWith('و')) {
+          signAr = 'وَعَلَامَةُ رَفْعِهِ الْوَاوُ نِيَابَةً عَنِ الضَّمَّةِ لِأَنَّهُ مِنَ الْأَسْمَاءِ الْخَمْسَةِ';
+          signBn = 'আসমা-উল খামসাহ হওয়ায় দম্মাহ-র পরিবর্তে রাফ-এর চিহ্ন ওয়াও (و)';
+        } else if (isMaqsur) {
+          signAr = 'وَعَلَامَةُ رَفْعِهِ الضَّمَّةُ الْمُقَدَّرَةُ عَلَى الْأَلِفِ مَنَعَ مِنْ ظُهُورِهَا التَّعَذُّرُ (اِسْمٌ مَقْصُورٌ)';
+          signBn = 'ইসমে মাকসূর হওয়ায় তা\'আযযুর-এর কারণে রাফ-এর চিহ্ন দম্মাহ মুকাদ্দারাহ (উহ্য পেশ)';
+        } else if (isManqus) {
+          signAr = 'وَعَلَامَةُ رَفْعِهِ الضَّمَّةُ الْمُقَدَّرَةُ عَلَى الْيَاءِ مَنَعَ مِنْ ظُهُورِهَا الثِّقَلُ (اِسْمٌ مَنْقُوصٌ)';
+          signBn = 'ইসমে মানকূস হওয়ায় সিকাল-এর কারণে রাফ-এর চিহ্ন দম্মাহ মুকাদ্দারাহ (উহ্য পেশ)';
         } else {
-          signAr = 'وَعَلَامَةُ رَفْعِهِ الضَّمَّةُ الظَّاهِرَةُ عَلَى آخِرِهِ';
-          signBn = 'রাফ-এর চিহ্ন শেষ অক্ষরে দম্মাহ বা পেশ';
+          signAr = 'وَعَلَامَةُ رَفْعِهِ الضَّمَّةُ الظَّاهِرَةُ فِي آخِرِهِ';
+          signBn = 'রাফ-এর চিহ্ন শেষ অক্ষরে স্পষ্ট দম্মাহ (পেশ)';
         }
       } else if (mainFeats.includes('ACC')) {
         caseAr = 'مَنْصُوبٌ';
+        if (prevWordIsInna) {
+          ajurRoleNoteAr = 'اِسْمُ إِنَّ (أَوْ أَخَوَاتِهَا) ';
+        } else if (specPos === 'ADJ' && prevWordIsAcc) {
+          ajurRoleNoteAr = 'نَعْتٌ (صِفَةٌ) ';
+        }
         if (numGender === 'MP') {
-          signAr = 'وَعَلَامَةُ نَصْبِهِ الْيَاءُ لِأَنَّهُ جَمْعُ مُذَكَّرٍ سَالِمٌ';
-          signBn = 'জামা মুযাক্কার সালিম হওয়ায় নাসবের চিহ্ন ইয়া (ي)';
+          const nunNote = endsWithNun
+            ? ' - وَالنُّونُ عِوَضٌ عَنِ التَّنْوِينِ فِي الِاسْمِ الْمُفْرَدِ'
+            : ' - وَحُذِفَتِ النُّونُ لِلْإِضَافَةِ';
+          signAr = `وَعَلَامَةُ نَصْبِهِ الْيَاءُ نِيَابَةً عَنِ الْفَتْحَةِ لِأَنَّهُ جَمْعُ مُذَكَّرٍ سَالِمٌ${nunNote}`;
+          signBn = 'জামা মুযাক্কার সালিম হওয়ায় ফাতহাহ-র পরিবর্তে নাসবের চিহ্ন ইয়া (ي)';
         } else if (numGender === 'FP') {
           signAr = 'وَعَلَامَةُ نَصْبِهِ الْكَسْرَةُ نِيَابَةً عَنِ الْفَتْحَةِ لِأَنَّهُ جَمْعُ مُؤَنَّثٍ سَالِمٌ';
-          signBn = 'জামা মুয়ান্নাস সালিম হওয়ায় ফাতহার পরিবর্তে কাসরা দ্বারা মানসুব';
+          signBn = 'জামা মুয়ান্নাস সালিম (নিয়মিত স্ত্রী-বহুবচন) হওয়ায় ফাতহাহ (যবর)-র পরিবর্তে কাসরাহ (যের) দ্বারা মানসুব';
         } else if (numGender === 'D') {
-          signAr = 'وَعَلَامَةُ نَصْبِهِ الْيَاءُ لِأَنَّهُ مُثَنًّى';
-          signBn = 'দ্বিবচন হওয়ায় নাসবের চিহ্ন ইয়া (ي)';
+          const nunNote = endsWithNun
+            ? ' - وَالنُّونُ عِوَضٌ عَنِ التَّنْوِينِ فِي الِاسْمِ الْمُفْرَدِ'
+            : ' - وَحُذِفَتِ النُّونُ لِلْإِضَافَةِ';
+          signAr = `وَعَلَامَةُ نَصْبِهِ الْيَاءُ نِيَابَةً عَنِ الْفَتْحَةِ لِأَنَّهُ مُثَنًّى${nunNote}`;
+          signBn = 'মুসান্না (দ্বিবচন) হওয়ায় ফাতহাহ-র পরিবর্তে নাসবের চিহ্ন ইয়া (ي)';
+        } else if (isAsmaKhamsah && bareForm.endsWith('ا')) {
+          signAr = 'وَعَلَامَةُ نَصْبِهِ الْأَلِفُ نِيَابَةً عَنِ الْفَتْحَةِ لِأَنَّهُ مِنَ الْأَسْمَاءِ الْخَمْسَةِ';
+          signBn = 'আসমা-উল খামসাহ হওয়ায় ফাতহাহ-র পরিবর্তে নাসবের চিহ্ন আলিফ (ا)';
+        } else if (isMaqsur) {
+          signAr = 'وَعَلَامَةُ نَصْبِهِ الْفَتْحَةُ الْمُقَدَّرَةُ عَلَى الْأَلِفِ مَنَعَ مِنْ ظُهُورِهَا التَّعَذُّرُ (اِسْمٌ مَقْصُورٌ)';
+          signBn = 'ইসমে মাকসূর হওয়ায় নাসবের চিহ্ন ফাতহাহ মুকাদ্দারাহ (উহ্য যবর)';
         } else {
-          signAr = 'وَعَلَامَةُ نَصْبِهِ الْفَتْحَةُ الظَّاهِرَةُ عَلَى آخِرِهِ';
-          signBn = 'নাসবের চিহ্ন শেষ অক্ষরে ফাতহাহ বা যবর';
+          signAr = 'وَعَلَامَةُ نَصْبِهِ الْفَتْحَةُ الظَّاهِرَةُ فِي آخِرِهِ';
+          signBn = 'নাসবের চিহ্ন শেষ অক্ষরে স্পষ্ট ফাতহাহ (যবর)';
         }
       } else if (mainFeats.includes('GEN')) {
-        caseAr = 'مَجْرُورٌ';
-        if (numGender === 'MP') {
-          signAr = 'وَعَلَامَةُ جَرِّهِ الْيَاءُ لِأَنَّهُ جَمْعُ مُذَكَّرٍ سَالِمٌ';
-          signBn = 'জামা মুযাক্কার সালিম হওয়ায় জারের চিহ্ন ইয়া (ي)';
-        } else if (numGender === 'D') {
-          signAr = 'وَعَلَامَةُ جَرِّهِ الْيَاءُ لِأَنَّهُ مُثَنًّى';
-          signBn = 'দ্বিবচন হওয়ায় জারের চিহ্ন ইয়া (ي)';
-        } else {
-          signAr = 'وَعَلَامَةُ جَرِّهِ الْكَسْرَةُ الظَّاهِرَةُ عَلَى آخِرِهِ';
-          signBn = 'জারের চিহ্ন শেষ অক্ষরে কাসরাহ বা যের';
+        caseAr = 'مَخْفُوضٌ (مَجْرُورٌ)';
+        if (hasPrepPrefix || prevWordIsPrep) {
+          ajurRoleNoteAr = 'بِحَرْفِ الْخَفْضِ ';
+        } else if (specPos === 'ADJ' && prevWordIsGen) {
+          ajurRoleNoteAr = 'نَعْتٌ (صِفَةٌ) ';
+        } else if (prevWordMeta?.pos === 'N' && !prevWordHasDet && !prevWordMeta.feats.includes('PRON')) {
+          ajurRoleNoteAr = 'بِالْإِضَافَةِ (مُضَافٌ إِلَيْهِ) ';
         }
+        if (numGender === 'MP') {
+          const nunNote = endsWithNun
+            ? ' - وَالنُّونُ عِوَضٌ عَنِ التَّنْوِينِ فِي الِاسْمِ الْمُفْرَدِ'
+            : ' - وَحُذِفَتِ النُّونُ لِلْإِضَافَةِ';
+          signAr = `وَعَلَامَةُ خَفْضِهِ الْيَاءُ نِيَابَةً عَنِ الْكَسْرَةِ لِأَنَّهُ جَمْعُ مُذَكَّرٍ سَالِمٌ${nunNote}`;
+          signBn = 'জামা মুযাক্কার সালিম হওয়ায় কাসরাহ-র পরিবর্তে খাফদ (জার)-এর চিহ্ন ইয়া (ي)';
+        } else if (numGender === 'D') {
+          const nunNote = endsWithNun
+            ? ' - وَالنُّونُ عِوَضٌ عَنِ التَّنْوِينِ فِي الِاسْمِ الْمُفْرَدِ'
+            : ' - وَحُذِفَتِ النُّونُ لِلْإِضَافَةِ';
+          signAr = `وَعَلَامَةُ خَفْضِهِ الْيَاءُ نِيَابَةً عَنِ الْكَسْرَةِ لِأَنَّهُ مُثَنًّى${nunNote}`;
+          signBn = 'মুসান্না (দ্বিবচন) হওয়ায় কাসরাহ-র পরিবর্তে খাফদ (জার)-এর চিহ্ন ইয়া (ي)';
+        } else if (isAsmaKhamsah && bareForm.endsWith('ي')) {
+          signAr = 'وَعَلَامَةُ خَفْضِهِ الْيَاءُ نِيَابَةً عَنِ الْكَسْرَةِ لِأَنَّهُ مِنَ الْأَسْمَاءِ الْخَمْسَةِ';
+          signBn = 'আসমা-উল খামসাহ হওয়ায় কাসরাহ-র পরিবর্তে খাফদ (জার)-এর চিহ্ন ইয়া (ي)';
+        } else if (isDiptoteGen) {
+          signAr = 'وَعَلَامَةُ خَفْضِهِ الْفَتْحَةُ نِيَابَةً عَنِ الْكَسْرَةِ لِأَنَّهُ اسْمٌ لَا يَنْصَرِفُ (مَمْنُوعٌ مِنَ الصَّرْفِ)';
+          signBn = 'গাইর মুনসারিফ (যার ওপর কাসরাহ বসে না) হওয়ায় কাসরাহ-র পরিবর্তে খাফদ (জার)-এর চিহ্ন ফাতহাহ (যবর)';
+        } else if (isMaqsur) {
+          signAr = 'وَعَلَامَةُ خَفْضِهِ الْكَسْرَةُ الْمُقَدَّرَةُ عَلَى الْأَلِفِ مَنَعَ مِنْ ظُهُورِهَا التَّعَذُّرُ (اِسْمٌ مَقْصُورٌ)';
+          signBn = 'ইসমে মাকসূর হওয়ায় তা\'আযযুর-এর কারণে খাফদ (জার)-এর চিহ্ন কাসরাহ মুকাদ্দারাহ (উহ্য যের)';
+        } else if (isManqus) {
+          signAr = 'وَعَلَامَةُ خَفْضِهِ الْكَسْرَةُ الْمُقَدَّرَةُ عَلَى الْيَاءِ مَنَعَ مِنْ ظُهُورِهَا الثِّقَلُ (اِسْمٌ مَنْقُوصٌ)';
+          signBn = 'ইসমে মানকূস হওয়ায় সিকাল-এর কারণে খাফদ (জার)-এর চিহ্ন কাসরাহ মুকাদ্দারাহ (উহ্য যের)';
+        } else {
+          signAr = 'وَعَلَامَةُ خَفْضِهِ الْكَسْرَةُ الظَّاهِرَةُ فِي آخِرِهِ';
+          signBn = 'খাফদ (জার)-এর চিহ্ন শেষ অক্ষরে স্পষ্ট কাসরাহ (যের)';
+        }
+      } else {
+        // Mabni non-verb word (Particles, Pronouns, Relatives, Demonstratives)
+        const isNominalMabni =
+          mainFeats.includes('PRON') ||
+          specPos === 'PRON' ||
+          specPos === 'REL' ||
+          specPos === 'DEM' ||
+          specPos === 'T' ||
+          specPos === 'LOC';
+        signAr = isNominalMabni
+          ? 'فِي مَحَلِّ رَفْعٍ أَوْ نَصْبٍ أَوْ خَفْضٍ بِحَسَبِ الْعَامِلِ'
+          : 'لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ';
       }
 
-      const prepNoteAr = hasPrepPrefix || prevWordIsPrep ? 'بِحَرْفِ الْجَرِّ ' : '';
-      const innaNoteAr = prevWordIsInna && mainFeats.includes('ACC') ? 'اِسْمُ الْحَرْفِ النَّاسِخِ ' : '';
-      irabClausesAr.push(
-        `${seg.form} : ${partOfSpeechAr} ${innaNoteAr}${caseAr} ${prepNoteAr}${signAr}`.replace(/\s+/g, ' ').trim()
-      );
+      if (hasInnaSister) {
+        irabClausesAr.push(`${seg.form} : ${ajurRoleNoteAr}`);
+      } else if (mainFeats.includes('GEN') && (hasPrepPrefix || prevWordIsPrep || ajurRoleNoteAr.includes('إِضَافَةِ'))) {
+        irabClausesAr.push(
+          `${seg.form} : ${partOfSpeechAr} ${caseAr} ${ajurRoleNoteAr}${signAr}`.replace(/\s+/g, ' ').trim()
+        );
+      } else {
+        irabClausesAr.push(
+          `${seg.form} : ${partOfSpeechAr} ${ajurRoleNoteAr}${caseAr} ${signAr}`.replace(/\s+/g, ' ').trim()
+        );
+      }
+
       bnNotes.push(
-        `মূল শব্দ "${seg.form}" হলো ${partOfSpeechBn}${
-          caseLabelBn ? ` (${caseLabelBn})` : ''
+        `মূল কালিমাহ (শব্দ) "${seg.form}" হলো ${partOfSpeechBn}${
+          caseLabelBn ? ` — ${caseLabelBn}` : ''
         }${signBn ? `; ${signBn}` : ''}`
       );
     }
@@ -1728,21 +1898,29 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
     const latent = pgnTag ? LATENT_PRONOUN_AR[pgnTag] : undefined;
     if (latent) {
       const roleAr = isPassive ? 'وَنَائِبُ الْفَاعِلِ' : 'وَالْفَاعِلُ';
-      const roleBn = isPassive ? 'নায়েবে ফা\'ইল' : 'ফা\'ইল (কর্তা)';
-      irabClausesAr.push(`${roleAr} ضَمِيرٌ مُسْتَتِرٌ تَقْدِيرُهُ (${latent.ar})`);
-      bnNotes.push(`এর ${roleBn} উহ্য সর্বনাম (দমির মুসতাতির): "${latent.bn}"`);
+      const roleBn = isPassive ? 'নায়েবে ফা\'ইল (কর্মকর্তা)' : 'ফা\'ইল (কর্তা)';
+      const jawazanOrWujuban =
+        pgnTag === '3MS' || pgnTag === '3FS' ? 'جَوَازًا' : 'وُجُوبًا';
+      const jawazanBn =
+        jawazanOrWujuban === 'جَوَازًا' ? 'জাওয়াযান (ঐচ্ছিকভাবে)' : 'উজূবান (আবশ্যিকভাবে)';
+      irabClausesAr.push(
+        `${roleAr} ضَمِيرٌ مُسْتَتِرٌ ${jawazanOrWujuban} تَقْدِيرُهُ (${latent.ar})`
+      );
+      bnNotes.push(
+        `এর ${roleBn} দমির মুসতাতির — ${jawazanBn} উহ্য সর্বনাম: "${latent.bn}"`
+      );
     }
   }
 
-  // Contextual sentence I'rab line (matching screenshots like وَالْجُمْلَةُ صِلَةُ الْمَوْصُولِ لَا مَحَلَّ لَهَا مِنَ الْإِعْرَابِ)
+  // Contextual sentence I'rab line (Ajurrumiyyah clause connection)
   if (isVerb && prevWordIsRel) {
     irabClausesAr.push('وَالْجُمْلَةُ صِلَةُ الْمَوْصُولِ لَا مَحَلَّ لَهَا مِنَ الْإِعْرَابِ');
     bnNotes.push(
-      'পূর্ববর্তী ইসমে মাওসূল (الَّذِي/الَّذِينَ)-এর পরে আসায় এই ক্রিয়ামূলক অংশটি "সিলাতুল মাওসূল", যার স্বাধীন ই\'রাব-স্থান নেই'
+      'পূর্ববর্তী ইসমে মাওসূল (الَّذِي/الَّذِينَ)-এর পরে আসায় এই অংশটি "সিলাতুল মাওসূল" (সম্বন্ধ-বাক্যাংশ), যার স্বাধীন ই\'রাব-স্থান (محل) নেই'
     );
   } else if ((hasPrepPrefix || prevWordIsPrep) && grammaticalCase === 'majrur') {
     irabClausesAr.push('وَشِبْهُ الْجُمْلَةِ (الْجَارُّ وَالْمَجْرُورُ) مُتَعَلِّقٌ بِمَا قَبْلَهُ');
-    bnNotes.push('জার-মাজরুর মিলিতভাবে পূর্ববর্তী পদের সাথে সম্পর্কযুক্ত (মুতাআল্লিক)');
+    bnNotes.push('জার-মাজরুর · শিবহু জুমলা (অব্যয়যুক্ত পদগুচ্ছ) মিলিতভাবে পূর্ববর্তী পদের সাথে মুতাআল্লিক (সম্পর্কযুক্ত)');
   }
 
   // =========================================================================
@@ -1762,25 +1940,25 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
     const pgnArShort = pgnTag && PGN_AR[pgnTag] ? ` ${PGN_AR[pgnTag]}` : '';
     morphLinesAr.push(`${baseVerbType}${pgnArShort}`);
     morphNotesBn.push(
-      `ক্রিয়ার কাল ও সিগাহ: ${partOfSpeechBn}${pgnTag && PGN_BN[pgnTag] ? ` — ${PGN_BN[pgnTag]}` : ''}`
+      `সিগাহ ও যামান (ক্রিয়ার রূপ ও কাল): ${partOfSpeechBn}${pgnTag && PGN_BN[pgnTag] ? ` — ${PGN_BN[pgnTag]}` : ''}`
     );
 
     morphLinesAr.push(isPassive ? 'مَبْنِيٌّ لِلْمَجْهُولِ - مُتَصَرِّفٌ' : 'مَبْنِيٌّ لِلْمَعْلُومِ - مُتَصَرِّفٌ');
     morphNotesBn.push(
       isPassive
-        ? 'বাচ্য: মাবনি লিল-মাজহূল (কর্মবাচ্য) এবং রূপান্তরশীল (মুতাসাররিফ)'
-        : 'বাচ্য: মাবনি লিল-মা\'লূম (কর্তৃবাচ্য) এবং রূপান্তরশীল (মুতাসাররিফ)'
+        ? 'সিগাহ: মাবনি লিল-মাজহূল (কর্মবাচ্য) এবং মুতাসাররিফ (রূপান্তরশীল)'
+        : 'সিগাহ: মাবনি লিল-মা\'লূম (কর্তৃবাচ্য) এবং মুতাসাররিফ (রূপান্তরশীল)'
     );
 
     if (rootNature) {
       morphLinesAr.push(`${rootNature.ar} : (${cleanWord})`);
-      morphNotesBn.push(`ধাতুর প্রকৃতি (হাপ্তে আকসাম): ${rootNature.bn}`);
+      morphNotesBn.push(`হাপ্তে আকসাম (ধাতুর প্রকৃতি): ${rootNature.bn}`);
     }
 
     const vf = vfTag || '1';
     if (MAZID_DESC[vf]) {
       morphLinesAr.push(MAZID_DESC[vf].ar);
-      morphNotesBn.push(`অক্ষর বৃদ্ধি (তাজরীদ ও যিয়াদাহ): ${MAZID_DESC[vf].bn}`);
+      morphNotesBn.push(`তাজরীদ ও যিয়াদাহ (অক্ষর বৃদ্ধি): ${MAZID_DESC[vf].bn}`);
     }
 
     if (BAAB_SHORT_AR[vf]) {
@@ -1834,8 +2012,8 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
     const nounHeaderParts = [partOfSpeechAr, numAr, genAr, defAr].filter(Boolean);
     morphLinesAr.push(nounHeaderParts.join(' - '));
     morphNotesBn.push(
-      `শব্দ শ্রেণি ও বৈশিষ্ট্য: ${partOfSpeechBn}${
-        defAr === 'مَعْرِفَةٌ' ? ' (নির্দিষ্ট / মা\'রিফা)' : defAr === 'نَكِرَةٌ' ? ' (অনির্দিষ্ট / নাকিরাহ)' : ''
+      `কালিমাহর ধরন (শব্দ শ্রেণি): ${partOfSpeechBn}${
+        defAr === 'مَعْرِفَةٌ' ? ' — মা\'রিফাহ (নির্দিষ্ট)' : defAr === 'نَكِرَةٌ' ? ' — নাকিরাহ (অনির্দিষ্ট)' : ''
       }`
     );
 
@@ -1851,25 +2029,25 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
       );
       morphNotesBn.push(
         grammaticalCase === 'mabni' || grammaticalCase === 'damir'
-          ? 'পরিবর্তনশীলতা: মাবনি (অপরিবর্তনীয় কাঠামো)'
-          : 'পরিবর্তনশীলতা: মু\'রাব (বাক্যের অবস্থান ভেদে শেষের হরকত পরিবর্তিত হয়)'
+          ? 'হালত (পরিবর্তনশীলতা): মাবনি (অপরিবর্তনীয় কাঠামো)'
+          : 'হালত (পরিবর্তনশীলতা): মু\'রাব (বাক্যের অবস্থান ভেদে শেষের হরকত পরিবর্তিত হয়)'
       );
     }
 
     if (rootNature) {
       morphLinesAr.push(`${rootNature.ar} : (${cleanWord})`);
-      morphNotesBn.push(`ধাতুর প্রকৃতি (হাপ্তে আকসাম): ${rootNature.bn}`);
+      morphNotesBn.push(`হাপ্তে আকসাম (ধাতুর প্রকৃতি): ${rootNature.bn}`);
     }
 
     if (vfTag && BAAB_SHORT_AR[vfTag]) {
       morphLinesAr.push(`مِنْ بَابِ: (${BAAB_SHORT_AR[vfTag]})`);
-      morphNotesBn.push(`সংশ্লিষ্ট বাব: ${BAAB_NAMES[vfTag] || ''}`);
+      morphNotesBn.push(`বাব (ক্রিয়া শ্রেণি): ${BAAB_NAMES[vfTag] || ''}`);
     }
   }
 
   if (rootTag) {
     morphLinesAr.push(`مِنْ مَادَّةِ: (${rootTag})`);
-    morphNotesBn.push(`মূল ধাতু বা মাদ্দা: ${formatRootLetters(rootTag)}`);
+    morphNotesBn.push(`মাদ্দাহ (মূল ধাতু অক্ষর): ${formatRootLetters(rootTag)}`);
   }
 
   const translitNote = wbw?.transliteration
