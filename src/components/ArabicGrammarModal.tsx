@@ -31,7 +31,7 @@ interface ArabicGrammarModalProps {
   onClose: () => void;
 }
 
-const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v8';
+const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v12';
 const MAX_CACHED_WORDS = 300;
 const QPC_DOT_GLYPH_RE = /[۞●•\u0602-\u0620\u0659-\u065F\u066A-\u066D\u06DF\u06E4\u06EA\u06EB\u06ED]/g;
 
@@ -633,52 +633,6 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
             </div>
           </div>
 
-          {/* Sentence / Clause Structure: Jumla Ismiyyah vs Jumla Fi'liyyah */}
-          {!loading && analysis?.clauseInfo && (
-            <div className={`rounded-xl border p-4 ${cardBg}`}>
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold sm:text-sm">
-                  আয়াতের অংশবিশেষের বাক্য ধরন
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
-                    analysis.clauseInfo.clauseType === 'filiyyah'
-                      ? theme === 'dark'
-                        ? 'border-sky-700/70 bg-sky-950/50 text-sky-300'
-                        : 'border-sky-200 bg-sky-50 text-sky-800'
-                      : theme === 'dark'
-                        ? 'border-emerald-700/70 bg-emerald-950/50 text-emerald-300'
-                        : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  }`}
-                >
-                  <span>{analysis.clauseInfo.labelBn}</span>
-                  <span>·</span>
-                  <span
-                    dir="rtl"
-                    lang="ar"
-                    className="font-qpc-nastaleeq quran-text text-lg font-normal leading-[1.7] sm:text-xl"
-                  >
-                    {analysis.clauseInfo.labelAr}
-                  </span>
-                </span>
-              </div>
-
-              {analysis.clauseInfo.clauseArabic && (
-                <div
-                  dir="rtl"
-                  lang="ar"
-                  className={`font-qpc-nastaleeq quran-text rounded-lg border px-4 py-3 text-right text-2xl leading-[2.1] sm:text-[28px] ${subCardBg}`}
-                >
-                  {analysis.clauseInfo.clauseArabic}
-                </div>
-              )}
-
-              <p className={`mt-2.5 text-xs leading-relaxed sm:text-sm ${muted}`}>
-                {analysis.clauseInfo.reasonBn}
-              </p>
-            </div>
-          )}
-
           {/* Hero Word Focus Card (Word + Meaning + D Voice + E Root) */}
           <div className={`rounded-xl border p-4 sm:p-5 ${cardBg}`}>
             {/* Case & POS Header */}
@@ -956,6 +910,310 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
               </div>
             </div>
           )}
+
+          {/* Sentence / Clause Structure: Jumla Ismiyyah vs Jumla Fi'liyyah */}
+          {!loading && analysis?.clauseInfo && (
+            <div className={`rounded-xl border p-4 ${cardBg}`}>
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold sm:text-sm">
+                  আয়াতের অংশবিশেষের বাক্য ধরন
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+                    analysis.clauseInfo.clauseType === 'filiyyah'
+                      ? theme === 'dark'
+                        ? 'border-sky-700/70 bg-sky-950/50 text-sky-300'
+                        : 'border-sky-200 bg-sky-50 text-sky-800'
+                      : theme === 'dark'
+                        ? 'border-emerald-700/70 bg-emerald-950/50 text-emerald-300'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  }`}
+                >
+                  <span>{analysis.clauseInfo.labelBn}</span>
+                  <span>·</span>
+                  <span
+                    dir="rtl"
+                    lang="ar"
+                    className="font-qpc-nastaleeq quran-text text-lg font-normal leading-[1.7] sm:text-xl"
+                  >
+                    {analysis.clauseInfo.labelAr}
+                  </span>
+                </span>
+              </div>
+
+              {(analysis.clauseInfo.clauseWords?.length ||
+                analysis.clauseInfo.clauseArabic) && (
+                <div
+                  dir="rtl"
+                  lang="ar"
+                  className={`font-qpc-nastaleeq quran-text rounded-lg border px-4 py-3 text-right text-2xl leading-[2.15] sm:text-[28px] ${subCardBg}`}
+                >
+                  {analysis.clauseInfo.clauseWords &&
+                  analysis.clauseInfo.clauseWords.length > 0
+                    ? analysis.clauseInfo.clauseWords.map((cw, idx) => {
+                        const cwStyle = getCaseColorStyle(cw.grammaticalCase, theme);
+                        const nextWordIdx =
+                          typeof cw.wordIndex === 'number' ? cw.wordIndex : null;
+                        const isClickable = nextWordIdx !== null;
+                        return (
+                          <React.Fragment key={`cw-${idx}`}>
+                            {idx > 0 ? ' ' : ''}
+                            <button
+                              type="button"
+                              disabled={!isClickable}
+                              onClick={() => {
+                                if (cw.isSelected || nextWordIdx === null) return;
+                                const matchedTok = contentWords.find(
+                                  (t) => t.wordIndex === nextWordIdx
+                                );
+                                onSelectWord({
+                                  ...target,
+                                  wordIndex: nextWordIdx,
+                                  word: matchedTok?.text ?? cw.text,
+                                });
+                              }}
+                              className={`inline-block rounded-md px-1 py-0.5 transition-colors ${
+                                isClickable ? 'cursor-pointer' : 'cursor-default'
+                              } ${
+                                cw.grammaticalCase === 'none'
+                                  ? ''
+                                  : cwStyle.wordColor
+                              } ${
+                                cw.isSelected
+                                  ? theme === 'dark'
+                                    ? 'bg-white/[0.08] ring-1 ring-white/20'
+                                    : 'bg-black/[0.05] ring-1 ring-black/15'
+                                  : isClickable
+                                    ? 'hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
+                                    : ''
+                              }`}
+                            >
+                              {cw.text}
+                            </button>
+                          </React.Fragment>
+                        );
+                      })
+                    : analysis.clauseInfo.clauseArabic}
+                </div>
+              )}
+
+              <p className={`mt-2.5 text-xs leading-relaxed sm:text-sm ${muted}`}>
+                {analysis.clauseInfo.reasonBn}
+              </p>
+            </div>
+          )}
+
+          {/* Selected Word Arabic Grammar Table (formerly Al-'Asr View) */}
+          {!loading &&
+            analysis?.alAsrView &&
+            analysis.alAsrView.length > 0 &&
+            (() => {
+              const cols = analysis.alAsrView;
+              const hasHal = cols.some((c) => Boolean(c.halAlKalimah?.trim()));
+              const hasHukm = cols.some((c) => Boolean(c.hukmuha?.trim()));
+              const hasAlamah = cols.some((c) => Boolean(c.alamatuha?.trim()));
+              const hasReason = cols.some((c) =>
+                Boolean(c.reasonPrefix?.trim() || c.reasonHighlight?.trim())
+              );
+
+              return (
+                <div className={`rounded-xl border p-4 ${cardBg}`}>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold sm:text-sm">
+                      আপনার নির্বাচিত শব্দটি&apos;র গ্রামার
+                    </span>
+                    <span className={`text-[11px] font-medium ${muted}`}>
+                      একনজরে শব্দের ই&apos;রাব ছক
+                    </span>
+                  </div>
+
+                  <div
+                    className={`overflow-x-auto rounded-lg border ${borderCol} ${subCardBg}`}
+                  >
+                    <table
+                      dir="rtl"
+                      lang="ar"
+                      className="font-qpc-nastaleeq quran-text w-full border-collapse text-center font-normal"
+                    >
+                      <thead>
+                        <tr
+                          className={`border-b ${borderCol} ${
+                            theme === 'dark' ? 'bg-white/[0.02]' : 'bg-black/[0.015]'
+                          }`}
+                        >
+                          <th
+                            scope="col"
+                            className={`w-[130px] px-3 py-2 text-right text-xl font-normal leading-[1.9] whitespace-nowrap sm:w-[165px] sm:text-2xl ${muted} ${
+                              theme === 'dark' ? 'bg-white/[0.03]' : 'bg-black/[0.025]'
+                            }`}
+                          >
+                            الْكَلِمَةُ
+                          </th>
+                          {cols.map((col, idx) => {
+                            const colStyle = getCaseColorStyle(col.grammaticalCase, theme);
+                            return (
+                              <th
+                                key={`seg-${idx}`}
+                                scope="col"
+                                className={`border-s px-3 py-2 text-2xl font-normal leading-[2.05] sm:text-[28px] ${borderCol} ${
+                                  col.grammaticalCase === 'none' ? '' : colStyle.wordColor
+                                }`}
+                              >
+                                {col.segmentText}
+                              </th>
+                            );
+                          })}
+                        </tr>
+                      </thead>
+                      <tbody
+                        className={`divide-y ${
+                          theme === 'dark' ? 'divide-white/[0.08]' : 'divide-black/[0.08]'
+                        }`}
+                      >
+                        {/* Row 1: حال الكلمة */}
+                        {hasHal && (
+                          <tr>
+                            <th
+                              scope="row"
+                              className={`w-[130px] px-3 py-2 text-right text-xl font-normal leading-[1.95] whitespace-nowrap sm:w-[165px] sm:text-2xl ${
+                                theme === 'dark' ? 'bg-white/[0.03]' : 'bg-black/[0.025]'
+                              }`}
+                            >
+                              حَالُ الْكَلِمَةِ
+                            </th>
+                            {cols.map((col, idx) => (
+                              <td
+                                key={`hal-${idx}`}
+                                className={`border-s px-3 py-2 text-xl font-normal leading-[2.0] sm:text-[24px] ${borderCol}`}
+                              >
+                                {col.halAlKalimah || ''}
+                              </td>
+                            ))}
+                          </tr>
+                        )}
+
+                        {/* Row 2: حكمها */}
+                        {hasHukm && (
+                          <tr>
+                            <th
+                              scope="row"
+                              className={`w-[130px] px-3 py-2 text-right text-xl font-normal leading-[1.95] whitespace-nowrap sm:w-[165px] sm:text-2xl ${
+                                theme === 'dark' ? 'bg-white/[0.03]' : 'bg-black/[0.025]'
+                              }`}
+                            >
+                              حُكْمُهَا
+                            </th>
+                            {cols.map((col, idx) => {
+                              const colStyle = getCaseColorStyle(col.grammaticalCase, theme);
+                              return (
+                                <td
+                                  key={`hukm-${idx}`}
+                                  className={`border-s px-3 py-2 text-xl font-normal leading-[2.0] sm:text-[24px] ${borderCol}`}
+                                >
+                                  {col.hukmuha ? (
+                                    <span
+                                      className={
+                                        col.grammaticalCase === 'none'
+                                          ? ''
+                                          : colStyle.badgeText
+                                      }
+                                    >
+                                      {col.hukmuha}
+                                    </span>
+                                  ) : null}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        )}
+
+                        {/* Row 3: علامتها */}
+                        {hasAlamah && (
+                          <tr>
+                            <th
+                              scope="row"
+                              className={`w-[130px] px-3 py-2 text-right text-xl font-normal leading-[1.95] whitespace-nowrap sm:w-[165px] sm:text-2xl ${
+                                theme === 'dark' ? 'bg-white/[0.03]' : 'bg-black/[0.025]'
+                              }`}
+                            >
+                              عَلَامَتُهَا
+                            </th>
+                            {cols.map((col, idx) => {
+                              const colStyle = getCaseColorStyle(col.grammaticalCase, theme);
+                              const isCompactMark = Boolean(
+                                col.alamatuha && col.alamatuha.trim().length <= 3
+                              );
+                              return (
+                                <td
+                                  key={`alamah-${idx}`}
+                                  className={`border-s px-3 py-2 font-normal leading-[1.95] ${borderCol}`}
+                                >
+                                  {col.alamatuha ? (
+                                    <span
+                                      className={`inline-block ${
+                                        isCompactMark
+                                          ? 'text-3xl leading-[1.7] sm:text-[34px]'
+                                          : 'text-xl leading-[2.0] sm:text-[24px]'
+                                      } ${
+                                        col.grammaticalCase === 'none'
+                                          ? ''
+                                          : colStyle.badgeText
+                                      }`}
+                                    >
+                                      {col.alamatuha}
+                                    </span>
+                                  ) : null}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        )}
+
+                        {/* Row 4: عددها / سببها */}
+                        {hasReason && (
+                          <tr>
+                            <th
+                              scope="row"
+                              className={`w-[130px] px-3 py-2 text-right text-xl font-normal leading-[1.95] whitespace-nowrap sm:w-[165px] sm:text-2xl ${
+                                theme === 'dark' ? 'bg-white/[0.03]' : 'bg-black/[0.025]'
+                              }`}
+                            >
+                              عَدَدُهَا / سَبَبُهَا
+                            </th>
+                            {cols.map((col, idx) => {
+                              const colStyle = getCaseColorStyle(col.grammaticalCase, theme);
+                              return (
+                                <td
+                                  key={`reason-${idx}`}
+                                  className={`border-s px-3 py-2 text-xl font-normal leading-[2.0] sm:text-[24px] ${borderCol}`}
+                                >
+                                  {col.reasonPrefix || col.reasonHighlight ? (
+                                    <span>
+                                      {col.reasonPrefix && <span>{col.reasonPrefix}</span>}
+                                      {col.reasonHighlight && (
+                                        <span
+                                          className={
+                                            col.grammaticalCase === 'none'
+                                              ? ''
+                                              : colStyle.badgeText
+                                          }
+                                        >
+                                          {col.reasonHighlight}
+                                        </span>
+                                      )}
+                                    </span>
+                                  ) : null}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
 
           {/* Detailed Arabic I'rab (Line-by-Line) & Bengali Explanation */}
           {!loading && analysis && (

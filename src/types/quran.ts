@@ -96,12 +96,30 @@ export interface VerbDetails {
   masdar: string;
 }
 
+export interface ClauseWordItem {
+  text: string;
+  wordIndex: number;
+  grammaticalCase: GrammaticalCaseType;
+  isSelected: boolean;
+}
+
 export interface SentenceClauseInfo {
   clauseType: 'ismiyyah' | 'filiyyah';
   labelBn: string;
   labelAr: string;
   clauseArabic: string;
+  clauseWords?: ClauseWordItem[];
   reasonBn: string;
+}
+
+export interface AlAsrColumn {
+  segmentText: string;
+  grammaticalCase: GrammaticalCaseType;
+  halAlKalimah: string;
+  hukmuha?: string;
+  alamatuha?: string;
+  reasonPrefix?: string;
+  reasonHighlight?: string;
 }
 
 export interface WordGrammarAnalysis {
@@ -122,4 +140,5 @@ export interface WordGrammarAnalysis {
   morphologyArabic?: string;
   morphologyExplanationBn?: string;
   clauseInfo?: SentenceClauseInfo;
+  alAsrView?: AlAsrColumn[];
 }

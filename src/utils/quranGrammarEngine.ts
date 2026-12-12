@@ -1,5 +1,7 @@
 import type {
+  AlAsrColumn,
   ArabicWordTarget,
+  ClauseWordItem,
   GrammaticalCaseType,
   SentenceClauseInfo,
   VerbDetails,
@@ -620,6 +622,85 @@ const INTRO_PARTICLES = new Set([
   'VOC',
 ]);
 
+function resolveWordGrammaticalCase(segments: MorphSegment[]): {
+  grammaticalCase: GrammaticalCaseType;
+  caseLabelBn: string;
+} {
+  if (!segments || segments.length === 0) {
+    return { grammaticalCase: 'none', caseLabelBn: '' };
+  }
+
+  const parsedSegs = segments.map(([rawForm, pos, featStr]) => {
+    const form = stripQpcDotGlyphs(rawForm);
+    const feats = featStr ? featStr.split('|').filter(Boolean) : [];
+    return {
+      form,
+      pos,
+      feats,
+      isPref: feats.includes('PREF'),
+      isSuff: feats.includes('SUFF'),
+    };
+  });
+
+  const mainSeg =
+    parsedSegs.find((s) => !s.isPref && !s.isSuff) ??
+    parsedSegs.find((s) => s.pos === 'V' || s.pos === 'N') ??
+    parsedSegs[parsedSegs.length - 1];
+
+  const mainFeats = mainSeg.feats;
+  const specPos = getSpecificPosFromFeatures(mainSeg.pos, mainFeats);
+  const isVerb = mainSeg.pos === 'V';
+  const isParticle = mainSeg.pos === 'P';
+
+  if (
+    (!isParticle && mainFeats.includes('NOM')) ||
+    mainFeats.includes('MOOD:IND')
+  ) {
+    return { grammaticalCase: 'marfu', caseLabelBn: 'মারফু (مرفوع)' };
+  }
+  if (
+    (!isParticle && mainFeats.includes('ACC')) ||
+    mainFeats.includes('MOOD:SUBJ')
+  ) {
+    return { grammaticalCase: 'mansub', caseLabelBn: 'মানসুব (منصوب)' };
+  }
+  if (!isParticle && mainFeats.includes('GEN')) {
+    return { grammaticalCase: 'majrur', caseLabelBn: 'মাজরুর (مجرور)' };
+  }
+  if (mainFeats.includes('MOOD:JUS') || mainFeats.includes('IMPV')) {
+    return {
+      grammaticalCase: 'majzum',
+      caseLabelBn: mainFeats.includes('IMPV')
+        ? 'মাজযুম · মাবনি (مجزوم)'
+        : 'মাজযুম (مجزوم)',
+    };
+  }
+  if (mainFeats.includes('PRON') || specPos === 'PRON') {
+    if (normalizeBareArabic(mainSeg.form).startsWith('ايا')) {
+      return {
+        grammaticalCase: 'mansub',
+        caseLabelBn: 'দমির মানসুব (في محل نصب)',
+      };
+    }
+    return { grammaticalCase: 'damir', caseLabelBn: 'দমির (ضمير)' };
+  }
+  if (
+    isVerb ||
+    isParticle ||
+    specPos === 'REL' ||
+    specPos === 'DEM' ||
+    specPos === 'COND' ||
+    specPos === 'INTG' ||
+    specPos === 'NEG' ||
+    specPos === 'INL' ||
+    mainFeats.length > 0
+  ) {
+    return { grammaticalCase: 'mabni', caseLabelBn: 'মাবনি (مبني)' };
+  }
+
+  return { grammaticalCase: 'none', caseLabelBn: '' };
+}
+
 function detectSentenceClauseInfo(
   ayahWords: MorphSegment[][],
   target: ArabicWordTarget,
@@ -696,9 +777,11 @@ function detectSentenceClauseInfo(
 
   // Build aligned IndoPak display tokens so even the 4 split-token ayahs slice cleanly
   const alignedDisplayTokens: string[] = [];
+  const alignedWordIndices: number[] = [];
   if (wordTokens.length === ayahWords.length) {
     for (const t of wordTokens) {
       alignedDisplayTokens.push(stripArabicWaqf(t.text) || t.text);
+      alignedWordIndices.push(t.wordIndex);
     }
   } else {
     for (let i = 0; i < wordTokens.length; i++) {
@@ -709,20 +792,34 @@ function detectSentenceClauseInfo(
         const b = normalizeBareArabic(next);
         if ((a === 'بعد' && b === 'ما') || (a === 'ال' && b === 'ياسين')) {
           alignedDisplayTokens.push(`${curr} ${next}`);
+          alignedWordIndices.push(wordTokens[i].wordIndex);
           i += 1;
           continue;
         }
       }
       alignedDisplayTokens.push(curr);
+      alignedWordIndices.push(wordTokens[i].wordIndex);
     }
   }
-  const fallbackTokens =
-    alignedDisplayTokens.length === ayahWords.length
-      ? alignedDisplayTokens
-      : rawParts
-          .filter((p) => !/^[\u06D6-\u06ED\u0615-\u061E]+$/.test(p))
-          .map((p) => stripArabicWaqf(p) || p);
+  const hasAlignedMatch = alignedDisplayTokens.length === ayahWords.length;
+  const fallbackTokens = hasAlignedMatch
+    ? alignedDisplayTokens
+    : rawParts
+        .filter((p) => !/^[\u06D6-\u06ED\u0615-\u061E]+$/.test(p))
+        .map((p) => stripArabicWaqf(p) || p);
   const clauseArabic = fallbackTokens.slice(clauseStart, clauseEnd + 1).join(' ');
+  const clauseWords: ClauseWordItem[] = [];
+  for (let i = clauseStart; i <= clauseEnd; i++) {
+    const text = fallbackTokens[i] ?? '';
+    if (!text) continue;
+    const { grammaticalCase } = resolveWordGrammaticalCase(ayahWords[i] ?? []);
+    clauseWords.push({
+      text,
+      wordIndex: hasAlignedMatch ? (alignedWordIndices[i] ?? i) : i,
+      grammaticalCase,
+      isSelected: i === alignedIdx,
+    });
+  }
 
   // Skip leading particles to find the grammatical head of this clause
   let headIdx = clauseStart;
@@ -736,6 +833,7 @@ function detectSentenceClauseInfo(
         labelBn: 'জুমলা ইসমিয়া (নামবাচক বাক্য)',
         labelAr: 'جُمْلَةٌ اسْمِيَّةٌ',
         clauseArabic,
+        clauseWords,
         reasonBn: 'এই অংশটি হার্ফ মুশাব্বাহ বিল-ফে’ল (إِنَّ / أَنَّ — ইন্না/আন্না জাতীয় অব্যয়) ও ইসম (নামপদ) দিয়ে গঠিত হওয়ায় এটি জুমলা ইসমিয়া (নামবাচক বাক্য)।',
       };
     }
@@ -749,6 +847,7 @@ function detectSentenceClauseInfo(
           : 'জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)',
         labelAr: 'جُمْلَةٌ فِعْلِيَّةٌ',
         clauseArabic,
+        clauseWords,
         reasonBn: isIncompleteKaan
           ? 'এই অংশটি ফে’লে নাকিস (অসম্পূর্ণ ক্রিয়া — কানা ও তার সমগোত্রীয়) দিয়ে শুরু হওয়ায় এটি জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য) হিসেবে গণ্য।'
           : 'এই অংশটি ফে’ল (ক্রিয়া) দিয়ে শুরু হয়েছে, তাই এটি জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)।',
@@ -767,6 +866,7 @@ function detectSentenceClauseInfo(
           labelBn: 'জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)',
           labelAr: 'جُمْلَةٌ فِعْلِيَّةٌ',
           clauseArabic,
+          clauseWords,
           reasonBn: 'এখানে মাফ’উল/দমির (কর্ম/সর্বনাম) আগে এলেও মূল বাক্যটি পরবর্তী ফে’ল (ক্রিয়া)-এর ওপর ভিত্তি করে গঠিত জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)।',
         };
       }
@@ -775,6 +875,7 @@ function detectSentenceClauseInfo(
         labelBn: 'জুমলা ইসমিয়া (নামবাচক বাক্য)',
         labelAr: 'جُمْلَةٌ اسْمِيَّةٌ',
         clauseArabic,
+        clauseWords,
         reasonBn: 'এই অংশটি ইসম/মুবতাদা (বিশেষ্য বা সর্বনাম) দিয়ে শুরু হয়েছে, তাই এটি জুমলা ইসমিয়া (নামবাচক বাক্য)।',
       };
     }
@@ -791,6 +892,7 @@ function detectSentenceClauseInfo(
           labelBn: 'জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)',
           labelAr: 'جُمْلَةٌ فِعْلِيَّةٌ',
           clauseArabic,
+          clauseWords,
           reasonBn: 'শুরুতে মুতাআল্লিক (অব্যয়যুক্ত পদ) থাকলেও মূল বাক্যটি ফে’ল (ক্রিয়া)-কেন্দ্রিক হওয়ায় এটি জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)।',
         };
       }
@@ -799,6 +901,7 @@ function detectSentenceClauseInfo(
         labelBn: 'জুমলা ইসমিয়া · শিবহু জুমলা (নামবাচক বাক্য)',
         labelAr: 'جُمْلَةٌ اسْمِيَّةٌ',
         clauseArabic,
+        clauseWords,
         reasonBn: 'এই অংশটি জার-মাজরুর / শিবহু জুমলা (অব্যয়যুক্ত পদগুচ্ছ) ও ইসম (নামবাচক) কাঠামোতে গঠিত হওয়ায় জুমলা ইসমিয়া শ্রেণিভুক্ত।',
       };
     }
@@ -815,6 +918,7 @@ function detectSentenceClauseInfo(
         labelBn: 'জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)',
         labelAr: 'جُمْلَةٌ فِعْلِيَّةٌ',
         clauseArabic,
+        clauseWords,
         reasonBn: 'এই অংশে ফে’ল (ক্রিয়াপদ) প্রধান ভূমিকা পালন করছে, তাই এটি জুমলা ফেলিয়া (ক্রিয়াবাচক বাক্য)।',
       }
     : {
@@ -822,6 +926,7 @@ function detectSentenceClauseInfo(
         labelBn: 'জুমলা ইসমিয়া (নামবাচক বাক্য)',
         labelAr: 'جُمْلَةٌ اسْمِيَّةٌ',
         clauseArabic,
+        clauseWords,
         reasonBn: 'এই অংশটি ইসম (নামবাচক পদ) ভিত্তিক হওয়ায় এটি জুমলা ইসমিয়া (নামবাচক বাক্য)।',
       };
 }
@@ -1385,38 +1490,7 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
   const hasInnaSister = mainSeg.pos === 'P' && (specPos === 'ACC' || mainFeats.includes('FAM:إِنّ'));
 
   // Grammatical Case / Mood mapping -> Mandatory UI colors
-  let grammaticalCase: GrammaticalCaseType = 'none';
-  let caseLabelBn = '';
-
-  if (mainFeats.includes('NOM') || mainFeats.includes('MOOD:IND')) {
-    grammaticalCase = 'marfu';
-    caseLabelBn = 'মারফু (مرفوع)';
-  } else if (mainFeats.includes('ACC') || mainFeats.includes('MOOD:SUBJ')) {
-    grammaticalCase = 'mansub';
-    caseLabelBn = 'মানসুব (منصوب)';
-  } else if (mainFeats.includes('GEN')) {
-    grammaticalCase = 'majrur';
-    caseLabelBn = 'মাজরুর (مجرور)';
-  } else if (mainFeats.includes('MOOD:JUS')) {
-    grammaticalCase = 'majzum';
-    caseLabelBn = 'মাজযুম (مجزوم)';
-  } else if (mainFeats.includes('PRON') || specPos === 'PRON') {
-    grammaticalCase = 'damir';
-    caseLabelBn = 'দমির (ضمير)';
-  } else if (
-    isVerb ||
-    mainSeg.pos === 'P' ||
-    specPos === 'REL' ||
-    specPos === 'DEM' ||
-    specPos === 'COND' ||
-    specPos === 'INTG' ||
-    specPos === 'NEG' ||
-    specPos === 'INL' ||
-    mainFeats.length > 0
-  ) {
-    grammaticalCase = 'mabni';
-    caseLabelBn = 'মাবনি (مبني)';
-  }
+  const { grammaticalCase, caseLabelBn } = resolveWordGrammaticalCase(segments);
 
   // POS Bengali & Arabic
   let partOfSpeechBn = POS_LABELS[specPos]?.bn ?? POS_LABELS[mainSeg.pos]?.bn ?? 'শব্দ';
@@ -1924,6 +1998,394 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
   }
 
   // =========================================================================
+  // 1B) Al-'Asr View (Tabular I'rab: حال الكلمة / حكمها / علامتها / عددها أو سببها)
+  // =========================================================================
+  const alAsrView: AlAsrColumn[] = [];
+  let detPrefixBuffer = '';
+  let mainColumnIdx = -1;
+
+  for (const seg of parsedSegs) {
+    if (seg.isPref) {
+      if (seg.feats.includes('DET') || seg.pos === 'DET') {
+        detPrefixBuffer += seg.form;
+        continue;
+      }
+      const barePref = normalizeBareArabic(seg.form);
+      let halPref = '';
+      if (seg.feats.includes('CONJ')) {
+        halPref = 'حَرْفُ عَطْفٍ';
+      } else if (seg.feats.includes('PRP')) {
+        halPref = 'لَامُ التَّعْلِيلِ';
+      } else if (seg.feats.includes('EMPH')) {
+        halPref = 'لَامُ التَّوْكِيدِ';
+      } else if (seg.feats.includes('FUT')) {
+        halPref = 'حَرْفُ اسْتِقْبَالٍ';
+      } else if (seg.feats.includes('INTG')) {
+        halPref = 'هَمْزَةُ الِاسْتِفْهَامِ';
+      } else if (seg.feats.includes('VOC')) {
+        halPref = 'حَرْفُ نِدَاءٍ';
+      } else if (seg.feats.includes('RSLT')) {
+        halPref = 'فَاءُ الْجَزَاءِ';
+      } else if (seg.feats.includes('REM')) {
+        halPref = 'حَرْفُ اسْتِئْنَافٍ';
+      } else if (seg.feats.includes('P') || seg.pos === 'P') {
+        halPref = barePref === 'و' || barePref === 'ت' ? 'حَرْفُ قَسَمٍ وَجَرٍّ' : 'حَرْفُ جَرٍّ';
+      } else {
+        const spec = getSpecificPosFromFeatures(seg.pos, seg.feats);
+        halPref = POS_LABELS[spec]?.ar ?? POS_LABELS[seg.pos]?.ar ?? 'حَرْفٌ';
+      }
+      alAsrView.push({
+        segmentText: seg.form,
+        grammaticalCase: 'mabni',
+        halAlKalimah: halPref,
+      });
+    } else if (seg.isSuff) {
+      const bareSuff = normalizeBareArabic(seg.form.replace(/\u0670/g, 'ا'));
+      const isImpfAfalKhamsah =
+        isVerb &&
+        mainFeats.includes('IMPF') &&
+        Boolean(pgnTag && AFAL_AL_KHAMSAH_PGN.has(pgnTag));
+      const isAfalSubjectEnding =
+        isImpfAfalKhamsah &&
+        ['ون', 'ان', 'ين', 'وا', 'ا', 'ي'].includes(bareSuff);
+
+      if (isAfalSubjectEnding && mainColumnIdx !== -1) {
+        alAsrView[mainColumnIdx].segmentText += seg.form;
+        continue;
+      }
+
+      const suffDesc = describeSuffixDetailed(
+        seg.form,
+        seg.feats,
+        mainSeg.pos,
+        isPassive,
+        hasInnaSister,
+        isVerb && mainFeats.includes('PERF'),
+        pgnTag
+      );
+
+      let halSuff = 'ضَمِيرٌ مُتَّصِلٌ';
+      let hukmSuff = 'فِي مَحَلِّ جَرٍّ';
+      let caseSuff: GrammaticalCaseType = 'majrur';
+
+      if (mainSeg.pos === 'V') {
+        if (suffDesc.isSubjectPronoun) {
+          halSuff = isPassive ? 'نَائِبُ فَاعِلٍ (ضَمِيرٌ)' : 'فَاعِلٌ (ضَمِيرٌ)';
+          hukmSuff = 'فِي مَحَلِّ رَفْعٍ';
+          caseSuff = 'marfu';
+        } else {
+          halSuff = 'مَفْعُولٌ بِهِ (ضَمِيرٌ)';
+          hukmSuff = 'فِي مَحَلِّ نَصْبٍ';
+          caseSuff = 'mansub';
+        }
+      } else if (hasInnaSister) {
+        halSuff = 'اسْمُ إِنَّ (ضَمِيرٌ)';
+        hukmSuff = 'فِي مَحَلِّ نَصْبٍ';
+        caseSuff = 'mansub';
+      } else if (mainSeg.pos === 'P') {
+        halSuff = 'اِسْمٌ مَجْرُورٌ (ضَمِيرٌ)';
+        hukmSuff = 'فِي مَحَلِّ جَرٍّ';
+        caseSuff = 'majrur';
+      } else {
+        halSuff = 'مُضَافٌ إِلَيْهِ (ضَمِيرٌ)';
+        hukmSuff = 'فِي مَحَلِّ جَرٍّ';
+        caseSuff = 'majrur';
+      }
+
+      alAsrView.push({
+        segmentText: seg.form,
+        grammaticalCase: caseSuff,
+        halAlKalimah: halSuff,
+        hukmuha: hukmSuff,
+        reasonPrefix: 'لِأَنَّهُ ',
+        reasonHighlight: 'ضَمِيرٌ مُتَّصِلٌ مَبْنِيٌّ',
+      });
+    } else {
+      const displaySegText = `${detPrefixBuffer}${seg.form}`;
+      detPrefixBuffer = '';
+      mainColumnIdx = alAsrView.length;
+
+      if (isVerb) {
+        const isImpf = mainFeats.includes('IMPF');
+        const isPerf = mainFeats.includes('PERF');
+        const isImpv = mainFeats.includes('IMPV');
+        const isAfalKhamsah = isImpf && Boolean(pgnTag && AFAL_AL_KHAMSAH_PGN.has(pgnTag));
+        const hasNiswahAttach =
+          isImpf &&
+          (pgnTag === '3FP' || pgnTag === '2FP') &&
+          parsedSegs.some((s) => s.isSuff && normalizeBareArabic(s.form) === 'ن');
+        const bareForm = normalizeBareArabic(seg.form);
+        const endsWithWeakAlif = /[ىا]$/.test(bareForm);
+        const endsWithWeakWawOrYa = /[وي]$/.test(bareForm);
+        const isWeakImpf = Boolean(rootNature?.isNaqis && (endsWithWeakAlif || endsWithWeakWawOrYa));
+
+        if (isPerf) {
+          alAsrView.push({
+            segmentText: displaySegText,
+            grammaticalCase: 'mabni',
+            halAlKalimah: isPassive ? 'فِعْلٌ مَاضٍ (لِلْمَجْهُولِ)' : 'فِعْلٌ مَاضٍ',
+          });
+        } else if (isImpv) {
+          const isPluralImpv = Boolean(
+            pgnTag && ['2MP', '2MD', '2FD', '2FS'].includes(pgnTag)
+          );
+          alAsrView.push({
+            segmentText: displaySegText,
+            grammaticalCase: 'majzum',
+            halAlKalimah: 'فِعْلُ أَمْرٍ',
+            hukmuha: 'مَجْزُومٌ (مَبْنِيٌّ)',
+            alamatuha: isPluralImpv
+              ? 'حَذْفُ النُّونِ'
+              : rootNature?.isNaqis
+                ? 'حَذْفُ حَرْفِ الْعِلَّةِ'
+                : 'ـْ',
+            reasonPrefix: isPluralImpv ? 'لِأَنَّ مُضَارِعَهُ ' : 'لِأَنَّهُ ',
+            reasonHighlight: isPluralImpv
+              ? 'مِنَ الْأَفْعَالِ الْخَمْسَةِ'
+              : rootNature?.isNaqis
+                ? 'مُعْتَلُّ الْآخِرِ'
+                : 'صَحِيحُ الْآخِرِ',
+          });
+        } else if (isImpf) {
+          const verbHal = isPassive
+            ? 'فِعْلٌ مُضَارِعٌ (لِلْمَجْهُولِ)'
+            : 'فِعْلٌ مُضَارِعٌ';
+          if (hasNiswahAttach) {
+            alAsrView.push({
+              segmentText: displaySegText,
+              grammaticalCase: 'mabni',
+              halAlKalimah: verbHal,
+              hukmuha: 'مَبْنِيٌّ',
+              alamatuha: 'ـْ',
+              reasonPrefix: 'لِاتِّصَالِهِ ',
+              reasonHighlight: 'بِنُونِ النِّسْوَةِ',
+            });
+          } else if (mainFeats.includes('MOOD:IND')) {
+            alAsrView.push({
+              segmentText: displaySegText,
+              grammaticalCase: 'marfu',
+              halAlKalimah: verbHal,
+              hukmuha: 'مَرْفُوعٌ',
+              alamatuha: isAfalKhamsah
+                ? 'ثُبُوتُ النُّونِ (ن)'
+                : isWeakImpf
+                  ? 'ـُ (مُقَدَّرَةٌ)'
+                  : 'ـُ',
+              reasonPrefix: 'لِأَنَّهُ ',
+              reasonHighlight: isAfalKhamsah
+                ? 'مِنَ الْأَفْعَالِ الْخَمْسَةِ'
+                : isWeakImpf
+                  ? 'مُعْتَلُّ الْآخِرِ'
+                  : 'لَمْ يَتَّصِلْ بِآخِرِهِ شَيْءٌ',
+            });
+          } else if (mainFeats.includes('MOOD:SUBJ')) {
+            alAsrView.push({
+              segmentText: displaySegText,
+              grammaticalCase: 'mansub',
+              halAlKalimah: verbHal,
+              hukmuha: 'مَنْصُوبٌ',
+              alamatuha: isAfalKhamsah
+                ? 'حَذْفُ النُّونِ'
+                : endsWithWeakAlif
+                  ? 'ـَ (مُقَدَّرَةٌ)'
+                  : 'ـَ',
+              reasonPrefix: 'لِأَنَّهُ ',
+              reasonHighlight: isAfalKhamsah
+                ? 'مِنَ الْأَفْعَالِ الْخَمْسَةِ'
+                : endsWithWeakAlif
+                  ? 'مُعْتَلُّ الْآخِرِ'
+                  : 'صَحِيحُ الْآخِرِ',
+            });
+          } else if (mainFeats.includes('MOOD:JUS')) {
+            alAsrView.push({
+              segmentText: displaySegText,
+              grammaticalCase: 'majzum',
+              halAlKalimah: verbHal,
+              hukmuha: 'مَجْزُومٌ',
+              alamatuha: isAfalKhamsah
+                ? 'حَذْفُ النُّونِ'
+                : rootNature?.isNaqis
+                  ? 'حَذْفُ حَرْفِ الْعِلَّةِ'
+                  : 'ـْ',
+              reasonPrefix: 'لِأَنَّهُ ',
+              reasonHighlight: isAfalKhamsah
+                ? 'مِنَ الْأَفْعَالِ الْخَمْسَةِ'
+                : rootNature?.isNaqis
+                  ? 'مُعْتَلُّ الْآخِرِ'
+                  : 'صَحِيحُ الْآخِرِ',
+            });
+          } else {
+            alAsrView.push({
+              segmentText: displaySegText,
+              grammaticalCase: 'mabni',
+              halAlKalimah: verbHal,
+            });
+          }
+        }
+      } else {
+        const isNom = mainFeats.includes('NOM');
+        const isAcc = mainFeats.includes('ACC') && !hasInnaSister;
+        const isGen = mainFeats.includes('GEN');
+
+        if (isNom || isAcc || isGen) {
+          const numGender = mainFeats.includes('MP')
+            ? 'MP'
+            : mainFeats.includes('FP')
+              ? 'FP'
+              : mainFeats.includes('MD') || mainFeats.includes('FD') || mainFeats.includes('D')
+                ? 'D'
+                : mainFeats.includes('P')
+                  ? 'P'
+                  : '';
+          const bareForm = normalizeBareArabic(seg.form);
+          const bareLem = normalizeBareArabic(lemTag);
+          const isAsmaKhamsah =
+            !numGender &&
+            (bareLem === 'ذو' ||
+              bareLem === 'اب' ||
+              bareLem === 'اخ' ||
+              bareLem === 'حم' ||
+              bareLem === 'فم' ||
+              bareLem === 'فو');
+          const isDiptoteGen =
+            isGen &&
+            !numGender &&
+            !hasDetPrefix &&
+            /\u064E$/.test(seg.form.trim()) &&
+            !/[\u064B\u064C\u064D\u0650]$/.test(seg.form.trim());
+          const isMaqsur =
+            !numGender &&
+            mainSeg.pos === 'N' &&
+            specPos !== 'PRON' &&
+            specPos !== 'REL' &&
+            specPos !== 'DEM' &&
+            /[ىا]$/.test(bareForm) &&
+            bareLem !== 'الله' &&
+            !/[\u064E\u064F\u0650\u064B\u064C\u064D]$/.test(seg.form.trim());
+          const isManqus =
+            !numGender &&
+            mainSeg.pos === 'N' &&
+            specPos !== 'PRON' &&
+            specPos !== 'REL' &&
+            specPos !== 'DEM' &&
+            /ي$/.test(bareForm) &&
+            !/[\u064E\u064F\u0650\u064B\u064C\u064D]$/.test(seg.form.trim());
+
+          const isMudafIlayhi =
+            isGen &&
+            !hasPrepPrefix &&
+            !prevWordIsPrep &&
+            specPos !== 'ADJ' &&
+            Boolean(
+              prevWordMeta?.pos === 'N' &&
+                !prevWordHasDet &&
+                !prevWordMeta.feats.includes('PRON')
+            );
+
+          let halNoun = isNom
+            ? 'اِسْمٌ مَرْفُوعٌ'
+            : isAcc
+              ? 'اِسْمٌ مَنْصُوبٌ'
+              : 'اِسْمٌ مَجْرُورٌ';
+
+          if (isAcc && prevWordIsInna) {
+            halNoun = 'اسْمُ إِنَّ';
+          } else if (specPos === 'ADJ') {
+            halNoun = 'نَعْتٌ (صِفَةٌ)';
+          } else if (isMudafIlayhi) {
+            halNoun = 'مُضَافٌ إِلَيْهِ';
+          } else if (specPos === 'T' || specPos === 'LOC') {
+            halNoun = isAcc ? 'ظَرْفٌ مَنْصُوبٌ' : 'ظَرْفٌ';
+          } else if (specPos === 'PN' && bareLem === 'الله') {
+            halNoun = isNom
+              ? 'لَفْظُ الْجَلَالَةِ (مَرْفُوعٌ)'
+              : isAcc
+                ? 'لَفْظُ الْجَلَالَةِ (مَنْصُوبٌ)'
+                : 'لَفْظُ الْجَلَالَةِ (مَجْرُورٌ)';
+          }
+
+          const hukmNoun = isNom ? 'مَرْفُوعٌ' : isAcc ? 'مَنْصُوبٌ' : 'مَجْرُورٌ';
+          const caseNoun: GrammaticalCaseType = isNom
+            ? 'marfu'
+            : isAcc
+              ? 'mansub'
+              : 'majrur';
+
+          let signCell = isNom ? 'ـُ' : isAcc ? 'ـَ' : 'ـِ';
+          let reasonPrefix = 'لِأَنَّهُ ';
+          let reasonHighlight = 'مُفْرَدٌ';
+
+          if (numGender === 'MP') {
+            signCell = isNom ? 'و' : 'ي';
+            reasonHighlight = 'جَمْعُ الْمُذَكَّرِ السَّالِمُ';
+          } else if (numGender === 'D') {
+            signCell = isNom ? 'ا' : 'ي';
+            reasonHighlight = 'مُثَنًّى';
+          } else if (numGender === 'FP') {
+            signCell = isNom ? 'ـُ' : 'ـِ';
+            reasonHighlight = 'جَمْعُ الْمُؤَنَّثِ السَّالِمُ';
+          } else if (numGender === 'P') {
+            signCell = isNom ? 'ـُ' : isAcc ? 'ـَ' : 'ـِ';
+            reasonHighlight = 'جَمْعُ تَكْسِيرٍ';
+          } else if (
+            isAsmaKhamsah &&
+            ((isNom && bareForm.endsWith('و')) ||
+              (isAcc && bareForm.endsWith('ا')) ||
+              (isGen && bareForm.endsWith('ي')))
+          ) {
+            signCell = isNom ? 'و' : isAcc ? 'ا' : 'ي';
+            reasonPrefix = 'لِأَنَّهُ ';
+            reasonHighlight = 'مِنَ الْأَسْمَاءِ الْخَمْسَةِ';
+          } else if (isDiptoteGen) {
+            signCell = 'ـَ';
+            reasonHighlight = 'مَمْنُوعٌ مِنَ الصَّرْفِ';
+          } else if (isMaqsur) {
+            signCell = isNom
+              ? 'ـُ (مُقَدَّرَةٌ)'
+              : isAcc
+                ? 'ـَ (مُقَدَّرَةٌ)'
+                : 'ـِ (مُقَدَّرَةٌ)';
+            reasonHighlight = 'اِسْمٌ مَقْصُورٌ';
+          } else if (isManqus && (isNom || isGen)) {
+            signCell = isNom ? 'ـُ (مُقَدَّرَةٌ)' : 'ـِ (مُقَدَّرَةٌ)';
+            reasonHighlight = 'اِسْمٌ مَنْقُوصٌ';
+          }
+
+          alAsrView.push({
+            segmentText: displaySegText,
+            grammaticalCase: caseNoun,
+            halAlKalimah: halNoun,
+            hukmuha: hukmNoun,
+            alamatuha: signCell,
+            reasonPrefix,
+            reasonHighlight,
+          });
+        } else if (mainFeats.includes('PRON') || specPos === 'PRON') {
+          const barePron = normalizeBareArabic(seg.form);
+          const isIyyaka = barePron.startsWith('ايا');
+          alAsrView.push({
+            segmentText: displaySegText,
+            grammaticalCase: isIyyaka ? 'mansub' : 'damir',
+            halAlKalimah: 'ضَمِيرٌ مُنْفَصِلٌ',
+            hukmuha: isIyyaka ? 'فِي مَحَلِّ نَصْبٍ' : 'فِي مَحَلِّ رَفْعٍ',
+            reasonPrefix: 'لِأَنَّهُ ',
+            reasonHighlight: 'ضَمِيرٌ مَبْنِيٌّ',
+          });
+        } else {
+          const halOther = hasInnaSister
+            ? 'حَرْفٌ نَاسِخٌ (مِنْ أَخَوَاتِ إِنَّ)'
+            : POS_LABELS[specPos]?.ar ?? POS_LABELS[mainSeg.pos]?.ar ?? 'كَلِمَةٌ';
+          alAsrView.push({
+            segmentText: displaySegText,
+            grammaticalCase: 'mabni',
+            halAlKalimah: halOther,
+          });
+        }
+      }
+    }
+  }
+
+  // =========================================================================
   // 2) Rich Morphology / Sarf (الصرف) Lines in Arabic & Bengali
   // =========================================================================
   const morphLinesAr: string[] = [];
@@ -2079,6 +2541,7 @@ export async function analyzeWordHybrid(target: ArabicWordTarget): Promise<{
       morphologyArabic: morphLinesAr.join('\n'),
       morphologyExplanationBn: morphNotesBn.length > 0 ? `${morphNotesBn.join('। ')}।` : undefined,
       clauseInfo,
+      alAsrView: alAsrView.length > 0 ? alAsrView : undefined,
     },
   };
 }

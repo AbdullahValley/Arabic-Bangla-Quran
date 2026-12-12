@@ -10,6 +10,7 @@ import { SurahSidebar } from './components/SurahSidebar';
 import { TopBar } from './components/TopBar';
 import { useExitConfirmationGuard } from './hooks/useModalBackHandler';
 import { useQuranAudio } from './hooks/useQuranAudio';
+import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import type {
   ActiveView,
   ArabicWordTarget,
@@ -74,6 +75,7 @@ function getDefaultBangladeshTheme(): ThemeMode {
 }
 
 export default function App() {
+  useScreenWakeLock(true);
   const initialDeepLinkRef = useRef<GrammarDeepLink | null>(parseGrammarDeepLink());
   const deepLinkConsumedRef = useRef(false);
 
