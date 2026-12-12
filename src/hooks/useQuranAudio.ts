@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AudioConfig, AudioPlayMode, AudioTarget } from '../types/audio';
+import {
+  DEFAULT_RECITER_ID,
+  getReciterInfo,
+  isValidReciterId,
+  type AudioConfig,
+  type AudioPlayMode,
+  type AudioTarget,
+  type ReciterId,
+} from '../types/audio';
 import type { MergedSurah } from '../types/quran';
 
 const AUDIO_CACHE_NAME = 'mukhtasar-quran-husary-v1';
@@ -9,8 +17,13 @@ function pad3(n: number): string {
   return String(Math.max(0, Math.floor(n))).padStart(3, '0');
 }
 
-export function getHusaryAyahUrl(surahId: number, ayah: number): string {
-  return `https://everyayah.com/data/Husary_128kbps/${pad3(surahId)}${pad3(ayah)}.mp3`;
+export function getReciterAyahUrl(
+  reciterId: ReciterId,
+  surahId: number,
+  ayah: number
+): string {
+  const reciter = getReciterInfo(reciterId);
+  return `https://everyayah.com/data/${reciter.everyAyahFolder}/${pad3(surahId)}${pad3(ayah)}.mp3`;
 }
 
 function buildRangeQueue(
@@ -55,6 +68,9 @@ export function useQuranAudio({
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<AudioConfig>;
         return {
+          reciterId: isValidReciterId(parsed.reciterId)
+            ? parsed.reciterId
+            : DEFAULT_RECITER_ID,
           startSurahId: currentSurahId || 1,
           startAyah: 1,
           endSurahId: currentSurahId || 1,
@@ -70,6 +86,7 @@ export function useQuranAudio({
       // Ignore storage error
     }
     return {
+      reciterId: DEFAULT_RECITER_ID,
       startSurahId: 1,
       startAyah: 1,
       endSurahId: 1,
@@ -114,6 +131,7 @@ export function useQuranAudio({
       localStorage.setItem(
         STORAGE_AUDIO_CFG,
         JSON.stringify({
+          reciterId: config.reciterId,
           playbackRate: config.playbackRate,
           rangeRepeat: config.rangeRepeat,
           ayahRepeat: config.ayahRepeat,
@@ -125,6 +143,7 @@ export function useQuranAudio({
       // Ignore
     }
   }, [
+    config.reciterId,
     config.playbackRate,
     config.rangeRepeat,
     config.ayahRepeat,
@@ -132,36 +151,44 @@ export function useQuranAudio({
     config.scrollWhilePlaying,
   ]);
 
-  const resolveAudioSrc = useCallback(async (surahId: number, ayah: number, allowCache: boolean): Promise<string> => {
-    const remoteUrl = getHusaryAyahUrl(surahId, ayah);
-    const cachedObj = objectUrlCacheRef.current.get(remoteUrl);
-    if (cachedObj) return cachedObj;
+  const resolveAudioSrc = useCallback(
+    async (
+      reciterId: ReciterId,
+      surahId: number,
+      ayah: number,
+      allowCache: boolean
+    ): Promise<string> => {
+      const remoteUrl = getReciterAyahUrl(reciterId, surahId, ayah);
+      const cachedObj = objectUrlCacheRef.current.get(remoteUrl);
+      if (cachedObj) return cachedObj;
 
-    if (allowCache && typeof caches !== 'undefined') {
-      try {
-        const cache = await caches.open(AUDIO_CACHE_NAME);
-        const match = await cache.match(remoteUrl);
-        if (match) {
-          const blob = await match.blob();
-          const objUrl = URL.createObjectURL(blob);
-          objectUrlCacheRef.current.set(remoteUrl, objUrl);
-          return objUrl;
+      if (allowCache && typeof caches !== 'undefined') {
+        try {
+          const cache = await caches.open(AUDIO_CACHE_NAME);
+          const match = await cache.match(remoteUrl);
+          if (match) {
+            const blob = await match.blob();
+            const objUrl = URL.createObjectURL(blob);
+            objectUrlCacheRef.current.set(remoteUrl, objUrl);
+            return objUrl;
+          }
+          const res = await fetch(remoteUrl, { mode: 'cors' });
+          if (res.ok) {
+            const clone = res.clone();
+            await cache.put(remoteUrl, clone);
+            const blob = await res.blob();
+            const objUrl = URL.createObjectURL(blob);
+            objectUrlCacheRef.current.set(remoteUrl, objUrl);
+            return objUrl;
+          }
+        } catch {
+          // Fall back to direct streaming if CORS/cache fails
         }
-        const res = await fetch(remoteUrl, { mode: 'cors' });
-        if (res.ok) {
-          const clone = res.clone();
-          await cache.put(remoteUrl, clone);
-          const blob = await res.blob();
-          const objUrl = URL.createObjectURL(blob);
-          objectUrlCacheRef.current.set(remoteUrl, objUrl);
-          return objUrl;
-        }
-      } catch {
-        // Fall back to direct streaming if CORS/cache fails
       }
-    }
-    return remoteUrl;
-  }, []);
+      return remoteUrl;
+    },
+    []
+  );
 
   const stopAudio = useCallback(() => {
     if (prefetchAbortRef.current) {
@@ -206,10 +233,17 @@ export function useQuranAudio({
       }
 
       const allowCache = !configRef.current.streamWithoutDownload;
-      const src = await resolveAudioSrc(target.surahId, target.ayah, allowCache);
+      const requestedReciterId = configRef.current.reciterId;
+      const src = await resolveAudioSrc(
+        requestedReciterId,
+        target.surahId,
+        target.ayah,
+        allowCache
+      );
 
       // Guard against stale async resolution if user stopped or switched
       if (modeRef.current === 'idle') return;
+      if (configRef.current.reciterId !== requestedReciterId) return;
       const expected = queueRef.current[queueIdxRef.current];
       if (!expected || expected.surahId !== target.surahId || expected.ayah !== target.ayah) {
         return;
@@ -372,7 +406,7 @@ export function useQuranAudio({
     return () => cancelAnimationFrame(rafId);
   }, [isPlaying]);
 
-  const prefetchQueue = useCallback(async (queue: AudioTarget[]) => {
+  const prefetchQueue = useCallback(async (queue: AudioTarget[], reciterId: ReciterId) => {
     if (prefetchAbortRef.current) {
       prefetchAbortRef.current.abort();
     }
@@ -386,7 +420,7 @@ export function useQuranAudio({
 
     for (const item of queue) {
       if (ctrl.signal.aborted) return;
-      const url = getHusaryAyahUrl(item.surahId, item.ayah);
+      const url = getReciterAyahUrl(reciterId, item.surahId, item.ayah);
       try {
         const already = objectUrlCacheRef.current.has(url) || (cache ? Boolean(await cache.match(url)) : false);
         if (!already) {
@@ -487,7 +521,7 @@ export function useQuranAudio({
       setQueuePosition({ index: 0, total: queue.length, rangePass: 1 });
 
       if (!activeCfg.streamWithoutDownload) {
-        void prefetchQueue(queue);
+        void prefetchQueue(queue, activeCfg.reciterId);
       } else if (prefetchAbortRef.current) {
         prefetchAbortRef.current.abort();
         setPrefetchProgress(null);
@@ -551,6 +585,27 @@ export function useQuranAudio({
     audio.currentTime = Math.max(0, Math.min(1, ratio)) * audio.duration;
   }, []);
 
+  const changeReciter = useCallback(
+    (reciterId: ReciterId) => {
+      if (configRef.current.reciterId === reciterId) return;
+      const nextCfg = { ...configRef.current, reciterId };
+      configRef.current = nextCfg;
+      setConfig(nextCfg);
+
+      const curMode = modeRef.current;
+      const expected = queueRef.current[queueIdxRef.current];
+      if (curMode !== 'idle' && expected) {
+        const wasPlaying = audioRef.current ? !audioRef.current.paused : false;
+        if (wasPlaying) {
+          void playTargetAt(expected, false);
+        } else {
+          stopAudio();
+        }
+      }
+    },
+    [playTargetAt, stopAudio]
+  );
+
   const isMiniPlayerVisible = Boolean(
     activeTarget && (mode === 'range' || (mode === 'single' && showSingleMiniPlayer))
   );
@@ -558,6 +613,7 @@ export function useQuranAudio({
   return {
     config,
     setConfig,
+    changeReciter,
     mode,
     isMiniPlayerVisible,
     activeTarget,

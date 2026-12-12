@@ -14,6 +14,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { RECITERS, type ReciterId } from '../types/audio';
 import type {
   MergedSurah,
   ReadingLayout,
@@ -39,6 +40,8 @@ interface TopBarProps {
   onToggleBengali: () => void;
   readingLayout: ReadingLayout;
   onChangeLayout: (layout: ReadingLayout) => void;
+  reciterId: ReciterId;
+  onChangeReciter: (reciterId: ReciterId) => void;
   onOpenPdfModal: () => void;
   canDownload: boolean;
   bookmarkCount: number;
@@ -64,6 +67,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleBengali,
   readingLayout,
   onChangeLayout,
+  reciterId,
+  onChangeReciter,
   onOpenPdfModal,
   canDownload,
   bookmarkCount,
@@ -311,6 +316,35 @@ export const TopBar: React.FC<TopBarProps> = ({
                       )}
                       <span>{readingLayout === 'verse' ? 'তিলাওয়াত চালু' : 'তিলাওয়াত বন্ধ'}</span>
                     </button>
+                  </div>
+                </div>
+
+                {/* Default Reciter (আমার প্রিয় ক্বারী) */}
+                <div className="mb-4">
+                  <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
+                    আমার প্রিয় ক্বারী
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {RECITERS.map((r) => {
+                      const active = reciterId === r.id;
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => onChangeReciter(r.id)}
+                          aria-pressed={active}
+                          className={`inline-flex items-center justify-center rounded border px-2 py-1.5 text-center text-[11px] leading-snug font-medium transition-colors ${
+                            active
+                              ? theme === 'dark'
+                                ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                                : 'border-[#14532D] bg-[#14532D] text-white'
+                              : btnBorderClass
+                          }`}
+                        >
+                          <span>{r.shortNameBn}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -566,6 +600,34 @@ export const TopBar: React.FC<TopBarProps> = ({
                     )}
                     <span>{readingLayout === 'verse' ? 'তিলাওয়াত চালু' : 'তিলাওয়াত বন্ধ'}</span>
                   </button>
+                </div>
+              </div>
+
+              <div className="mb-4">
+                <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
+                  আমার প্রিয় ক্বারী
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {RECITERS.map((r) => {
+                    const active = reciterId === r.id;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => onChangeReciter(r.id)}
+                        aria-pressed={active}
+                        className={`inline-flex items-center justify-center rounded border px-1.5 py-1.5 text-center text-[11px] leading-snug font-medium transition-colors ${
+                          active
+                            ? theme === 'dark'
+                              ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                              : 'border-[#14532D] bg-[#14532D] text-white'
+                            : btnBorderClass
+                        }`}
+                      >
+                        <span>{r.shortNameBn}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

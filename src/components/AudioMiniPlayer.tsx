@@ -1,6 +1,11 @@
 import React from 'react';
 import { SlidersHorizontal, SkipBack, SkipForward, X } from 'lucide-react';
-import type { AudioPlayMode, AudioTarget } from '../types/audio';
+import {
+  getReciterInfo,
+  type AudioPlayMode,
+  type AudioTarget,
+  type ReciterId,
+} from '../types/audio';
 import type { MergedSurah, ThemeMode } from '../types/quran';
 import { toBengaliDigits } from '../utils/quranMerge';
 import { AyahPlayButton } from './AyahPlayButton';
@@ -16,6 +21,7 @@ interface AudioMiniPlayerProps {
   queuePosition: { index: number; total: number; rangePass: number };
   prefetchProgress: { done: number; total: number } | null;
   playbackRate: number;
+  reciterId: ReciterId;
   theme: ThemeMode;
   onTogglePlayPause: () => void;
   onPrevAyah: () => void;
@@ -36,6 +42,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
   queuePosition,
   prefetchProgress,
   playbackRate,
+  reciterId,
   theme,
   onTogglePlayPause,
   onPrevAyah,
@@ -47,6 +54,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
   if (!isMiniPlayerVisible || !activeTarget) return null;
 
   const surah = surahs.find((s) => s.id === activeTarget.surahId);
+  const reciter = getReciterInfo(reciterId);
   const surface =
     theme === 'paper'
       ? 'bg-[#FBF8F1]/95 border-[#DFD5C3] text-[#1C1917] shadow-[0_-8px_30px_-10px_rgba(45,34,18,0.18)]'
@@ -104,7 +112,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
             </span>
           </div>
           <div className={`flex items-center gap-1.5 truncate text-[11px] ${muted}`}>
-            <span className="truncate">শাইখ মাহমূদ খলিল আল-হুসারি</span>
+            <span className="truncate">{reciter.fullNameBn}</span>
             {queuePosition.total > 0 && (
               <>
                 <span>·</span>

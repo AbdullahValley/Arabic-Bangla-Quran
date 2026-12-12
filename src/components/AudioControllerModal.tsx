@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
-import type { AudioConfig } from '../types/audio';
+import { RECITERS, type AudioConfig } from '../types/audio';
 import type { MergedSurah, ThemeMode } from '../types/quran';
 import { toBengaliDigits } from '../utils/quranMerge';
 
@@ -447,8 +447,8 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
       <div
         className={`font-book-serif flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border shadow-2xl transition-all sm:rounded-2xl ${surface}`}
       >
-        {/* Top sheet drag pill + Title */}
-        <div className="relative flex shrink-0 flex-col items-center px-5 pt-3 pb-2">
+        {/* Top sheet drag pill + Title + Reciter Radio Options */}
+        <div className={`relative flex shrink-0 flex-col items-center border-b px-5 pt-3 pb-3 ${borderCol}`}>
           <div
             className={`mb-2.5 h-1 w-9 rounded-full ${
               theme === 'dark' ? 'bg-[#3D3730]' : 'bg-neutral-300'
@@ -460,9 +460,56 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
           >
             কুরআন তিলাওয়াত শুনুন
           </h2>
-          <p className={`mt-0.5 text-xs ${muted}`}>
-            শাইখ মাহমূদ খলিল আল-হুসারি
-          </p>
+
+          <div
+            role="radiogroup"
+            aria-label="ক্বারী নির্বাচন করুন"
+            className="mt-2.5 flex w-full flex-col gap-1.5"
+          >
+            {RECITERS.map((r) => {
+              const selected = draft.reciterId === r.id;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() =>
+                    setDraft((prev) => ({ ...prev, reciterId: r.id }))
+                  }
+                  className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors sm:text-[13px] ${
+                    selected
+                      ? theme === 'dark'
+                        ? 'border-emerald-500/70 bg-emerald-950/45 text-emerald-200'
+                        : 'border-[#357A4A]/55 bg-[#357A4A]/[0.08] text-[#14532D]'
+                      : `${borderCol} hover:bg-black/[0.03] dark:hover:bg-white/[0.04]`
+                  }`}
+                >
+                  <span
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                      selected
+                        ? theme === 'dark'
+                          ? 'border-emerald-400'
+                          : 'border-[#357A4A]'
+                        : theme === 'dark'
+                          ? 'border-[#574F46]'
+                          : 'border-neutral-400'
+                    }`}
+                  >
+                    {selected && (
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          theme === 'dark' ? 'bg-emerald-400' : 'bg-[#357A4A]'
+                        }`}
+                      />
+                    )}
+                  </span>
+                  <span className="truncate">{r.fullNameBn}</span>
+                </button>
+              );
+            })}
+          </div>
+
           <button
             type="button"
             onClick={onClose}

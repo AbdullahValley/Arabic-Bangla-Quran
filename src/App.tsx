@@ -502,6 +502,8 @@ export default function App() {
         onToggleBengali={() => setShowBengali((prev) => !prev)}
         readingLayout={readingLayout}
         onChangeLayout={setReadingLayout}
+        reciterId={audio.config.reciterId}
+        onChangeReciter={audio.changeReciter}
         onOpenPdfModal={() => {
           setVerifiedPdfCoupon(null);
           setPdfModalOpen(false);
@@ -640,6 +642,7 @@ export default function App() {
         queuePosition={audio.queuePosition}
         prefetchProgress={audio.prefetchProgress}
         playbackRate={audio.config.playbackRate}
+        reciterId={audio.config.reciterId}
         theme={theme}
         onTogglePlayPause={audio.togglePlayPause}
         onPrevAyah={audio.stepPrevAyah}
