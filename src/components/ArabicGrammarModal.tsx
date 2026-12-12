@@ -558,7 +558,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
       >
         {/* Section A: Surah Number, Surah Name, Ayah Number, Word Number */}
         <div
-          className={`flex items-center justify-between gap-3 border-b px-5 py-3.5 ${borderCol}`}
+          className={`flex shrink-0 items-center justify-between gap-3 border-b px-5 py-3.5 ${borderCol}`}
         >
           <div className="min-w-0">
             <h2
@@ -1096,7 +1096,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
 
         {/* Footer */}
         <div
-          className={`flex items-center justify-between gap-2 border-t px-3.5 py-3 sm:px-5 ${borderCol}`}
+          className={`flex shrink-0 items-center justify-between gap-2 border-t px-3.5 py-3 sm:px-5 ${borderCol}`}
         >
           <button
             type="button"

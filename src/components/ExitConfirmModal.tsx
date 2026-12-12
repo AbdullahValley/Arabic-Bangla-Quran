@@ -75,11 +75,11 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
       }}
     >
       <div
-        className={`font-book-serif w-full max-w-md overflow-hidden rounded-t-2xl border shadow-2xl transition-all sm:rounded-2xl ${surface}`}
+        className={`font-book-serif flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border shadow-2xl transition-all sm:rounded-2xl ${surface}`}
       >
         {/* Top Bar */}
         <div
-          className={`flex items-center justify-between gap-3 border-b px-5 py-3.5 ${borderCol}`}
+          className={`flex shrink-0 items-center justify-between gap-3 border-b px-5 py-3.5 ${borderCol}`}
         >
           <div className="flex items-center gap-2">
             <span
@@ -107,7 +107,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="px-5 py-5 text-center sm:px-6 sm:py-6">
+        <div className="toc-scroll flex-1 overflow-y-auto px-5 py-5 text-center sm:px-6 sm:py-6">
           <h2
             id="exit-confirm-modal-title"
             className="text-lg font-bold leading-snug sm:text-xl"
@@ -143,7 +143,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
 
         {/* Footer Actions */}
         <div
-          className={`flex flex-col-reverse gap-2.5 border-t px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between ${borderCol}`}
+          className={`flex shrink-0 flex-col-reverse gap-2.5 border-t px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between ${borderCol}`}
         >
           <button
             type="button"

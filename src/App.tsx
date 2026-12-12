@@ -284,6 +284,13 @@ export default function App() {
   useEffect(() => {
     lastScrollYRef.current = window.scrollY;
     const handleScroll = () => {
+      const root = document.documentElement;
+      if (
+        root.hasAttribute('data-scroll-locked') ||
+        root.hasAttribute('data-scroll-restoring')
+      ) {
+        return;
+      }
       const y = window.scrollY;
       if (y <= 32) {
         setHeaderVisible(true);

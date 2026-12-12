@@ -126,11 +126,11 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
       }}
     >
       <div
-        className={`font-book-serif flex w-full max-w-md flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:rounded-xl ${surfaceClass}`}
+        className={`font-book-serif flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:rounded-xl ${surfaceClass}`}
       >
         {/* Header */}
         <div
-          className={`flex items-center justify-between border-b px-5 py-3.5 ${borderClass}`}
+          className={`flex shrink-0 items-center justify-between border-b px-5 py-3.5 ${borderClass}`}
         >
           <div className="flex items-center gap-2.5">
             <Lock className={`h-5 w-5 shrink-0 ${accentTextClass}`} />
@@ -160,7 +160,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5">
+        <form onSubmit={handleSubmit} className="toc-scroll flex-1 space-y-4 overflow-y-auto px-5 py-5">
           <div>
             <label
               htmlFor="pdf-coupon-single-input"

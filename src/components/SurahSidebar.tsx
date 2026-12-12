@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Bookmark, Search, X } from 'lucide-react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import type {
   ActiveView,
   BookmarkItem,
@@ -43,6 +44,20 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
   headerVisible,
 }) => {
   const [query, setQuery] = useState('');
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1024 : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useBodyScrollLock(open && isMobileViewport);
 
   const filteredSurahs = useMemo(() => {
     const q = query.trim();
@@ -107,6 +122,7 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
       />
 
       <aside
+        data-scroll-lock-container="true"
         className={`no-print fixed top-0 left-0 z-30 flex h-screen w-[300px] shrink-0 flex-col border-r transition-[background-color,border-color,padding,top,height] duration-300 lg:sticky lg:pt-0 ${
           headerVisible
             ? 'pt-[92px] sm:pt-14 lg:top-14 lg:h-[calc(100vh-3.5rem)]'

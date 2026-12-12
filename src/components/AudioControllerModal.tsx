@@ -445,10 +445,10 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
       }}
     >
       <div
-        className={`font-book-serif w-full max-w-md rounded-t-2xl border shadow-2xl transition-all sm:rounded-2xl ${surface}`}
+        className={`font-book-serif flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border shadow-2xl transition-all sm:rounded-2xl ${surface}`}
       >
         {/* Top sheet drag pill + Title */}
-        <div className="relative flex flex-col items-center px-5 pt-3 pb-2">
+        <div className="relative flex shrink-0 flex-col items-center px-5 pt-3 pb-2">
           <div
             className={`mb-2.5 h-1 w-9 rounded-full ${
               theme === 'dark' ? 'bg-[#3D3730]' : 'bg-neutral-300'
@@ -474,7 +474,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
         </div>
 
         {/* Options list matching reference image */}
-        <div className={`divide-y px-5 text-sm ${borderCol}`}>
+        <div className={`toc-scroll flex-1 divide-y overflow-y-auto px-5 text-sm ${borderCol}`}>
           {/* 1. শুরু (Start Surah & Ayah) */}
           <div className="flex items-center justify-between gap-3 py-3.5">
             <div className="flex items-center gap-3.5">
@@ -686,7 +686,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
 
         {/* Bottom Actions: বাদ দিন | চালান */}
         <div
-          className={`flex items-center justify-between gap-3 border-t px-5 py-4 ${borderCol}`}
+          className={`flex shrink-0 items-center justify-between gap-3 border-t px-5 py-4 ${borderCol}`}
         >
           <button
             type="button"

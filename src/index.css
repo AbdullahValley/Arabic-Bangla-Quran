@@ -46,7 +46,16 @@
   font-family: var(--font-qpc-nastaleeq);
 }
 
-/* Subtle custom scrollbar for modals, drawers & lists */
+/* Subtle custom scrollbar & scroll-chaining containment for modals, drawers & lists */
+.toc-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+[role="dialog"] {
+  overscroll-behavior: contain;
+}
+
 .toc-scroll::-webkit-scrollbar {
   width: 5px;
 }

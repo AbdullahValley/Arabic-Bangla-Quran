@@ -354,7 +354,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
       >
         {/* Header */}
         <div
-          className={`flex items-center justify-between border-b px-4 py-3 sm:px-6 ${borderClass}`}
+          className={`flex shrink-0 items-center justify-between border-b px-4 py-3 sm:px-6 ${borderClass}`}
         >
           <div className="flex items-center gap-2">
             <FileText
@@ -382,7 +382,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="grid flex-1 gap-5 overflow-y-auto p-4 sm:grid-cols-[1fr_260px] sm:p-6">
+        <div className="toc-scroll grid flex-1 gap-5 overflow-y-auto p-4 sm:grid-cols-[1fr_260px] sm:p-6">
           {/* Left Controls */}
           <div className="flex flex-col justify-between gap-5">
             <div className="space-y-5">

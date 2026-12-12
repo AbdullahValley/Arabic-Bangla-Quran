@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { useBodyScrollLock } from './useBodyScrollLock';
 
 type QuranHistoryRole = 'exitSlot' | 'exitGuard' | 'modal';
 
@@ -289,6 +290,8 @@ export function useModalBackHandler(isOpen: boolean, onClose: () => void): void 
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  useBodyScrollLock(isOpen);
+
   useEffect(() => {
     if (!isOpen) return;
     ensureGlobalListeners();
@@ -346,6 +349,8 @@ export function useExitConfirmationGuard(
       dismissByBackCallback = null;
     };
   }, []);
+
+  useBodyScrollLock(isConfirmOpen);
 
   useEffect(() => {
     exitConfirming = isConfirmOpen;
