@@ -18,11 +18,12 @@ import type {
   MergedAyah,
   MergedSurah,
   ReadingLayout,
+  TafsirLanguage,
   ThemeMode,
 } from '../types/quran';
 import { tokenizeArabicAyah } from '../utils/arabicWords';
 import { ArabicGrammarModal } from './ArabicGrammarModal';
-import { AyahMeaningModal } from './AyahMeaningModal';
+import { AyahMeaningModal, type AyahMeaningTarget } from './AyahMeaningModal';
 import { RevelationIcon } from './RevelationIcon';
 
 interface BookPageProps {
@@ -33,6 +34,7 @@ interface BookPageProps {
   arabicFontSize: number;
   showArabic: boolean;
   showBengali: boolean;
+  tafsirLanguage: TafsirLanguage;
   theme: ThemeMode;
   bookmarks: BookmarkItem[];
   highlightedAyah: number | null;
@@ -64,6 +66,7 @@ export const BookPage: React.FC<BookPageProps> = ({
   arabicFontSize,
   showArabic,
   showBengali,
+  tafsirLanguage,
   theme,
   bookmarks,
   highlightedAyah,
@@ -87,11 +90,19 @@ export const BookPage: React.FC<BookPageProps> = ({
   onCloseGrammarTarget,
 }) => {
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
-  const [meaningModalAyah, setMeaningModalAyah] = useState<MergedAyah | null>(null);
+  const [meaningModalTarget, setMeaningModalTarget] =
+    useState<AyahMeaningTarget | null>(null);
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
 
+  const tafsirLabelBn =
+    tafsirLanguage === 'ar'
+      ? 'আরবি তাফসীর'
+      : tafsirLanguage === 'en'
+        ? 'ইংরেজি তাফসীর'
+        : 'বাংলা অর্থ ও তাফসীর';
+
   useEffect(() => {
-    setMeaningModalAyah(null);
+    setMeaningModalTarget(null);
   }, [surah.id, showBengali]);
 
   useEffect(() => {
@@ -201,7 +212,7 @@ export const BookPage: React.FC<BookPageProps> = ({
     audioMode === 'range' && activeAudioTarget?.surahId === surah.id;
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
-    if (grammarTarget || meaningModalAyah || e.touches.length !== 1) {
+    if (grammarTarget || meaningModalTarget || e.touches.length !== 1) {
       touchStartRef.current = null;
       return;
     }
@@ -212,7 +223,7 @@ export const BookPage: React.FC<BookPageProps> = ({
   const handleTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    if (!start || grammarTarget || meaningModalAyah || e.changedTouches.length !== 1) {
+    if (!start || grammarTarget || meaningModalTarget || e.changedTouches.length !== 1) {
       return;
     }
     const t = e.changedTouches[0];
@@ -576,10 +587,10 @@ export const BookPage: React.FC<BookPageProps> = ({
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setMeaningModalAyah(ayah);
+                            setMeaningModalTarget({ ayah, partAyah: part.ayah });
                           }}
-                          aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ ও তাফসীর দেখুন`}
-                          title="ক্লিক করে বাংলা অর্থ ও তাফসীর দেখুন"
+                          aria-label={`আয়াত ${part.ayahAr} এর ${tafsirLabelBn} দেখুন`}
+                          title={`ক্লিক করে ${tafsirLabelBn} দেখুন`}
                           className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
                             theme === 'dark'
                               ? 'hover:bg-white/[0.13]'
@@ -696,10 +707,10 @@ export const BookPage: React.FC<BookPageProps> = ({
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setMeaningModalAyah(ayah);
+                                setMeaningModalTarget({ ayah, partAyah: part.ayah });
                               }}
-                              aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ ও তাফসীর দেখুন`}
-                              title="ক্লিক করে বাংলা অর্থ ও তাফসীর দেখুন"
+                              aria-label={`আয়াত ${part.ayahAr} এর ${tafsirLabelBn} দেখুন`}
+                              title={`ক্লিক করে ${tafsirLabelBn} দেখুন`}
                               className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
                                 theme === 'dark'
                                   ? 'hover:bg-white/[0.13]'
@@ -758,10 +769,10 @@ export const BookPage: React.FC<BookPageProps> = ({
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setMeaningModalAyah(ayah);
+                                  setMeaningModalTarget({ ayah, partAyah: part.ayah });
                                 }}
-                                aria-label={`আয়াত ${part.ayahAr} এর বাংলা অর্থ ও তাফসীর দেখুন`}
-                                title="ক্লিক করে বাংলা অর্থ ও তাফসীর দেখুন"
+                                aria-label={`আয়াত ${part.ayahAr} এর ${tafsirLabelBn} দেখুন`}
+                                title={`ক্লিক করে ${tafsirLabelBn} দেখুন`}
                                 className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
                                   theme === 'dark'
                                     ? 'hover:bg-white/[0.13]'
@@ -864,27 +875,31 @@ export const BookPage: React.FC<BookPageProps> = ({
       </div>
 
       <AyahMeaningModal
-        ayah={meaningModalAyah}
+        target={meaningModalTarget}
         surah={surah}
+        tafsirLanguage={tafsirLanguage}
         theme={theme}
         fontSize={fontSize}
         isBookmarked={
-          meaningModalAyah
+          meaningModalTarget
             ? bookmarks.some(
-                (b) => b.suraId === surah.id && b.ayah === meaningModalAyah.ayah
+                (b) =>
+                  b.suraId === surah.id &&
+                  b.ayah === meaningModalTarget.ayah.ayah
               )
             : false
         }
         onToggleBookmark={() => {
-          if (!meaningModalAyah) return;
+          if (!meaningModalTarget) return;
+          const targetAyah = meaningModalTarget.ayah;
           onToggleBookmark(
             surah,
-            meaningModalAyah.ayah,
-            meaningModalAyah.displayNumber,
-            meaningModalAyah.text || meaningModalAyah.arabicText || ''
+            targetAyah.ayah,
+            targetAyah.displayNumber,
+            targetAyah.text || targetAyah.arabicText || ''
           );
         }}
-        onClose={() => setMeaningModalAyah(null)}
+        onClose={() => setMeaningModalTarget(null)}
       />
 
       <ArabicGrammarModal

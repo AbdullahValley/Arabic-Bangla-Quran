@@ -15,10 +15,12 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { RECITERS, type ReciterId } from '../types/audio';
-import type {
-  MergedSurah,
-  ReadingLayout,
-  ThemeMode,
+import {
+  TAFSIR_LANGUAGES,
+  type MergedSurah,
+  type ReadingLayout,
+  type TafsirLanguage,
+  type ThemeMode,
 } from '../types/quran';
 import { HeaderSearch } from './HeaderSearch';
 
@@ -42,6 +44,8 @@ interface TopBarProps {
   onChangeLayout: (layout: ReadingLayout) => void;
   reciterId: ReciterId;
   onChangeReciter: (reciterId: ReciterId) => void;
+  tafsirLanguage: TafsirLanguage;
+  onChangeTafsirLanguage: (lang: TafsirLanguage) => void;
   onOpenPdfModal: () => void;
   canDownload: boolean;
   bookmarkCount: number;
@@ -69,6 +73,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onChangeLayout,
   reciterId,
   onChangeReciter,
+  tafsirLanguage,
+  onChangeTafsirLanguage,
   onOpenPdfModal,
   canDownload,
   bookmarkCount,
@@ -342,6 +348,35 @@ export const TopBar: React.FC<TopBarProps> = ({
                           }`}
                         >
                           <span>{r.shortNameBn}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Selected Tafsir Language (আমার নির্বাচিত তাফসির) */}
+                <div className="mb-4">
+                  <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
+                    আমার নির্বাচিত তাফসির
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {TAFSIR_LANGUAGES.map((opt) => {
+                      const active = tafsirLanguage === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => onChangeTafsirLanguage(opt.id)}
+                          aria-pressed={active}
+                          className={`inline-flex items-center justify-center rounded border px-2 py-1.5 text-center text-xs font-medium transition-colors ${
+                            active
+                              ? theme === 'dark'
+                                ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                                : 'border-[#14532D] bg-[#14532D] text-white'
+                              : btnBorderClass
+                          }`}
+                        >
+                          <span>{opt.labelBn}</span>
                         </button>
                       );
                     })}
@@ -625,6 +660,34 @@ export const TopBar: React.FC<TopBarProps> = ({
                         }`}
                       >
                         <span>{r.shortNameBn}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="mb-4">
+                <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
+                  আমার নির্বাচিত তাফসির
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {TAFSIR_LANGUAGES.map((opt) => {
+                    const active = tafsirLanguage === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onChangeTafsirLanguage(opt.id)}
+                        aria-pressed={active}
+                        className={`inline-flex items-center justify-center rounded border px-2 py-1.5 text-center text-xs font-medium transition-colors ${
+                          active
+                            ? theme === 'dark'
+                              ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                              : 'border-[#14532D] bg-[#14532D] text-white'
+                            : btnBorderClass
+                        }`}
+                      >
+                        <span>{opt.labelBn}</span>
                       </button>
                     );
                   })}

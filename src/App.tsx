@@ -17,6 +17,7 @@ import type {
   BookmarkItem,
   MergedSurah,
   ReadingLayout,
+  TafsirLanguage,
   ThemeMode,
 } from './types/quran';
 import { tokenizeArabicAyah } from './utils/arabicWords';
@@ -56,6 +57,7 @@ const STORAGE_ARABIC_FONT = 'quran_book_arabic_font_v3';
 const STORAGE_SHOW_ARABIC = 'quran_book_show_arabic_v1';
 const STORAGE_SHOW_BENGALI = 'quran_book_show_bengali_v2';
 const STORAGE_LAYOUT = 'quran_book_layout_v4';
+const STORAGE_TAFSIR_LANG = 'quran_book_tafsir_lang_v1';
 const STORAGE_BOOKMARKS = 'quran_book_bookmarks_v1';
 
 function getDefaultBangladeshTheme(): ThemeMode {
@@ -144,6 +146,14 @@ export default function App() {
       return saved;
     }
     return 'book';
+  });
+
+  const [tafsirLanguage, setTafsirLanguage] = useState<TafsirLanguage>(() => {
+    const saved = localStorage.getItem(STORAGE_TAFSIR_LANG);
+    if (saved === 'ar' || saved === 'en' || saved === 'bn') {
+      return saved;
+    }
+    return 'bn';
   });
 
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => {
@@ -268,6 +278,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_LAYOUT, readingLayout);
   }, [readingLayout]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_TAFSIR_LANG, tafsirLanguage);
+  }, [tafsirLanguage]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_SURAH, String(currentSurahId));
@@ -504,6 +518,8 @@ export default function App() {
         onChangeLayout={setReadingLayout}
         reciterId={audio.config.reciterId}
         onChangeReciter={audio.changeReciter}
+        tafsirLanguage={tafsirLanguage}
+        onChangeTafsirLanguage={setTafsirLanguage}
         onOpenPdfModal={() => {
           setVerifiedPdfCoupon(null);
           setPdfModalOpen(false);
@@ -600,6 +616,7 @@ export default function App() {
               arabicFontSize={arabicFontSize}
               showArabic={showArabic}
               showBengali={showBengali}
+              tafsirLanguage={tafsirLanguage}
               theme={theme}
               bookmarks={bookmarks}
               highlightedAyah={highlightedAyah}

@@ -1,11 +1,47 @@
 import React, { useEffect, useState } from 'react';
 import { Bookmark, Check, Copy, X } from 'lucide-react';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
-import type { MergedAyah, MergedSurah, ThemeMode } from '../types/quran';
+import type {
+  MergedAyah,
+  MergedSurah,
+  TafsirLanguage,
+  ThemeMode,
+} from '../types/quran';
+import {
+  formatTafsirAyahDisplayBn,
+  getMukhtasarEntry,
+  type MukhtasarTafsirResult,
+} from '../utils/mukhtasarTafsir';
+import { normalizeQuranArabicForDisplay } from '../utils/quranMerge';
+
+const QPC_FALLBACK_PUNCT_SPLIT_RE = /([،؛؟«»﴿﴾():\-.!]+)/g;
+const QPC_FALLBACK_PUNCT_TEST_RE = /^[،؛؟«»﴿﴾():\-.!]+$/;
+
+function renderArabicTafsirParagraph(text: string): React.ReactNode {
+  const normalized = normalizeQuranArabicForDisplay(text);
+  const parts = normalized.split(QPC_FALLBACK_PUNCT_SPLIT_RE);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (QPC_FALLBACK_PUNCT_TEST_RE.test(part)) {
+      return (
+        <span key={idx} className="font-arabic">
+          {part}
+        </span>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+export interface AyahMeaningTarget {
+  ayah: MergedAyah;
+  partAyah: number;
+}
 
 interface AyahMeaningModalProps {
-  ayah: MergedAyah | null;
+  target: AyahMeaningTarget | null;
   surah: MergedSurah;
+  tafsirLanguage: TafsirLanguage;
   theme: ThemeMode;
   fontSize: number;
   isBookmarked: boolean;
@@ -14,8 +50,9 @@ interface AyahMeaningModalProps {
 }
 
 export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
-  ayah,
+  target,
   surah,
+  tafsirLanguage,
   theme,
   fontSize,
   isBookmarked,
@@ -23,13 +60,62 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
   onClose,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [remoteEntry, setRemoteEntry] = useState<MukhtasarTafsirResult | null>(
+    null
+  );
+  const [loadingRemote, setLoadingRemote] = useState(false);
+  const [remoteError, setRemoteError] = useState<string | null>(null);
+  const [retrySeq, setRetrySeq] = useState(0);
 
   useEffect(() => {
     setCopied(false);
-  }, [ayah?.ayah, surah.id]);
+  }, [target?.partAyah, surah.id, tafsirLanguage]);
 
   useEffect(() => {
-    if (!ayah) return;
+    if (!target || tafsirLanguage === 'bn') {
+      setRemoteEntry(null);
+      setLoadingRemote(false);
+      setRemoteError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingRemote(true);
+    setRemoteError(null);
+
+    getMukhtasarEntry(tafsirLanguage, surah.id, target.partAyah)
+      .then((entry) => {
+        if (cancelled) return;
+        if (!entry) {
+          setRemoteEntry(null);
+          setRemoteError('এই আয়াতের তাফসীর পাওয়া যায়নি।');
+        } else {
+          setRemoteEntry(entry);
+          setRemoteError(null);
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setRemoteEntry(null);
+        setRemoteError(
+          err instanceof Error
+            ? err.message
+            : 'তাফসীর লোড করতে সমস্যা হয়েছে।'
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingRemote(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [target, surah.id, tafsirLanguage, retrySeq]);
+
+  useEffect(() => {
+    if (!target) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -38,11 +124,28 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [ayah, onClose]);
+  }, [target, onClose]);
 
-  useModalBackHandler(Boolean(ayah), onClose);
+  useModalBackHandler(Boolean(target), onClose);
 
-  if (!ayah) return null;
+  if (!target) return null;
+
+  const { ayah, partAyah } = target;
+
+  const displayNumber =
+    tafsirLanguage === 'bn'
+      ? ayah.displayNumber
+      : formatTafsirAyahDisplayBn(partAyah, remoteEntry?.ayahKeys);
+
+  const displayedText =
+    tafsirLanguage === 'bn' ? ayah.text : (remoteEntry?.text ?? '');
+
+  const paragraphs = displayedText
+    ? displayedText
+        .split(/\n{2,}/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+    : [];
 
   const surface =
     theme === 'paper'
@@ -76,7 +179,8 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
         : 'border-[#2D2823] hover:bg-[#24201C]';
 
   const handleCopyMeaning = async () => {
-    const formatted = `${ayah.text}\n— সূরা ${surah.name} (${surah.serialBn}:${ayah.displayNumber})`;
+    if (!displayedText) return;
+    const formatted = `${displayedText}\n— সূরা ${surah.name} (${surah.serialBn}:${displayNumber})`;
 
     let ok = false;
     try {
@@ -129,7 +233,7 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
               id="ayah-meaning-modal-title"
               className="font-book-serif truncate text-base font-bold sm:text-lg"
             >
-              সূরা {surah.name} · আয়াত {ayah.displayNumber}
+              সূরা {surah.name} · আয়াত {displayNumber}
             </h2>
             <p className={`mt-0.5 text-xs ${muted}`}>
               আল মুখতাসার ফী তাফসীরিল কুরআনিল কারীম
@@ -148,15 +252,64 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
 
         {/* Scrollable Content */}
         <div className="toc-scroll flex-1 overflow-y-auto px-5 py-5">
-          <div
-            className="font-book-serif text-justify"
-            style={{
-              fontSize: `${Math.max(16, Math.min(22, fontSize))}px`,
-              lineHeight: 1.9,
-            }}
-          >
-            <span>{ayah.text}</span>
-          </div>
+          {tafsirLanguage !== 'bn' && loadingRemote ? (
+            <div className={`py-8 text-center text-sm ${muted}`}>
+              তাফসীর লোড হচ্ছে...
+            </div>
+          ) : tafsirLanguage !== 'bn' && remoteError ? (
+            <div className="py-6 text-center">
+              <p className="text-sm font-medium text-red-700 dark:text-red-400">
+                {remoteError}
+              </p>
+              <button
+                type="button"
+                onClick={() => setRetrySeq((s) => s + 1)}
+                className={`mt-3 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${btnBorder}`}
+              >
+                আবার চেষ্টা করুন
+              </button>
+            </div>
+          ) : tafsirLanguage === 'ar' ? (
+            <div
+              dir="rtl"
+              lang="ar"
+              className="font-qpc-nastaleeq quran-text space-y-3 text-right font-normal"
+              style={{
+                fontSize: `${Math.max(24, Math.min(34, fontSize + 5))}px`,
+                lineHeight: 2.18,
+              }}
+            >
+              {paragraphs.map((p, idx) => (
+                <p key={idx}>{renderArabicTafsirParagraph(p)}</p>
+              ))}
+            </div>
+          ) : tafsirLanguage === 'en' ? (
+            <div
+              dir="ltr"
+              lang="en"
+              className="font-english-serif space-y-3.5 text-justify tracking-[0.005em]"
+              style={{
+                fontSize: `${Math.max(16, Math.min(20, fontSize - 2))}px`,
+                lineHeight: 1.78,
+              }}
+            >
+              {paragraphs.map((p, idx) => (
+                <p key={idx}>{p}</p>
+              ))}
+            </div>
+          ) : (
+            <div
+              className="font-book-serif space-y-3 text-justify"
+              style={{
+                fontSize: `${Math.max(16, Math.min(22, fontSize))}px`,
+                lineHeight: 1.9,
+              }}
+            >
+              {paragraphs.map((p, idx) => (
+                <p key={idx}>{p}</p>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Footer actions */}
@@ -181,7 +334,8 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
             <button
               type="button"
               onClick={() => void handleCopyMeaning()}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${btnBorder}`}
+              disabled={!displayedText || loadingRemote}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${btnBorder}`}
             >
               {copied ? (
                 <Check className={`h-3.5 w-3.5 ${accentClass}`} />

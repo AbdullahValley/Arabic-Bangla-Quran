@@ -12,6 +12,7 @@
 @layer base {
   :root {
     --font-serif-bn: "Noto Serif Bengali", Georgia, serif;
+    --font-serif-en: "Noto Serif", Georgia, Cambria, "Times New Roman", serif;
     --font-sans-bn: "Hind Siliguri", system-ui, -apple-system, sans-serif;
     --font-arabic: "Amiri", "Traditional Arabic", "Noto Naskh Arabic", "Geeza Pro", serif;
     --font-qpc-nastaleeq: "qpc-nastaleeq", "Amiri", "Traditional Arabic", serif;
@@ -31,6 +32,10 @@
 
 .font-book-serif {
   font-family: var(--font-serif-bn);
+}
+
+.font-english-serif {
+  font-family: var(--font-serif-en);
 }
 
 .font-ui-sans {

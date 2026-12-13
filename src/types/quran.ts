@@ -46,6 +46,18 @@ export type ThemeMode = 'paper' | 'white' | 'dark';
 export type ReadingLayout = 'book' | 'verse' | 'read';
 export type ActiveView = 'reader' | 'index';
 export type PdfPageSize = 'B5' | 'A5' | 'A4';
+export type TafsirLanguage = 'ar' | 'en' | 'bn';
+
+export interface TafsirOption {
+  id: TafsirLanguage;
+  labelBn: string;
+}
+
+export const TAFSIR_LANGUAGES: TafsirOption[] = [
+  { id: 'ar', labelBn: 'আরবি' },
+  { id: 'en', labelBn: 'ইংরেজি' },
+  { id: 'bn', labelBn: 'বাংলা' },
+];
 
 export interface BookmarkItem {
   suraId: number;
