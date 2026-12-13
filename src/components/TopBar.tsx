@@ -8,6 +8,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  FileText,
   List,
   Minus,
   Moon,
@@ -582,13 +583,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                     <button
                       type="button"
                       onClick={() => onChangeTheme('paper')}
-                      className={`rounded border py-1.5 text-xs font-medium transition-colors ${
+                      className={`inline-flex items-center justify-center gap-1 rounded border py-1.5 text-xs font-medium transition-colors ${
                         theme === 'paper'
                           ? 'border-[#855E22] bg-[#F3E9D2] text-[#1C1917]'
                           : btnBorderClass
                       }`}
                     >
-                      কাগজ
+                      <FileText className="h-3 w-3" /> কাগজ
                     </button>
                     <button
                       type="button"
@@ -970,13 +971,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <button
                     type="button"
                     onClick={() => onChangeTheme('paper')}
-                    className={`rounded border py-1.5 text-xs font-medium transition-colors ${
+                    className={`inline-flex items-center justify-center gap-1 rounded border py-1.5 text-xs font-medium transition-colors ${
                       theme === 'paper'
                         ? 'border-[#855E22] bg-[#F3E9D2] text-[#1C1917]'
                         : btnBorderClass
                     }`}
                   >
-                    কাগজ
+                    <FileText className="h-3 w-3" /> কাগজ
                   </button>
                   <button
                     type="button"
