@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { SlidersHorizontal, SkipBack, SkipForward, X } from 'lucide-react';
 import {
   getReciterInfo,
@@ -18,6 +18,7 @@ interface AudioMiniPlayerProps {
   isPlaying: boolean;
   isBuffering: boolean;
   progress: number;
+  subscribeProgress: (listener: (ratio: number) => void) => () => void;
   queuePosition: { index: number; total: number; rangePass: number };
   prefetchProgress: { done: number; total: number } | null;
   playbackRate: number;
@@ -39,6 +40,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
   isPlaying,
   isBuffering,
   progress,
+  subscribeProgress,
   queuePosition,
   prefetchProgress,
   playbackRate,
@@ -51,6 +53,19 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
   onOpenController,
   onStop,
 }) => {
+  const [liveProgress, setLiveProgress] = useState(progress);
+
+  useEffect(() => {
+    setLiveProgress(progress);
+  }, [progress]);
+
+  useEffect(() => {
+    if (!isMiniPlayerVisible) return;
+    return subscribeProgress((ratio) => {
+      setLiveProgress(ratio);
+    });
+  }, [isMiniPlayerVisible, subscribeProgress]);
+
   if (!isMiniPlayerVisible || !activeTarget) return null;
 
   const surah = surahs.find((s) => s.id === activeTarget.surahId);
@@ -79,7 +94,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
         aria-label="অডিও অগ্রগতি"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(progress * 100)}
+        aria-valuenow={Math.round(liveProgress * 100)}
         tabIndex={0}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
@@ -95,7 +110,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
           className={`h-full transition-[width] duration-150 ${
             theme === 'dark' ? 'bg-emerald-500' : 'bg-[#1F6B3B]'
           }`}
-          style={{ width: `${Math.round(progress * 100)}%` }}
+          style={{ width: `${Math.round(liveProgress * 100)}%` }}
         />
       </div>
 
@@ -154,7 +169,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
             isActive={true}
             isPlaying={isPlaying}
             isBuffering={isBuffering}
-            progress={progress}
+            progress={liveProgress}
             theme={theme}
             onClick={onTogglePlayPause}
             ariaLabel={isPlaying ? 'বিরতি দিন' : 'চালু করুন'}
