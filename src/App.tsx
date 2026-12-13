@@ -63,6 +63,7 @@ const STORAGE_SELECTED_TRANSLATIONS = 'quran_book_selected_translations_v1';
 const STORAGE_TRANSLATION_ORDER = 'quran_book_translation_order_v1';
 const STORAGE_LAYOUT = 'quran_book_layout_v4';
 const STORAGE_TAFSIR_LANG = 'quran_book_tafsir_lang_v1';
+const STORAGE_TAJWEED = 'quran_book_tajweed_v1';
 const STORAGE_BOOKMARKS = 'quran_book_bookmarks_v1';
 
 function getDefaultBangladeshTheme(): ThemeMode {
@@ -138,6 +139,10 @@ export default function App() {
     if (initialDeepLinkRef.current) return true;
     const saved = localStorage.getItem(STORAGE_SHOW_ARABIC);
     return saved === 'false' ? false : true;
+  });
+
+  const [tajweedEnabled, setTajweedEnabled] = useState<boolean>(() => {
+    return localStorage.getItem(STORAGE_TAJWEED) === 'true';
   });
 
   const [selectedTranslations, setSelectedTranslations] = useState<
@@ -348,6 +353,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_SHOW_ARABIC, String(showArabic));
   }, [showArabic]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_TAJWEED, String(tajweedEnabled));
+  }, [tajweedEnabled]);
 
   useEffect(() => {
     localStorage.setItem(
@@ -600,6 +609,8 @@ export default function App() {
         onChangeArabicFontSize={setArabicFontSize}
         showArabic={showArabic}
         onToggleArabic={() => setShowArabic((prev) => !prev)}
+        tajweedEnabled={tajweedEnabled}
+        onToggleTajweed={() => setTajweedEnabled((prev) => !prev)}
         selectedTranslations={selectedTranslations}
         translationOrder={translationOrder}
         onToggleTranslationLanguage={handleToggleTranslationLanguage}
@@ -705,6 +716,7 @@ export default function App() {
               fontSize={fontSize}
               arabicFontSize={arabicFontSize}
               showArabic={showArabic}
+              tajweedEnabled={tajweedEnabled}
               selectedTranslations={selectedTranslations}
               translationOrder={translationOrder}
               tafsirLanguage={tafsirLanguage}
@@ -713,6 +725,8 @@ export default function App() {
               highlightedAyah={highlightedAyah}
               audioMode={audio.mode}
               activeAudioTarget={audio.activeTarget}
+              activeAudioWordIndex={audio.activeWordIndex}
+              scrollWhilePlaying={audio.scrollWhilePlaying}
               isAudioPlaying={audio.isPlaying}
               isAudioBuffering={audio.isBuffering}
               audioProgress={audio.progress}
@@ -792,7 +806,10 @@ export default function App() {
         surahs={surahs}
         defaultLayout={readingLayout}
         defaultShowArabic={showArabic}
-        defaultShowBengali={selectedTranslations.length > 0}
+        defaultShowBengali={selectedTranslations.includes('bn')}
+        defaultTajweedEnabled={tajweedEnabled}
+        defaultSelectedTranslations={selectedTranslations}
+        translationOrder={translationOrder}
         theme={theme}
         verifiedCouponCode={verifiedPdfCoupon}
         onConsumeCoupon={(code) => {

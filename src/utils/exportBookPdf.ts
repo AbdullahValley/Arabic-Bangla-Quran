@@ -1,20 +1,45 @@
-import type {
-  ArabicVersePart,
-  MergedSurah,
-  PdfPageSize,
-  ReadingLayout,
+import {
+  DEFAULT_TRANSLATION_ORDER,
+  type ArabicVersePart,
+  type MergedSurah,
+  type PdfPageSize,
+  type ReadingLayout,
+  type TranslationLanguage,
 } from '../types/quran';
-import { toBengaliDigits } from './quranMerge';
+import {
+  formatAyahRangeByLang,
+  resolveMukhtasarFromMap,
+  type RawMukhtasarMap,
+} from './mukhtasarTafsir';
+import { normalizeQuranArabicForDisplay, toBengaliDigits } from './quranMerge';
 import { generateQrMatrixV2 } from './qrMatrix';
+import {
+  analyzeArabicTajweed,
+  getTajweedRuleColor,
+  type TajweedSegment,
+  type TajweedWordToken,
+} from './tajweed';
+
+export interface PdfRemoteTranslationMaps {
+  en?: RawMukhtasarMap | null;
+  ar?: RawMukhtasarMap | null;
+}
 
 export interface PdfContentOptions {
   includeArabic: boolean;
   includeBengali: boolean;
+  includeEnglish?: boolean;
+  includeArabicTranslation?: boolean;
+  tajweedEnabled?: boolean;
+  translationOrder?: TranslationLanguage[];
+  remoteMaps?: PdfRemoteTranslationMaps;
 }
 
 export const DEFAULT_PDF_CONTENT_OPTIONS: PdfContentOptions = {
   includeArabic: true,
   includeBengali: true,
+  includeEnglish: false,
+  includeArabicTranslation: false,
 };
 
 export interface PdfSizeSpec {
@@ -134,16 +159,25 @@ interface WrappedLine {
   tokens: WordToken[];
   isLastLine: boolean;
   surah: MergedSurah;
+  lang?: 'bn' | 'en';
 }
 
 type ArabicSegment =
-  | { kind: 'text'; text: string; width: number }
-  | { kind: 'badge'; label: string; width: number };
+  | {
+      kind: 'text';
+      text: string;
+      width: number;
+      flushWithPrev?: boolean;
+      tajweedSegments?: TajweedSegment[];
+    }
+  | { kind: 'amiri'; text: string; width: number; bold?: boolean; flushWithPrev?: boolean }
+  | { kind: 'badge'; label: string; width: number; flushWithPrev?: boolean };
 
 interface WrappedArabicLine {
   segments: ArabicSegment[];
   isLastLine: boolean;
   surah: MergedSurah;
+  fontSizePx?: number;
 }
 
 type PageBlock =
@@ -158,6 +192,7 @@ type PageBlock =
       surah: MergedSurah;
       y: number;
       height: number;
+      tajweedTokens?: TajweedWordToken[];
     }
   | {
       kind: 'arabic-line';
@@ -215,6 +250,18 @@ export interface PaginatedBookResult {
   totalPages: number;
   tocPageCount: number;
   spaceWidth: number;
+  enSpaceWidth: number;
+}
+
+const QPC_FALLBACK_PUNCT_SPLIT_RE = /([،؛؟«»﴿﴾():\-.!]+)/g;
+const QPC_FALLBACK_PUNCT_TEST_RE = /^[،؛؟«»﴿﴾():\-.!]+$/;
+
+function getEnglishBodySizePx(bodySizePx: number): number {
+  return Math.max(11.5, Math.round((bodySizePx - 1) * 10) / 10);
+}
+
+function getArabicTafsirSizePx(arabicSizePx: number): number {
+  return Math.max(14.5, Math.round(arabicSizePx * 0.88 * 10) / 10);
 }
 
 function createTextMeasurer(bodySizePx: number, arabicSizePx: number) {
@@ -224,9 +271,15 @@ function createTextMeasurer(bodySizePx: number, arabicSizePx: number) {
     throw new Error('ক্যানভাস তৈরি করা যায়নি।');
   }
 
+  const enSizePx = getEnglishBodySizePx(bodySizePx);
+  const arTafsirSizePx = getArabicTafsirSizePx(arabicSizePx);
+
   const regularFont = `400 ${bodySizePx}px "Noto Serif Bengali", Georgia, serif`;
   const boldFont = `700 ${bodySizePx}px "Noto Serif Bengali", Georgia, serif`;
+  const regularEnFont = `400 ${enSizePx}px "Noto Serif", Georgia, serif`;
+  const boldEnFont = `700 ${enSizePx}px "Noto Serif", Georgia, serif`;
   const arabicFont = `400 ${arabicSizePx}px "qpc-nastaleeq", "Amiri", serif`;
+  const arTafsirFont = `400 ${arTafsirSizePx}px "qpc-nastaleeq", "Amiri", serif`;
   const badgeFontFamily = `"Amiri", "Traditional Arabic", "Noto Naskh Arabic", "Geeza Pro", serif`;
   const makeBadgeFont = (labelLen: number) => {
     const scale = labelLen >= 3 ? 0.50 : 0.60;
@@ -235,9 +288,13 @@ function createTextMeasurer(bodySizePx: number, arabicSizePx: number) {
 
   const regCache = new Map<string, number>();
   const boldCache = new Map<string, number>();
+  const enRegCache = new Map<string, number>();
+  const enBoldCache = new Map<string, number>();
 
   ctx.font = regularFont;
   const spaceWidth = ctx.measureText(' ').width || bodySizePx * 0.28;
+  ctx.font = regularEnFont;
+  const enSpaceWidth = ctx.measureText(' ').width || enSizePx * 0.28;
 
   function measure(text: string, bold: boolean): number {
     const cache = bold ? boldCache : regCache;
@@ -249,8 +306,28 @@ function createTextMeasurer(bodySizePx: number, arabicSizePx: number) {
     return w;
   }
 
+  function measureEn(text: string, bold: boolean): number {
+    const cache = bold ? enBoldCache : enRegCache;
+    const hit = cache.get(text);
+    if (hit !== undefined) return hit;
+    ctx!.font = bold ? boldEnFont : regularEnFont;
+    const w = ctx!.measureText(text).width;
+    cache.set(text, w);
+    return w;
+  }
+
   function measureArabicPhrase(text: string): number {
     ctx!.font = arabicFont;
+    return ctx!.measureText(text).width;
+  }
+
+  function measureArabicTafsirText(text: string): number {
+    ctx!.font = arTafsirFont;
+    return ctx!.measureText(text).width;
+  }
+
+  function measureArabicTafsirAmiri(text: string, bold = false): number {
+    ctx!.font = `${bold ? '600' : '400'} ${arTafsirSizePx}px ${badgeFontFamily}`;
     return ctx!.measureText(text).width;
   }
 
@@ -263,9 +340,13 @@ function createTextMeasurer(bodySizePx: number, arabicSizePx: number) {
 
   return {
     measure,
+    measureEn,
     measureArabicPhrase,
+    measureArabicTafsirText,
+    measureArabicTafsirAmiri,
     measureArabicBadge,
     spaceWidth,
+    enSpaceWidth,
     regularFont,
     boldFont,
   };
@@ -275,7 +356,8 @@ function wrapTokens(
   tokens: WordToken[],
   maxWidth: number,
   spaceWidth: number,
-  surah: MergedSurah
+  surah: MergedSurah,
+  lang: 'bn' | 'en' = 'bn'
 ): WrappedLine[] {
   if (tokens.length === 0) return [];
   const lines: WrappedLine[] = [];
@@ -290,6 +372,7 @@ function wrapTokens(
         tokens: current,
         isLastLine: false,
         surah,
+        lang,
       });
       current = [tok];
       currentW = tok.width;
@@ -304,6 +387,7 @@ function wrapTokens(
       tokens: current,
       isLastLine: true,
       surah,
+      lang,
     });
   }
 
@@ -316,7 +400,8 @@ function wrapArabicParts(
   surah: MergedSurah,
   arabicSizePx: number,
   measureArabicPhrase: (text: string) => number,
-  measureArabicBadge: (label: string) => number
+  measureArabicBadge: (label: string) => number,
+  tajweedEnabled = false
 ): WrappedArabicLine[] {
   if (parts.length === 0) return [];
   const lines: WrappedArabicLine[] = [];
@@ -335,15 +420,30 @@ function wrapArabicParts(
 
   for (let p = 0; p < parts.length; p++) {
     const part = parts[p];
-    const words = part.text.split(/\s+/).filter(Boolean);
-    for (let w = 0; w < words.length; w++) {
-      const word = words[w];
-      const wordW = measureArabicPhrase(word);
+    const wordEntries: Array<{ text: string; tajweedSegments?: TajweedSegment[] }> =
+      tajweedEnabled
+        ? analyzeArabicTajweed(part.text).tokens.map((tok) => ({
+            text: tok.text,
+            tajweedSegments: tok.segments,
+          }))
+        : part.text
+            .split(/\s+/)
+            .filter(Boolean)
+            .map((word) => ({ text: word }));
+
+    for (let w = 0; w < wordEntries.length; w++) {
+      const entry = wordEntries[w];
+      const wordW = measureArabicPhrase(entry.text);
       const totalWithWord = usedW > 0 ? usedW + segGap + wordW : wordW;
       if (currentSegments.length > 0 && totalWithWord > maxWidth) {
         commitLine(false);
       }
-      currentSegments.push({ kind: 'text', text: word, width: wordW });
+      currentSegments.push({
+        kind: 'text',
+        text: entry.text,
+        width: wordW,
+        tajweedSegments: entry.tajweedSegments,
+      });
       usedW += (usedW > 0 ? segGap : 0) + wordW;
     }
 
@@ -366,6 +466,86 @@ function wrapArabicParts(
   return lines;
 }
 
+function wrapArabicTafsirItems(
+  items: Array<{ labelNumber: string; text: string }>,
+  maxWidth: number,
+  surah: MergedSurah,
+  arTafsirSizePx: number,
+  measureArabicTafsirText: (text: string) => number,
+  measureArabicTafsirAmiri: (text: string, bold?: boolean) => number
+): WrappedArabicLine[] {
+  if (items.length === 0) return [];
+  const lines: WrappedArabicLine[] = [];
+  const segGap = Math.max(3.5, arTafsirSizePx * 0.24);
+
+  let currentSegments: ArabicSegment[] = [];
+  let usedW = 0;
+
+  const commitLine = (isLastLine: boolean) => {
+    if (currentSegments.length > 0) {
+      lines.push({
+        segments: currentSegments,
+        isLastLine,
+        surah,
+        fontSizePx: arTafsirSizePx,
+      });
+      currentSegments = [];
+      usedW = 0;
+    }
+  };
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const numLabel = `(${item.labelNumber})`;
+    const numW = measureArabicTafsirAmiri(numLabel, true);
+    const totalWithNum = usedW > 0 ? usedW + segGap + numW : numW;
+    if (currentSegments.length > 0 && totalWithNum > maxWidth) {
+      commitLine(false);
+    }
+    currentSegments.push({
+      kind: 'amiri',
+      text: numLabel,
+      width: numW,
+      bold: true,
+    });
+    usedW += (usedW > 0 ? segGap : 0) + numW;
+
+    const normalized = normalizeQuranArabicForDisplay(item.text);
+    const words = normalized.split(/\s+/).filter(Boolean);
+    for (let w = 0; w < words.length; w++) {
+      const rawWord = words[w];
+      const subParts = rawWord.split(QPC_FALLBACK_PUNCT_SPLIT_RE).filter(Boolean);
+      const wordSegs: ArabicSegment[] = [];
+      let totalWordW = 0;
+      for (let sp = 0; sp < subParts.length; sp++) {
+        const part = subParts[sp];
+        const isPunct = QPC_FALLBACK_PUNCT_TEST_RE.test(part);
+        const wPart = isPunct
+          ? measureArabicTafsirAmiri(part, false)
+          : measureArabicTafsirText(part);
+        totalWordW += wPart;
+        wordSegs.push({
+          kind: isPunct ? 'amiri' : 'text',
+          text: part,
+          width: wPart,
+          flushWithPrev: sp > 0,
+        });
+      }
+      if (wordSegs.length === 0) continue;
+
+      const totalWithWord = usedW > 0 ? usedW + segGap + totalWordW : totalWordW;
+      if (currentSegments.length > 0 && totalWithWord > maxWidth) {
+        commitLine(false);
+      }
+      currentSegments.push(...wordSegs);
+      usedW += (usedW > 0 ? segGap : 0) + totalWordW;
+    }
+  }
+
+  commitLine(true);
+  return lines;
+}
+
 export async function ensurePdfFontsLoaded(): Promise<void> {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
   try {
@@ -374,9 +554,12 @@ export async function ensurePdfFontsLoaded(): Promise<void> {
       document.fonts.load('400 18px "Noto Serif Bengali"'),
       document.fonts.load('600 18px "Noto Serif Bengali"'),
       document.fonts.load('700 18px "Noto Serif Bengali"'),
+      document.fonts.load('400 16px "Noto Serif"'),
+      document.fonts.load('700 16px "Noto Serif"'),
       document.fonts.load('400 24px "qpc-nastaleeq"'),
       document.fonts.load('400 18px "qpc-nastaleeq"'),
       document.fonts.load('400 26px "Amiri"'),
+      document.fonts.load('600 20px "Amiri"'),
       document.fonts.load('700 26px "Amiri"'),
     ]);
   } catch {
@@ -423,12 +606,32 @@ export function paginateBookForPdf(
   layout: ReadingLayout,
   contentOptions: PdfContentOptions = DEFAULT_PDF_CONTENT_OPTIONS
 ): PaginatedBookResult {
-  const includeArabic =
-    contentOptions.includeArabic || !contentOptions.includeBengali;
-  const includeBengali =
-    contentOptions.includeBengali || !contentOptions.includeArabic;
+  const includeBengali = Boolean(contentOptions.includeBengali);
+  const includeEnglish = Boolean(contentOptions.includeEnglish);
+  const includeArabicTranslation = Boolean(
+    contentOptions.includeArabicTranslation
+  );
+  const hasAnyTranslation =
+    includeBengali || includeEnglish || includeArabicTranslation;
+  const includeArabic = contentOptions.includeArabic || !hasAnyTranslation;
+  const tajweedEnabled = includeArabic && Boolean(contentOptions.tajweedEnabled);
+  const bismillahTajweedTokens = tajweedEnabled
+    ? analyzeArabicTajweed('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ').tokens
+    : undefined;
+  const translationOrder = (
+    contentOptions.translationOrder ?? DEFAULT_TRANSLATION_ORDER
+  ).filter(
+    (lang) =>
+      (lang === 'bn' && includeBengali) ||
+      (lang === 'en' && includeEnglish) ||
+      (lang === 'ar' && includeArabicTranslation)
+  );
   const effectiveLayout: ReadingLayout =
-    !includeArabic && includeBengali ? 'verse' : layout;
+    !includeArabic && hasAnyTranslation
+      ? 'verse'
+      : translationOrder.length > 1
+        ? 'verse'
+        : layout;
 
   const spec = PDF_SIZE_SPECS[pageSize];
   const pageW = spec.widthMm * MM_TO_PX;
@@ -480,9 +683,13 @@ export function paginateBookForPdf(
 
   const {
     measure,
+    measureEn,
     measureArabicPhrase,
+    measureArabicTafsirText,
+    measureArabicTafsirAmiri,
     measureArabicBadge,
     spaceWidth,
+    enSpaceWidth,
   } = createTextMeasurer(spec.bodySizePx, spec.arabicSizePx);
 
   const plateHeight = spec.id === 'A5' ? 82 : 90;
@@ -491,10 +698,13 @@ export function paginateBookForPdf(
   const verseGap = spec.id === 'A5' ? 10 : 12;
   const bookBilingualGap = 8;
   const lineH = spec.lineHeightPx;
-  const arabicLineH = !includeBengali
+  const enLineH = Math.round(spec.lineHeightPx * 0.92 * 10) / 10;
+  const arTafsirSizePx = getArabicTafsirSizePx(spec.arabicSizePx);
+  const arTafsirLineH = Math.round(spec.arabicLineHeightPx * 0.9 * 10) / 10;
+  const arabicLineH = !hasAnyTranslation
     ? Math.round(spec.arabicLineHeightPx * 1.32)
     : spec.arabicLineHeightPx;
-  const bismillahH = (!includeBengali ? arabicLineH : spec.arabicLineHeightPx) + 6;
+  const bismillahH = (!hasAnyTranslation ? arabicLineH : spec.arabicLineHeightPx) + 6;
 
   const surahStartPages = new Map<number, number>();
   const surahPages: PaginatedSurahPage[] = [];
@@ -565,7 +775,55 @@ export function paginateBookForPdf(
         });
       }
     }
-    return wrapTokens(tokens, contentW, spaceWidth, surah);
+    return wrapTokens(tokens, contentW, spaceWidth, surah, 'bn');
+  };
+
+  const resolveRemoteItemsForAyah = (
+    surah: MergedSurah,
+    ayah: MergedSurah['ayahs'][number],
+    lang: 'en' | 'ar',
+    map: RawMukhtasarMap | null | undefined,
+    seenKeys: Set<string>
+  ): Array<{ labelNumber: string; text: string }> => {
+    if (!map) return [];
+    const partNumbers = ayah.arabicParts?.map((p) => p.ayah) ?? [ayah.ayah];
+    const items: Array<{ labelNumber: string; text: string }> = [];
+    for (let p = 0; p < partNumbers.length; p++) {
+      const partNum = partNumbers[p];
+      const res = resolveMukhtasarFromMap(map, lang, surah.id, partNum);
+      if (!res || seenKeys.has(res.resolvedKey)) continue;
+      seenKeys.add(res.resolvedKey);
+      items.push({
+        labelNumber: formatAyahRangeByLang(partNum, res.ayahKeys, lang),
+        text: res.text,
+      });
+    }
+    return items;
+  };
+
+  const buildEnglishLines = (
+    surah: MergedSurah,
+    items: Array<{ labelNumber: string; text: string }>
+  ): WrappedLine[] => {
+    if (items.length === 0) return [];
+    const tokens: WordToken[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const numText = `${items[i].labelNumber}.`;
+      tokens.push({
+        text: numText,
+        bold: true,
+        width: measureEn(numText, true),
+      });
+      const words = items[i].text.split(/\s+/).filter(Boolean);
+      for (let w = 0; w < words.length; w++) {
+        tokens.push({
+          text: words[w],
+          bold: false,
+          width: measureEn(words[w], false),
+        });
+      }
+    }
+    return wrapTokens(tokens, contentW, enSpaceWidth, surah, 'en');
   };
 
   const buildArabicLinesForAyahs = (
@@ -591,7 +849,8 @@ export function paginateBookForPdf(
       surah,
       spec.arabicSizePx,
       measureArabicPhrase,
-      measureArabicBadge
+      measureArabicBadge,
+      tajweedEnabled
     );
   };
 
@@ -601,39 +860,112 @@ export function paginateBookForPdf(
     return h;
   };
 
+  const enMap = contentOptions.remoteMaps?.en;
+  const arMap = contentOptions.remoteMaps?.ar;
+
   for (let sIdx = 0; sIdx < surahs.length; sIdx++) {
     const surah = surahs[sIdx];
     const verseGroups: FlowRow[][] = [];
+    const seenEnKeys = new Set<string>();
+    const seenArKeys = new Set<string>();
 
-    if (includeArabic && includeBengali) {
-      // Bilingual: each ayah displays Arabic first, then Bengali underneath
+    if (hasAnyTranslation && (includeArabic || translationOrder.length > 1 || includeEnglish || includeArabicTranslation)) {
+      // Per-ayah structured layout: optional Arabic Quran followed by active translation(s) in order
       for (let vIdx = 0; vIdx < surah.ayahs.length; vIdx++) {
         const ayah = surah.ayahs[vIdx];
         const rows: FlowRow[] = [];
-        const arLines = buildArabicLinesForAyahs(surah, [ayah]);
-        for (let a = 0; a < arLines.length; a++) {
-          rows.push({
-            kind: 'arabic-line',
-            line: arLines[a],
-            height: arabicLineH,
-          });
+
+        if (includeArabic) {
+          const arLines = buildArabicLinesForAyahs(surah, [ayah]);
+          for (let a = 0; a < arLines.length; a++) {
+            rows.push({
+              kind: 'arabic-line',
+              line: arLines[a],
+              height: arabicLineH,
+            });
+          }
+          if (arLines.length > 0) {
+            rows.push({ kind: 'spacer', height: 4 });
+          }
         }
-        if (arLines.length > 0) {
-          rows.push({ kind: 'spacer', height: 4 });
+
+        let addedTranslationBlocks = 0;
+        for (let tIdx = 0; tIdx < translationOrder.length; tIdx++) {
+          const lang = translationOrder[tIdx];
+          if (lang === 'bn') {
+            const bnLines = buildBengaliLines(surah, [ayah]);
+            if (bnLines.length > 0) {
+              if (addedTranslationBlocks > 0) {
+                rows.push({ kind: 'spacer', height: 4 });
+              }
+              for (let b = 0; b < bnLines.length; b++) {
+                rows.push({
+                  kind: 'line',
+                  line: bnLines[b],
+                  height: lineH,
+                });
+              }
+              addedTranslationBlocks++;
+            }
+          } else if (lang === 'en') {
+            const enItems = resolveRemoteItemsForAyah(
+              surah,
+              ayah,
+              'en',
+              enMap,
+              seenEnKeys
+            );
+            const enLines = buildEnglishLines(surah, enItems);
+            if (enLines.length > 0) {
+              if (addedTranslationBlocks > 0) {
+                rows.push({ kind: 'spacer', height: 4 });
+              }
+              for (let e = 0; e < enLines.length; e++) {
+                rows.push({
+                  kind: 'line',
+                  line: enLines[e],
+                  height: enLineH,
+                });
+              }
+              addedTranslationBlocks++;
+            }
+          } else if (lang === 'ar') {
+            const arItems = resolveRemoteItemsForAyah(
+              surah,
+              ayah,
+              'ar',
+              arMap,
+              seenArKeys
+            );
+            const arTafsirLines = wrapArabicTafsirItems(
+              arItems,
+              contentW,
+              surah,
+              arTafsirSizePx,
+              measureArabicTafsirText,
+              measureArabicTafsirAmiri
+            );
+            if (arTafsirLines.length > 0) {
+              if (addedTranslationBlocks > 0) {
+                rows.push({ kind: 'spacer', height: 4 });
+              }
+              for (let a = 0; a < arTafsirLines.length; a++) {
+                rows.push({
+                  kind: 'arabic-line',
+                  line: arTafsirLines[a],
+                  height: arTafsirLineH,
+                });
+              }
+              addedTranslationBlocks++;
+            }
+          }
         }
-        const bnLines = buildBengaliLines(surah, [ayah]);
-        for (let b = 0; b < bnLines.length; b++) {
-          rows.push({
-            kind: 'line',
-            line: bnLines[b],
-            height: lineH,
-          });
-        }
+
         if (rows.length > 0) {
           verseGroups.push(rows);
         }
       }
-    } else if (includeArabic && !includeBengali) {
+    } else if (includeArabic && !hasAnyTranslation) {
       // Arabic-only Mushaf
       if (layout === 'verse') {
         for (let vIdx = 0; vIdx < surah.ayahs.length; vIdx++) {
@@ -698,7 +1030,7 @@ export function paginateBookForPdf(
     const interGroupGap =
       effectiveLayout === 'verse'
         ? verseGap
-        : includeArabic && includeBengali
+        : includeArabic && hasAnyTranslation
           ? bookBilingualGap
           : 0;
 
@@ -759,6 +1091,7 @@ export function paginateBookForPdf(
         surah,
         y,
         height: bismillahH,
+        tajweedTokens: bismillahTajweedTokens,
       });
       y += bismillahH;
     }
@@ -768,7 +1101,7 @@ export function paginateBookForPdf(
       if (rows.length === 0) continue;
 
       const gH = groupHeight(rows);
-      const isBilingualVerse = includeArabic && includeBengali;
+      const isBilingualVerse = includeArabic && hasAnyTranslation;
       const keepTogetherThreshold = isBilingualVerse ? contentH * 0.42 : lineH * 8.5;
 
       if (
@@ -902,6 +1235,7 @@ export function paginateBookForPdf(
     totalPages,
     tocPageCount,
     spaceWidth,
+    enSpaceWidth,
   };
 }
 
@@ -1045,19 +1379,172 @@ function drawRunningHeaderFooter(
   );
 }
 
+const NON_LEFT_JOINING_ARABIC = new Set([
+  'ا',
+  'أ',
+  'إ',
+  'آ',
+  'ٱ',
+  'د',
+  'ذ',
+  'ر',
+  'ز',
+  'و',
+  'ؤ',
+  'ى',
+  'ة',
+  'ء',
+  'ۥ',
+  'ۦ',
+]);
+const ARABIC_COMBINING_RE =
+  /[\u064B-\u0656\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7-\u06E9\u06EC]/;
+
+function getLastBaseChar(str: string): string {
+  for (let i = str.length - 1; i >= 0; i--) {
+    if (!ARABIC_COMBINING_RE.test(str[i])) return str[i];
+  }
+  return '';
+}
+
+function getFirstBaseChar(str: string): string {
+  for (let i = 0; i < str.length; i++) {
+    if (!ARABIC_COMBINING_RE.test(str[i])) return str[i];
+  }
+  return '';
+}
+
+function drawTajweedArabicWordOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  word: string,
+  wordWidth: number,
+  tajweedSegments: TajweedSegment[] | undefined,
+  rightEdgeX: number,
+  yBaseline: number,
+  arabicSizePx: number
+) {
+  if (!tajweedSegments || tajweedSegments.length === 0) {
+    ctx.fillStyle = '#000000';
+    ctx.fillText(word, rightEdgeX, yBaseline);
+    return;
+  }
+
+  const firstRule = tajweedSegments[0].rule;
+  const allSameRule = tajweedSegments.every((s) => s.rule === firstRule);
+  if (allSameRule || tajweedSegments.length === 1) {
+    ctx.fillStyle = getTajweedRuleColor(firstRule, 'paper') ?? '#000000';
+    ctx.fillText(word, rightEdgeX, yBaseline);
+    return;
+  }
+
+  // Compute split offsets from the right edge while preserving cursive joining across segments
+  const splitOffsetsFromRight: number[] = [0];
+  let rightAcc = '';
+  for (let s = 0; s < tajweedSegments.length - 1; s++) {
+    rightAcc += tajweedSegments[s].text;
+    let leftAcc = '';
+    for (let k = s + 1; k < tajweedSegments.length; k++) {
+      leftAcc += tajweedSegments[k].text;
+    }
+
+    const lastRightBase = getLastBaseChar(rightAcc);
+    const firstLeftBase = getFirstBaseChar(leftAcc);
+    const joinsAcross =
+      Boolean(lastRightBase) &&
+      Boolean(firstLeftBase) &&
+      firstLeftBase !== 'ء' &&
+      !NON_LEFT_JOINING_ARABIC.has(lastRightBase);
+
+    const wRight = ctx.measureText(
+      joinsAcross ? `${rightAcc}\u200D` : rightAcc
+    ).width;
+    const wLeft = ctx.measureText(
+      joinsAcross ? `\u200D${leftAcc}` : leftAcc
+    ).width;
+    const sum = wRight + wLeft;
+    const offset = sum > 0 ? wordWidth * (wRight / sum) : 0;
+    const prevOffset = splitOffsetsFromRight[splitOffsetsFromRight.length - 1];
+    splitOffsetsFromRight.push(Math.max(prevOffset, Math.min(wordWidth, offset)));
+  }
+  splitOffsetsFromRight.push(wordWidth);
+
+  const clipPadX = Math.max(4, arabicSizePx * 0.28);
+  const clipTop = yBaseline - arabicSizePx * 1.45;
+  const clipHeight = arabicSizePx * 2.2;
+
+  for (let s = 0; s < tajweedSegments.length; s++) {
+    const seg = tajweedSegments[s];
+    const startFromRight = splitOffsetsFromRight[s];
+    const endFromRight = splitOffsetsFromRight[s + 1];
+    const clipRight =
+      s === 0 ? rightEdgeX + clipPadX : rightEdgeX - startFromRight;
+    const clipLeft =
+      s === tajweedSegments.length - 1
+        ? rightEdgeX - wordWidth - clipPadX
+        : rightEdgeX - endFromRight;
+    const clipWidth = clipRight - clipLeft;
+    if (clipWidth <= 0) continue;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(clipLeft, clipTop, clipWidth, clipHeight);
+    ctx.clip();
+    ctx.fillStyle = getTajweedRuleColor(seg.rule, 'paper') ?? '#000000';
+    ctx.fillText(word, rightEdgeX, yBaseline);
+    ctx.restore();
+  }
+}
+
 function drawBismillahOnCanvas(
   ctx: CanvasRenderingContext2D,
   centerX: number,
   yBaseline: number,
-  arabicSizePx: number
+  arabicSizePx: number,
+  tajweedTokens?: TajweedWordToken[]
 ) {
+  const bismillahText = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
+  const bisSize = arabicSizePx + 1.5;
   ctx.save();
   ctx.direction = 'rtl';
-  ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#000000';
-  ctx.font = `400 ${arabicSizePx + 1.5}px "qpc-nastaleeq", "Amiri", serif`;
-  ctx.fillText('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', centerX, yBaseline);
+  ctx.font = `400 ${bisSize}px "qpc-nastaleeq", "Amiri", serif`;
+
+  if (!tajweedTokens || tajweedTokens.length === 0) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#000000';
+    ctx.fillText(bismillahText, centerX, yBaseline);
+    ctx.restore();
+    return;
+  }
+
+  const totalW = ctx.measureText(bismillahText).width;
+  const spaceW = ctx.measureText(' ').width || bisSize * 0.26;
+  const wordWidths = tajweedTokens.map((t) => ctx.measureText(t.text).width);
+  const sumWordsW =
+    wordWidths.reduce((a, b) => a + b, 0) +
+    Math.max(0, tajweedTokens.length - 1) * spaceW;
+  const effectiveSpaceW =
+    tajweedTokens.length > 1 && totalW > sumWordsW
+      ? (totalW - wordWidths.reduce((a, b) => a + b, 0)) /
+        (tajweedTokens.length - 1)
+      : spaceW;
+
+  ctx.textAlign = 'right';
+  let cursorX = centerX + totalW / 2;
+  for (let i = 0; i < tajweedTokens.length; i++) {
+    const tok = tajweedTokens[i];
+    const w = wordWidths[i];
+    drawTajweedArabicWordOnCanvas(
+      ctx,
+      tok.text,
+      w,
+      tok.segments,
+      cursorX,
+      yBaseline,
+      bisSize
+    );
+    cursorX -= w + effectiveSpaceW;
+  }
   ctx.restore();
 }
 
@@ -1067,23 +1554,29 @@ function drawArabicLineOnCanvas(
   rightEdgeX: number,
   yBaseline: number,
   contentW: number,
-  arabicSizePx: number
+  defaultArabicSizePx: number
 ) {
   const segs = line.segments;
   if (segs.length === 0) return;
 
+  const arabicSizePx = line.fontSizePx ?? defaultArabicSizePx;
   const arabicFont = `400 ${arabicSizePx}px "qpc-nastaleeq", "Amiri", serif`;
   const badgeFontFamily = `"Amiri", "Traditional Arabic", "Noto Naskh Arabic", "Geeza Pro", serif`;
-  const segGap = Math.max(4, arabicSizePx * 0.25);
+  const segGap = Math.max(3.5, arabicSizePx * 0.25);
   const badgeD = arabicSizePx * 0.96;
 
+  let gapCount = 0;
+  for (let i = 1; i < segs.length; i++) {
+    if (!segs[i].flushWithPrev) gapCount++;
+  }
+
   let gap = segGap;
-  if (!line.isLastLine && segs.length > 1) {
+  if (!line.isLastLine && gapCount > 0) {
     let segsTotalW = 0;
     for (let i = 0; i < segs.length; i++) {
       segsTotalW += segs[i].width;
     }
-    const computed = (contentW - segsTotalW) / (segs.length - 1);
+    const computed = (contentW - segsTotalW) / gapCount;
     if (computed > 0) {
       gap = Math.max(segGap * 0.85, Math.min(arabicSizePx * 1.45, computed));
     }
@@ -1098,10 +1591,26 @@ function drawArabicLineOnCanvas(
   let cursorX = rightEdgeX;
   for (let i = 0; i < segs.length; i++) {
     const seg = segs[i];
+    const nextFlush = Boolean(segs[i + 1]?.flushWithPrev);
+    const stepGap = nextFlush ? 0 : gap;
+
     if (seg.kind === 'text') {
       ctx.font = arabicFont;
+      drawTajweedArabicWordOnCanvas(
+        ctx,
+        seg.text,
+        seg.width,
+        seg.tajweedSegments,
+        cursorX,
+        yBaseline,
+        arabicSizePx
+      );
+      ctx.fillStyle = '#000000';
+      cursorX -= seg.width + stepGap;
+    } else if (seg.kind === 'amiri') {
+      ctx.font = `${seg.bold ? '600' : '400'} ${arabicSizePx}px ${badgeFontFamily}`;
       ctx.fillText(seg.text, cursorX, yBaseline);
-      cursorX -= seg.width + gap;
+      cursorX -= seg.width + stepGap;
     } else {
       const cx = cursorX - seg.width / 2;
       const cy = yBaseline - arabicSizePx * 0.24;
@@ -1145,7 +1654,7 @@ function drawArabicLineOnCanvas(
       ctx.fillText(seg.label, cx, cy + yOffset);
       ctx.restore();
 
-      cursorX -= seg.width + gap;
+      cursorX -= seg.width + stepGap;
     }
   }
 
@@ -1163,11 +1672,16 @@ function drawLineOnCanvas(
   const tokens = line.tokens;
   if (tokens.length === 0) return;
 
-  const regularFont = `400 ${bodySizePx}px "Noto Serif Bengali", Georgia, serif`;
-  const boldFont = `700 ${bodySizePx}px "Noto Serif Bengali", Georgia, serif`;
+  const isEn = line.lang === 'en';
+  const sizePx = isEn ? getEnglishBodySizePx(bodySizePx) : bodySizePx;
+  const fontFamily = isEn
+    ? '"Noto Serif", Georgia, serif'
+    : '"Noto Serif Bengali", Georgia, serif';
+  const regularFont = `400 ${sizePx}px ${fontFamily}`;
+  const boldFont = `700 ${sizePx}px ${fontFamily}`;
 
   ctx.font = regularFont;
-  const normalSpace = ctx.measureText(' ').width || bodySizePx * 0.28;
+  const normalSpace = ctx.measureText(' ').width || sizePx * 0.28;
 
   let gap = normalSpace;
   if (!line.isLastLine && tokens.length > 1) {
@@ -1608,23 +2122,29 @@ function renderPdfPageToCanvas(
         ctx,
         pageW / 2,
         block.y + spec.arabicSizePx,
-        spec.arabicSizePx
+        spec.arabicSizePx,
+        block.tajweedTokens
       );
     } else if (block.kind === 'arabic-line') {
+      const lineFontPx = block.line.fontSizePx ?? spec.arabicSizePx;
       drawArabicLineOnCanvas(
         ctx,
         block.line,
         pageW - marginX,
-        block.y + spec.arabicSizePx,
+        block.y + lineFontPx,
         contentW,
         spec.arabicSizePx
       );
     } else if (block.kind === 'line') {
+      const lineFontPx =
+        block.line.lang === 'en'
+          ? getEnglishBodySizePx(spec.bodySizePx)
+          : spec.bodySizePx;
       drawLineOnCanvas(
         ctx,
         block.line,
         marginX,
-        block.y + spec.bodySizePx,
+        block.y + lineFontPx,
         contentW,
         spec.bodySizePx
       );
@@ -1905,21 +2425,56 @@ function renderWrappedLineTokensHtml(line: WrappedLine): string {
   return parts.join(' ');
 }
 
-function renderWrappedArabicLineHtml(
-  line: WrappedArabicLine,
-  arabicSizePx: number
-): string {
-  const badgeD = (arabicSizePx * 0.96).toFixed(1);
-  return line.segments
+function renderTajweedSegmentsHtml(segments: TajweedSegment[]): string {
+  return segments
     .map((seg) => {
-      if (seg.kind === 'text') {
-        return `<span style="white-space:nowrap;">${escHtml(seg.text)}</span>`;
-      }
-      const scale = seg.label.length >= 3 ? 0.50 : 0.60;
-      const badgeFontPx = Math.round(arabicSizePx * scale * 10) / 10;
-      return `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:${badgeD}px;height:${badgeD}px;padding:0 2.5px;border:1px solid #D4D4D8;background:#F4F4F5;color:#141210;box-shadow:0 1px 2.5px rgba(0,0,0,0.08);border-radius:9999px;font-family:'Amiri','Traditional Arabic','Noto Naskh Arabic','Geeza Pro',serif;font-weight:400;font-size:${badgeFontPx}px;line-height:1;vertical-align:middle;margin:0 2px;box-sizing:border-box;flex-shrink:0;">${escHtml(seg.label)}</span>`;
+      const escaped = escHtml(seg.text);
+      const color = getTajweedRuleColor(seg.rule, 'paper');
+      return color ? `<span style="color:${color};">${escaped}</span>` : escaped;
     })
     .join('');
+}
+
+function renderWrappedArabicLineHtml(
+  line: WrappedArabicLine,
+  defaultArabicSizePx: number
+): string {
+  const arabicSizePx = line.fontSizePx ?? defaultArabicSizePx;
+  const badgeD = (arabicSizePx * 0.96).toFixed(1);
+  const groups: string[] = [];
+  let currentWordHtml = '';
+
+  const flushWord = () => {
+    if (currentWordHtml) {
+      groups.push(`<span style="white-space:nowrap;">${currentWordHtml}</span>`);
+      currentWordHtml = '';
+    }
+  };
+
+  for (let i = 0; i < line.segments.length; i++) {
+    const seg = line.segments[i];
+    if (!seg.flushWithPrev) {
+      flushWord();
+    }
+    if (seg.kind === 'text') {
+      currentWordHtml += seg.tajweedSegments
+        ? renderTajweedSegmentsHtml(seg.tajweedSegments)
+        : escHtml(seg.text);
+    } else if (seg.kind === 'amiri') {
+      currentWordHtml += `<span style="font-family:'Amiri','Traditional Arabic','Noto Naskh Arabic','Geeza Pro',serif;${
+        seg.bold ? 'font-weight:600;' : 'font-weight:400;'
+      }">${escHtml(seg.text)}</span>`;
+    } else {
+      flushWord();
+      const scale = seg.label.length >= 3 ? 0.50 : 0.60;
+      const badgeFontPx = Math.round(arabicSizePx * scale * 10) / 10;
+      groups.push(
+        `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:${badgeD}px;height:${badgeD}px;padding:0 2.5px;border:1px solid #D4D4D8;background:#F4F4F5;color:#141210;box-shadow:0 1px 2.5px rgba(0,0,0,0.08);border-radius:9999px;font-family:'Amiri','Traditional Arabic','Noto Naskh Arabic','Geeza Pro',serif;font-weight:400;font-size:${badgeFontPx}px;line-height:1;vertical-align:middle;margin:0 2px;box-sizing:border-box;flex-shrink:0;">${escHtml(seg.label)}</span>`
+      );
+    }
+  }
+  flushWord();
+  return groups.join('');
 }
 
 export interface PrintBookResult {
@@ -1935,7 +2490,7 @@ function buildPrintableBookPayload(
   contentOptions: PdfContentOptions = DEFAULT_PDF_CONTENT_OPTIONS
 ) {
   const paginated = paginateBookForPdf(surahs, pageSize, layout, contentOptions);
-  const { spec, pages, spaceWidth } = paginated;
+  const { spec, pages, spaceWidth, enSpaceWidth } = paginated;
 
   const pageW = spec.widthMm * MM_TO_PX;
   const pageH = spec.heightMm * MM_TO_PX;
@@ -2114,26 +2669,45 @@ function buildPrintableBookPayload(
           }
           if (block.kind === 'bismillah') {
             const relTop = block.y - contentTop;
-            return `<div dir="rtl" lang="ar" style="position:absolute;top:${relTop}px;left:0;width:100%;text-align:center;white-space:nowrap;font-family:'qpc-nastaleeq','Amiri',serif;font-size:${spec.arabicSizePx + 1.5}px;line-height:1.4;color:#000000;">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ</div>`;
+            const bisHtml =
+              block.tajweedTokens && block.tajweedTokens.length > 0
+                ? block.tajweedTokens
+                    .map((tok) => renderTajweedSegmentsHtml(tok.segments))
+                    .join(' ')
+                : 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
+            return `<div dir="rtl" lang="ar" style="position:absolute;top:${relTop}px;left:0;width:100%;text-align:center;white-space:nowrap;font-family:'qpc-nastaleeq','Amiri',serif;font-size:${spec.arabicSizePx + 1.5}px;line-height:1.4;color:#000000;">${bisHtml}</div>`;
           }
           if (block.kind === 'arabic-line') {
             const relTop = block.y - contentTop;
-            const segGap = Math.max(4, spec.arabicSizePx * 0.25);
+            const arFontPx = block.line.fontSizePx ?? spec.arabicSizePx;
+            const segGap = Math.max(3.5, arFontPx * 0.25);
             const segs = block.line.segments;
             let segsTotalW = 0;
-            for (let s = 0; s < segs.length; s++) segsTotalW += segs[s].width;
+            let wordGroupCount = 0;
+            for (let s = 0; s < segs.length; s++) {
+              segsTotalW += segs[s].width;
+              if (!segs[s].flushWithPrev) wordGroupCount++;
+            }
             const canJustify =
               !block.line.isLastLine &&
-              segs.length > 1 &&
-              (contentW - segsTotalW) / (segs.length - 1) <= spec.arabicSizePx * 1.45;
+              wordGroupCount > 1 &&
+              (contentW - segsTotalW) / (wordGroupCount - 1) <= arFontPx * 1.45;
             const flexLayoutStyle = canJustify
               ? 'justify-content:space-between;'
               : `justify-content:flex-start;gap:${segGap.toFixed(1)}px;`;
-            return `<div dir="rtl" lang="ar" style="position:absolute;top:${relTop}px;left:0;width:100%;display:flex;align-items:baseline;${flexLayoutStyle}white-space:nowrap;font-family:'qpc-nastaleeq','Amiri',serif;font-size:${spec.arabicSizePx}px;line-height:1.35;color:#000000;font-feature-settings:'kern' 1,'liga' 1,'calt' 1;">${renderWrappedArabicLineHtml(block.line, spec.arabicSizePx)}</div>`;
+            return `<div dir="rtl" lang="ar" style="position:absolute;top:${relTop}px;left:0;width:100%;display:flex;align-items:baseline;${flexLayoutStyle}white-space:nowrap;font-family:'qpc-nastaleeq','Amiri',serif;font-size:${arFontPx}px;line-height:1.35;color:#000000;font-feature-settings:'kern' 1,'liga' 1,'calt' 1;">${renderWrappedArabicLineHtml(block.line, spec.arabicSizePx)}</div>`;
           }
           if (block.kind === 'line') {
             const relTop = block.y - contentTop;
             const line = block.line;
+            const isEn = line.lang === 'en';
+            const baseSpace = isEn ? enSpaceWidth : spaceWidth;
+            const lineFontPx = isEn
+              ? getEnglishBodySizePx(spec.bodySizePx)
+              : spec.bodySizePx;
+            const fontStyle = isEn
+              ? `font-family:'Noto Serif',Georgia,serif;`
+              : '';
             let wordSpacingStyle = '';
             if (!line.isLastLine && line.tokens.length > 1) {
               let wordsTotalW = 0;
@@ -2144,11 +2718,11 @@ function buildPrintableBookPayload(
                 (contentW - wordsTotalW) / (line.tokens.length - 1);
               const delta = Math.max(
                 -0.5,
-                Math.min(spaceWidth * 2.2, computedGap - spaceWidth)
+                Math.min(baseSpace * 2.2, computedGap - baseSpace)
               );
               wordSpacingStyle = `word-spacing:${delta.toFixed(2)}px;`;
             }
-            return `<div style="position:absolute;top:${relTop}px;left:0;width:100%;white-space:nowrap;font-size:${spec.bodySizePx}px;line-height:1.35;color:#000000;${wordSpacingStyle}">${renderWrappedLineTokensHtml(line)}</div>`;
+            return `<div dir="ltr" lang="${isEn ? 'en' : 'bn'}" style="position:absolute;top:${relTop}px;left:0;width:100%;white-space:nowrap;${fontStyle}font-size:${lineFontPx}px;line-height:1.35;color:#000000;${wordSpacingStyle}">${renderWrappedLineTokensHtml(line)}</div>`;
           }
           const relTop = block.y - contentTop;
           return `<div style="position:absolute;top:${relTop}px;left:0;width:100%;border-top:0.6px solid #e2e2e2;"></div>`;
@@ -2185,7 +2759,7 @@ function downloadPrintableBookHtml(
   <title>তাদাব্বুর কুরআনুল কারীম — ${spec.id} প্রিন্ট / টেক্সট PDF সংস্করণ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Serif+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;600;700&family=Noto+Serif:wght@400;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     @font-face {
       font-family: 'qpc-nastaleeq';
@@ -2455,8 +3029,12 @@ export function estimateImagePdfSizeMb(
 
   const bytesPerPixel =
     quality === 'standard' ? 0.085 : quality === 'high' ? 0.095 : 0.105;
+  const hasTranslation =
+    contentOptions.includeBengali ||
+    Boolean(contentOptions.includeEnglish) ||
+    Boolean(contentOptions.includeArabicTranslation);
   const contentFactor =
-    contentOptions.includeArabic && contentOptions.includeBengali
+    contentOptions.includeArabic && hasTranslation
       ? 1.0
       : contentOptions.includeArabic
         ? 0.88
@@ -2472,16 +3050,18 @@ export function estimateVectorPdfSizeMb(
   paginated: PaginatedBookResult,
   contentOptions: PdfContentOptions = DEFAULT_PDF_CONTENT_OPTIONS
 ): number {
+  const hasTranslation =
+    contentOptions.includeBengali ||
+    Boolean(contentOptions.includeEnglish) ||
+    Boolean(contentOptions.includeArabicTranslation);
   const fontOverheadMb =
-    contentOptions.includeArabic && contentOptions.includeBengali
-      ? 0.55
+    contentOptions.includeArabic && hasTranslation
+      ? 0.65
       : contentOptions.includeArabic
         ? 0.35
-        : 0.4;
+        : 0.45;
   const perPageMb =
-    contentOptions.includeArabic && contentOptions.includeBengali
-      ? 0.0095
-      : 0.008;
+    contentOptions.includeArabic && hasTranslation ? 0.01 : 0.008;
   return Math.max(0.5, fontOverheadMb + paginated.totalPages * perPageMb);
 }
 

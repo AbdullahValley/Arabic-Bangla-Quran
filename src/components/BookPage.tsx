@@ -24,6 +24,10 @@ import type {
 } from '../types/quran';
 import { tokenizeArabicAyah } from '../utils/arabicWords';
 import {
+  analyzeArabicTajweed,
+  type TajweedAnalysisResult,
+} from '../utils/tajweed';
+import {
   formatAyahRangeByLang,
   getCachedMukhtasarMap,
   loadMukhtasarMap,
@@ -34,6 +38,7 @@ import { ArabicGrammarModal } from './ArabicGrammarModal';
 import { ArabicTafsirText } from './ArabicTafsirText';
 import { AyahMeaningModal, type AyahMeaningTarget } from './AyahMeaningModal';
 import { RevelationIcon } from './RevelationIcon';
+import { TajweedSegments } from './TajweedArabicText';
 
 interface BookPageProps {
   surah: MergedSurah;
@@ -42,6 +47,7 @@ interface BookPageProps {
   fontSize: number;
   arabicFontSize: number;
   showArabic: boolean;
+  tajweedEnabled: boolean;
   selectedTranslations: TranslationLanguage[];
   translationOrder: TranslationLanguage[];
   tafsirLanguage: TafsirLanguage;
@@ -50,6 +56,8 @@ interface BookPageProps {
   highlightedAyah: number | null;
   audioMode: AudioPlayMode;
   activeAudioTarget: AudioTarget | null;
+  activeAudioWordIndex: number | null;
+  scrollWhilePlaying: boolean;
   isAudioPlaying: boolean;
   isAudioBuffering: boolean;
   audioProgress: number;
@@ -109,6 +117,7 @@ export const BookPage: React.FC<BookPageProps> = ({
   fontSize,
   arabicFontSize,
   showArabic,
+  tajweedEnabled,
   selectedTranslations,
   translationOrder,
   tafsirLanguage,
@@ -117,6 +126,8 @@ export const BookPage: React.FC<BookPageProps> = ({
   highlightedAyah,
   audioMode,
   activeAudioTarget,
+  activeAudioWordIndex,
+  scrollWhilePlaying,
   isAudioPlaying,
   isAudioBuffering,
   audioProgress,
@@ -156,6 +167,26 @@ export const BookPage: React.FC<BookPageProps> = ({
   const orderedTranslations = useMemo(
     () => translationOrder.filter((lang) => selectedTranslations.includes(lang)),
     [translationOrder, selectedTranslations]
+  );
+
+  const tajweedByPartAyah = useMemo(() => {
+    const map = new Map<number, TajweedAnalysisResult>();
+    if (!tajweedEnabled || !showArabic) return map;
+    for (const ayah of surah.ayahs) {
+      if (!ayah.arabicParts) continue;
+      for (const part of ayah.arabicParts) {
+        map.set(part.ayah, analyzeArabicTajweed(part.text));
+      }
+    }
+    return map;
+  }, [surah, tajweedEnabled, showArabic]);
+
+  const bismillahTajweed = useMemo(
+    () =>
+      tajweedEnabled && showArabic && surah.hasBismillah
+        ? analyzeArabicTajweed('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ')
+        : null,
+    [tajweedEnabled, showArabic, surah.hasBismillah]
   );
 
   const tafsirLabelBn =
@@ -241,6 +272,32 @@ export const BookPage: React.FC<BookPageProps> = ({
       }
     }
   }, [surah.id, highlightedAyah]);
+
+  useEffect(() => {
+    if (
+      !scrollWhilePlaying ||
+      !isAudioPlaying ||
+      activeAudioWordIndex == null ||
+      activeAudioTarget?.surahId !== surah.id
+    ) {
+      return;
+    }
+    const el = document.querySelector<HTMLElement>('[data-audio-word="active"]');
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const topClearance = 92;
+    const bottomClearance = 104;
+    if (rect.top < topClearance || rect.bottom > window.innerHeight - bottomClearance) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [
+    scrollWhilePlaying,
+    isAudioPlaying,
+    activeAudioWordIndex,
+    activeAudioTarget?.surahId,
+    activeAudioTarget?.ayah,
+    surah.id,
+  ]);
 
   const handleCopyAyah = async (ayah: MergedAyah) => {
     const parts: string[] = [];
@@ -381,15 +438,81 @@ export const BookPage: React.FC<BookPageProps> = ({
     }
   };
 
-  const audioHighlightBg =
+  const audioAyahShadowClass =
     theme === 'paper'
-      ? 'bg-[#EAF2EC]/85 ring-1 ring-[#C2D8C9]'
+      ? 'bg-[#EAF2EC]/85'
       : theme === 'white'
-        ? 'bg-emerald-50/85 ring-1 ring-emerald-200'
-        : 'bg-emerald-950/35 ring-1 ring-emerald-800/60';
+        ? 'bg-emerald-50/85'
+        : 'bg-emerald-950/35';
 
-  const renderClickableArabicWords = (part: ArabicVersePart) => {
-    const tokens = tokenizeArabicAyah(part.text);
+  const audioWordHighlightClass =
+    theme === 'dark' ? 'text-emerald-400' : 'text-[#357A4A]';
+
+  const renderAyahPartText = (part: ArabicVersePart, isPartAudioActive = false) => {
+    const showWordSweep =
+      isPartAudioActive && activeAudioWordIndex !== null && activeAudioWordIndex >= 0;
+    if (showWordSweep) {
+      const tajweedAnalysis = tajweedEnabled
+        ? tajweedByPartAyah.get(part.ayah)
+        : undefined;
+      const tokens = tajweedAnalysis
+        ? tajweedAnalysis.tokens
+        : tokenizeArabicAyah(part.text).map((tok) => ({
+            ...tok,
+            segments: null as null | TajweedAnalysisResult['segments'],
+          }));
+      return tokens.map((tok, tIdx) => {
+        if (tok.isWaqf) {
+          return (
+            <React.Fragment key={`aw-${part.ayah}-${tIdx}`}>
+              {tIdx > 0 ? ' ' : ''}
+              <span>{tok.text}</span>
+            </React.Fragment>
+          );
+        }
+        const isAudioWordActive = tok.wordIndex === activeAudioWordIndex;
+        return (
+          <React.Fragment key={`at-${part.ayah}-${tIdx}`}>
+            {tIdx > 0 ? ' ' : ''}
+            <span
+              data-audio-word={isAudioWordActive ? 'active' : undefined}
+              className={`inline transition-colors duration-150 ${
+                isAudioWordActive ? audioWordHighlightClass : ''
+              }`}
+            >
+              {tok.segments && !isAudioWordActive ? (
+                <TajweedSegments segments={tok.segments} theme={theme} />
+              ) : (
+                tok.text
+              )}
+            </span>
+          </React.Fragment>
+        );
+      });
+    }
+
+    if (tajweedEnabled) {
+      const analysis = tajweedByPartAyah.get(part.ayah);
+      if (analysis) {
+        return <TajweedSegments segments={analysis.segments} theme={theme} />;
+      }
+    }
+    return part.text;
+  };
+
+  const renderClickableArabicWords = (
+    part: ArabicVersePart,
+    isPartAudioActive = false
+  ) => {
+    const tajweedAnalysis = tajweedEnabled
+      ? tajweedByPartAyah.get(part.ayah)
+      : undefined;
+    const tokens = tajweedAnalysis
+      ? tajweedAnalysis.tokens
+      : tokenizeArabicAyah(part.text).map((tok) => ({
+          ...tok,
+          segments: null as null | TajweedAnalysisResult['segments'],
+        }));
     return tokens.map((tok, tIdx) => {
       if (tok.isWaqf) {
         return (
@@ -403,12 +526,36 @@ export const BookPage: React.FC<BookPageProps> = ({
         grammarTarget?.surahId === surah.id &&
         grammarTarget.ayahNumber === part.ayah &&
         grammarTarget.wordIndex === tok.wordIndex;
+      const isAudioWordActive =
+        isPartAudioActive &&
+        activeAudioWordIndex !== null &&
+        activeAudioWordIndex === tok.wordIndex;
+
+      const wordStateClass = isAudioWordActive
+        ? isSelected
+          ? theme === 'dark'
+            ? 'bg-emerald-900/65 text-emerald-400 shadow-[0_0_0_2px_rgba(6,78,59,0.65)]'
+            : 'bg-[#14532D]/15 text-[#357A4A] shadow-[0_0_0_2px_rgba(20,83,45,0.15)]'
+          : audioWordHighlightClass
+        : isSelected
+          ? theme === 'dark'
+            ? 'bg-emerald-900/65 text-emerald-300 shadow-[0_0_0_2px_rgba(6,78,59,0.65)]'
+            : 'bg-[#14532D]/15 text-[#14532D] shadow-[0_0_0_2px_rgba(20,83,45,0.15)]'
+          : theme === 'dark'
+            ? tajweedEnabled
+              ? 'hover:bg-white/[0.08] hover:shadow-[0_0_0_2px_rgba(255,255,255,0.08)]'
+              : 'hover:bg-white/[0.08] hover:text-emerald-300 hover:shadow-[0_0_0_2px_rgba(255,255,255,0.08)]'
+            : tajweedEnabled
+              ? 'hover:bg-[#14532D]/[0.09] hover:shadow-[0_0_0_2px_rgba(20,83,45,0.09)]'
+              : 'hover:bg-[#14532D]/[0.09] hover:text-[#14532D] hover:shadow-[0_0_0_2px_rgba(20,83,45,0.09)]';
+
       return (
         <React.Fragment key={`t-${part.ayah}-${tIdx}`}>
           {tIdx > 0 ? ' ' : ''}
           <span
             role="button"
             tabIndex={0}
+            data-audio-word={isAudioWordActive ? 'active' : undefined}
             title="ক্লিক করে এই শব্দের আরবি গ্রামার (ই'রাব) দেখুন"
             onClick={(e) => {
               e.stopPropagation();
@@ -439,17 +586,13 @@ export const BookPage: React.FC<BookPageProps> = ({
                 });
               }
             }}
-            className={`inline cursor-pointer rounded transition-[color,background-color,box-shadow] ${
-              isSelected
-                ? theme === 'dark'
-                  ? 'bg-emerald-900/65 text-emerald-300 shadow-[0_0_0_2px_rgba(6,78,59,0.65)]'
-                  : 'bg-[#14532D]/15 text-[#14532D] shadow-[0_0_0_2px_rgba(20,83,45,0.15)]'
-                : theme === 'dark'
-                  ? 'hover:bg-white/[0.08] hover:text-emerald-300 hover:shadow-[0_0_0_2px_rgba(255,255,255,0.08)]'
-                  : 'hover:bg-[#14532D]/[0.09] hover:text-[#14532D] hover:shadow-[0_0_0_2px_rgba(20,83,45,0.09)]'
-            }`}
+            className={`inline cursor-pointer rounded transition-[color,background-color,box-shadow] duration-150 ${wordStateClass}`}
           >
-            {tok.text}
+            {tok.segments && !isAudioWordActive ? (
+              <TajweedSegments segments={tok.segments} theme={theme} />
+            ) : (
+              tok.text
+            )}
           </span>
         </React.Fragment>
       );
@@ -601,7 +744,14 @@ export const BookPage: React.FC<BookPageProps> = ({
                     : 'border-[#383026] bg-[#211D18] text-[#DEC48C]'
               }`}
             >
-              بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ
+              {bismillahTajweed ? (
+                <TajweedSegments
+                  segments={bismillahTajweed.segments}
+                  theme={theme}
+                />
+              ) : (
+                'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ'
+              )}
             </div>
             <span
               aria-hidden="true"
@@ -686,7 +836,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                             title="ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন"
                             className={`cursor-pointer rounded transition-colors ${
                               isPartAudioActive
-                                ? audioHighlightBg
+                                ? audioAyahShadowClass
                                 : isHighlighted
                                   ? highlightBg
                                   : theme === 'dark'
@@ -694,33 +844,33 @@ export const BookPage: React.FC<BookPageProps> = ({
                                     : 'hover:bg-[#14532D]/[0.07]'
                             }`}
                           >
-                            {part.text}
+                            {renderAyahPartText(part, isPartAudioActive)}
                           </span>
                         ) : arabicOnlyBookFlow ? (
                           <span
                             data-audio-ayah={`${surah.id}:${part.ayah}`}
                             className={`rounded transition-colors ${
                               isPartAudioActive
-                                ? audioHighlightBg
+                                ? audioAyahShadowClass
                                 : isHighlighted
                                   ? highlightBg
                                   : ''
                             }`}
                           >
-                            {renderClickableArabicWords(part)}
+                            {renderClickableArabicWords(part, isPartAudioActive)}
                           </span>
                         ) : (
                           <span
                             data-audio-ayah={`${surah.id}:${part.ayah}`}
                             className={`rounded transition-colors ${
                               isPartAudioActive
-                                ? audioHighlightBg
+                                ? audioAyahShadowClass
                                 : isHighlighted
                                   ? highlightBg
                                   : ''
                             }`}
                           >
-                            {part.text}
+                            {renderAyahPartText(part, isPartAudioActive)}
                           </span>
                         )}{' '}
                         <button
@@ -829,8 +979,8 @@ export const BookPage: React.FC<BookPageProps> = ({
                   key={ayah.ayah}
                   id={`ayah-${surah.id}-${ayah.ayah}`}
                   className={`group relative border-b py-6 transition-colors last:border-b-0 ${borderClass} ${
-                    isAudioActiveHere
-                      ? `${audioHighlightBg} rounded px-3`
+                    !showArabic && isAudioActiveHere
+                      ? `${audioAyahShadowClass} rounded px-3`
                       : isHighlighted
                         ? `${highlightBg} rounded px-3`
                         : ''
@@ -850,14 +1000,23 @@ export const BookPage: React.FC<BookPageProps> = ({
                           lineHeight: 2.25,
                         }}
                       >
-                        {ayah.arabicParts.map((part, pIdx) => (
-                          <React.Fragment key={part.ayah}>
-                            {pIdx > 0 ? ' ' : ''}
-                            <span data-audio-ayah={`${surah.id}:${part.ayah}`}>
-                              {readingLayout === 'book'
-                                ? renderClickableArabicWords(part)
-                                : part.text}
-                            </span>{' '}
+                        {ayah.arabicParts.map((part, pIdx) => {
+                          const isPartAudioActive =
+                            activeAudioTarget?.surahId === surah.id &&
+                            activeAudioTarget.ayah === part.ayah;
+                          return (
+                            <React.Fragment key={part.ayah}>
+                              {pIdx > 0 ? ' ' : ''}
+                              <span
+                                data-audio-ayah={`${surah.id}:${part.ayah}`}
+                                className={`rounded transition-colors ${
+                                  isPartAudioActive ? audioAyahShadowClass : ''
+                                }`}
+                              >
+                                {readingLayout === 'book'
+                                  ? renderClickableArabicWords(part, isPartAudioActive)
+                                  : renderAyahPartText(part, isPartAudioActive)}
+                              </span>{' '}
                             <button
                               type="button"
                               onClick={(e) => {
@@ -879,7 +1038,8 @@ export const BookPage: React.FC<BookPageProps> = ({
                               {part.ayahAr}
                             </button>
                           </React.Fragment>
-                        ))}
+                          );
+                        })}
                       </div>
                     ) : (
                       <div
@@ -914,11 +1074,11 @@ export const BookPage: React.FC<BookPageProps> = ({
                                 title="ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন"
                                 className={`cursor-pointer rounded transition-colors ${
                                   isPartAudioActive
-                                    ? audioHighlightBg
+                                    ? audioAyahShadowClass
                                     : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                                 }`}
                               >
-                                {part.text}
+                                {renderAyahPartText(part, isPartAudioActive)}
                               </span>{' '}
                               <button
                                 type="button"

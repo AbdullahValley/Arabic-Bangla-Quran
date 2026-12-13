@@ -9,11 +9,13 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import type {
-  MergedSurah,
-  PdfPageSize,
-  ReadingLayout,
-  ThemeMode,
+import {
+  DEFAULT_TRANSLATION_ORDER,
+  type MergedSurah,
+  type PdfPageSize,
+  type ReadingLayout,
+  type ThemeMode,
+  type TranslationLanguage,
 } from '../types/quran';
 import {
   calibrateImagePdfSizeMb,
@@ -26,14 +28,35 @@ import {
   PDF_SIZE_SPECS,
   printBookViaBrowser,
   renderPdfPagePreviewUrl,
+  type PdfContentOptions,
   type PdfImageQuality,
 } from '../utils/exportBookPdf';
+import {
+  getCachedMukhtasarMap,
+  loadMukhtasarMap,
+  type RawMukhtasarMap,
+} from '../utils/mukhtasarTafsir';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { PDF_PRINT_SECRET_PASSWORD } from '../utils/pdfCoupons';
 import { toBengaliDigits } from '../utils/quranMerge';
+import { TajweedIcon } from './TajweedIcon';
 
-function formatMbBn(mb: number): string {
-  return toBengaliDigits(mb >= 100 ? String(Math.round(mb)) : mb.toFixed(1));
+function formatFileSizeBn(
+  mb: number,
+  unitStyle: 'long' | 'short' = 'long'
+): string {
+  if (mb >= 999.5) {
+    const gb = mb / 1000;
+    const num =
+      gb >= 10
+        ? gb.toFixed(1).replace(/\.0$/, '')
+        : gb.toFixed(2).replace(/\.00$/, '');
+    const unit = unitStyle === 'short' ? 'GB' : 'গিগাবাইট';
+    return `${toBengaliDigits(num)} ${unit}`;
+  }
+  const num = mb >= 100 ? String(Math.round(mb)) : mb.toFixed(1);
+  const unit = unitStyle === 'short' ? 'MB' : 'মেগাবাইট';
+  return `${toBengaliDigits(num)} ${unit}`;
 }
 
 interface PdfExportModalProps {
@@ -43,6 +66,9 @@ interface PdfExportModalProps {
   defaultLayout: ReadingLayout;
   defaultShowArabic?: boolean;
   defaultShowBengali?: boolean;
+  defaultTajweedEnabled?: boolean;
+  defaultSelectedTranslations?: TranslationLanguage[];
+  translationOrder?: TranslationLanguage[];
   theme: ThemeMode;
   verifiedCouponCode: string | null;
   onConsumeCoupon: (code: string) => void;
@@ -59,19 +85,48 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   defaultLayout,
   defaultShowArabic = true,
   defaultShowBengali = true,
+  defaultTajweedEnabled = false,
+  defaultSelectedTranslations,
+  translationOrder = DEFAULT_TRANSLATION_ORDER,
   theme,
   verifiedCouponCode,
   onConsumeCoupon,
   onSuccessNotice,
 }) => {
+  const initialSelected =
+    defaultSelectedTranslations ?? (defaultShowBengali ? ['bn'] : []);
+  const initialHasAnyTrans = initialSelected.length > 0;
+
   const [pageSize, setPageSize] = useState<PdfPageSize>('B5');
   const [includeArabic, setIncludeArabic] = useState<boolean>(
-    defaultShowArabic || !defaultShowBengali
+    defaultShowArabic || !initialHasAnyTrans
+  );
+  const [tajweedEnabled, setTajweedEnabled] = useState<boolean>(
+    defaultTajweedEnabled
   );
   const [includeBengali, setIncludeBengali] = useState<boolean>(
-    defaultShowBengali || !defaultShowArabic
+    initialSelected.includes('bn') || (!defaultShowArabic && !initialHasAnyTrans)
   );
-  const layout: ReadingLayout = !includeArabic && includeBengali ? 'verse' : 'book';
+  const [includeEnglish, setIncludeEnglish] = useState<boolean>(
+    initialSelected.includes('en')
+  );
+  const [includeArabicTranslation, setIncludeArabicTranslation] =
+    useState<boolean>(initialSelected.includes('ar'));
+  const [remoteMaps, setRemoteMaps] = useState<{
+    en: RawMukhtasarMap | null;
+    ar: RawMukhtasarMap | null;
+  }>(() => ({
+    en: getCachedMukhtasarMap('en'),
+    ar: getCachedMukhtasarMap('ar'),
+  }));
+  const [remoteLoading, setRemoteLoading] = useState(false);
+  const [remoteError, setRemoteError] = useState<string | null>(null);
+  const [remoteRetrySeq, setRemoteRetrySeq] = useState(0);
+
+  const hasAnyTranslation =
+    includeBengali || includeEnglish || includeArabicTranslation;
+  const layout: ReadingLayout =
+    !includeArabic && hasAnyTranslation ? 'verse' : 'book';
   const [imageQuality, setImageQuality] = useState<PdfImageQuality>('high');
   const [fontsReady, setFontsReady] = useState(false);
   const [previewIdx, setPreviewIdx] = useState(1); // default to TOC page (index 1)
@@ -97,10 +152,19 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    setIncludeArabic(defaultShowArabic || !defaultShowBengali);
-    setIncludeBengali(defaultShowBengali || !defaultShowArabic);
+    const nextSelected =
+      defaultSelectedTranslations ?? (defaultShowBengali ? ['bn'] : []);
+    const nextHasAnyTrans = nextSelected.length > 0;
+    setIncludeArabic(defaultShowArabic || !nextHasAnyTrans);
+    setTajweedEnabled(defaultTajweedEnabled);
+    setIncludeBengali(
+      nextSelected.includes('bn') || (!defaultShowArabic && !nextHasAnyTrans)
+    );
+    setIncludeEnglish(nextSelected.includes('en'));
+    setIncludeArabicTranslation(nextSelected.includes('ar'));
     setErrorMsg(null);
     setPrintNotice(null);
+    setRemoteError(null);
     setVectorUnlocked(false);
     setShowVectorPasswordPrompt(false);
     setVectorPasswordInput('');
@@ -113,7 +177,61 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     return () => {
       active = false;
     };
-  }, [open, defaultLayout, defaultShowArabic, defaultShowBengali]);
+  }, [
+    open,
+    defaultLayout,
+    defaultShowArabic,
+    defaultShowBengali,
+    defaultTajweedEnabled,
+    defaultSelectedTranslations,
+  ]);
+
+  useEffect(() => {
+    if (!open) return;
+    const needed: Array<'en' | 'ar'> = [];
+    if (includeEnglish && !getCachedMukhtasarMap('en')) needed.push('en');
+    if (includeArabicTranslation && !getCachedMukhtasarMap('ar')) needed.push('ar');
+
+    setRemoteMaps({
+      en: includeEnglish ? getCachedMukhtasarMap('en') : null,
+      ar: includeArabicTranslation ? getCachedMukhtasarMap('ar') : null,
+    });
+
+    if (needed.length === 0) {
+      setRemoteLoading(false);
+      setRemoteError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setRemoteLoading(true);
+    setRemoteError(null);
+
+    Promise.all(needed.map((lang) => loadMukhtasarMap(lang)))
+      .then(() => {
+        if (cancelled) return;
+        setRemoteMaps({
+          en: includeEnglish ? getCachedMukhtasarMap('en') : null,
+          ar: includeArabicTranslation ? getCachedMukhtasarMap('ar') : null,
+        });
+        setRemoteError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setRemoteError(
+          err instanceof Error
+            ? err.message
+            : 'অনুবাদ ফাইল লোড করতে সমস্যা হয়েছে।'
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setRemoteLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, includeEnglish, includeArabicTranslation, remoteRetrySeq]);
 
   useEffect(() => {
     return () => {
@@ -121,13 +239,37 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     };
   }, []);
 
-  const paginated = useMemo(() => {
-    if (!open || surahs.length === 0 || !fontsReady) return null;
-    return paginateBookForPdf(surahs, pageSize, layout, {
+  const remoteReady =
+    (!includeEnglish || Boolean(remoteMaps.en)) &&
+    (!includeArabicTranslation || Boolean(remoteMaps.ar));
+
+  const pdfContentOptions: PdfContentOptions = useMemo(
+    () => ({
       includeArabic,
       includeBengali,
-    });
-  }, [open, surahs, pageSize, layout, includeArabic, includeBengali, fontsReady]);
+      includeEnglish,
+      includeArabicTranslation,
+      tajweedEnabled: includeArabic && tajweedEnabled,
+      translationOrder,
+      remoteMaps,
+    }),
+    [
+      includeArabic,
+      includeBengali,
+      includeEnglish,
+      includeArabicTranslation,
+      tajweedEnabled,
+      translationOrder,
+      remoteMaps,
+    ]
+  );
+
+  const paginated = useMemo(() => {
+    if (!open || surahs.length === 0 || !fontsReady || !remoteReady) {
+      return null;
+    }
+    return paginateBookForPdf(surahs, pageSize, layout, pdfContentOptions);
+  }, [open, surahs, pageSize, layout, pdfContentOptions, fontsReady, remoteReady]);
 
   // Clamp previewIdx when paginated book changes
   useEffect(() => {
@@ -178,13 +320,13 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     if (!paginated) return null;
     return (
       calibratedMbByQuality[qId] ??
-      estimateImagePdfSizeMb(paginated, qId, { includeArabic, includeBengali })
+      estimateImagePdfSizeMb(paginated, qId, pdfContentOptions)
     );
   };
 
   const activeImagePdfMb = getQualityMb(imageQuality);
   const vectorPdfMb = paginated
-    ? estimateVectorPdfSizeMb(paginated, { includeArabic, includeBengali })
+    ? estimateVectorPdfSizeMb(paginated, pdfContentOptions)
     : null;
 
   const handleClose = () => {
@@ -244,7 +386,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
         (current, totalCount) => setProgress({ current, total: totalCount }),
         controller.signal,
         imageQuality,
-        { includeArabic, includeBengali }
+        pdfContentOptions
       );
       setSessionConsumed(true);
       onConsumeCoupon(verifiedCouponCode);
@@ -279,10 +421,12 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     setPrintNotice(null);
     setIsPreparingPrint(true);
     try {
-      const res = await printBookViaBrowser(surahs, pageSize, layout, {
-        includeArabic,
-        includeBengali,
-      });
+      const res = await printBookViaBrowser(
+        surahs,
+        pageSize,
+        layout,
+        pdfContentOptions
+      );
       setSessionConsumed(true);
       onConsumeCoupon(activeCoupon);
       if (res.mode === 'fallback-downloaded') {
@@ -432,24 +576,29 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                 </p>
               </div>
 
-              {/* Arabic & Bengali Content Inclusion */}
+              {/* Content Inclusion: Arabic Quran + Bengali / English / Arabic Translations */}
               <div>
                 <div className="font-book-serif mb-2 text-sm font-semibold">
                   বিষয়বস্তু নির্বাচন
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     disabled={isGenerating}
                     onClick={() => {
-                      if (includeArabic && !includeBengali) {
+                      const activeCount =
+                        Number(includeArabic) +
+                        Number(includeBengali) +
+                        Number(includeEnglish) +
+                        Number(includeArabicTranslation);
+                      if (includeArabic && activeCount <= 1) {
                         setIncludeArabic(false);
                         setIncludeBengali(true);
                       } else {
                         setIncludeArabic((prev) => !prev);
                       }
                     }}
-                    className={`rounded-md border px-3 py-2 text-xs font-medium transition-colors sm:text-sm ${
+                    className={`rounded-md border px-2.5 py-2 text-xs font-medium transition-colors sm:text-sm ${
                       includeArabic
                         ? theme === 'dark'
                           ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
@@ -463,14 +612,19 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                     type="button"
                     disabled={isGenerating}
                     onClick={() => {
-                      if (includeBengali && !includeArabic) {
+                      const activeCount =
+                        Number(includeArabic) +
+                        Number(includeBengali) +
+                        Number(includeEnglish) +
+                        Number(includeArabicTranslation);
+                      if (includeBengali && activeCount <= 1) {
                         setIncludeBengali(false);
                         setIncludeArabic(true);
                       } else {
                         setIncludeBengali((prev) => !prev);
                       }
                     }}
-                    className={`rounded-md border px-3 py-2 text-xs font-medium transition-colors sm:text-sm ${
+                    className={`rounded-md border px-2.5 py-2 text-xs font-medium transition-colors sm:text-sm ${
                       includeBengali
                         ? theme === 'dark'
                           ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
@@ -480,7 +634,93 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                   >
                     {includeBengali ? '✓ বাংলা অনুবাদ' : 'বাংলা অনুবাদ'}
                   </button>
+                  <button
+                    type="button"
+                    disabled={isGenerating}
+                    onClick={() => {
+                      const activeCount =
+                        Number(includeArabic) +
+                        Number(includeBengali) +
+                        Number(includeEnglish) +
+                        Number(includeArabicTranslation);
+                      if (includeEnglish && activeCount <= 1) {
+                        setIncludeEnglish(false);
+                        setIncludeArabic(true);
+                      } else {
+                        setIncludeEnglish((prev) => !prev);
+                      }
+                    }}
+                    className={`rounded-md border px-2.5 py-2 text-xs font-medium transition-colors sm:text-sm ${
+                      includeEnglish
+                        ? theme === 'dark'
+                          ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                          : 'border-[#14532D] bg-[#14532D] text-white'
+                        : borderClass
+                    }`}
+                  >
+                    {includeEnglish ? '✓ ইংরেজি অনুবাদ' : 'ইংরেজি অনুবাদ'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isGenerating}
+                    onClick={() => {
+                      const activeCount =
+                        Number(includeArabic) +
+                        Number(includeBengali) +
+                        Number(includeEnglish) +
+                        Number(includeArabicTranslation);
+                      if (includeArabicTranslation && activeCount <= 1) {
+                        setIncludeArabicTranslation(false);
+                        setIncludeArabic(true);
+                      } else {
+                        setIncludeArabicTranslation((prev) => !prev);
+                      }
+                    }}
+                    className={`rounded-md border px-2.5 py-2 text-xs font-medium transition-colors sm:text-sm ${
+                      includeArabicTranslation
+                        ? theme === 'dark'
+                          ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                          : 'border-[#14532D] bg-[#14532D] text-white'
+                        : borderClass
+                    }`}
+                  >
+                    {includeArabicTranslation ? '✓ আরবি অনুবাদ' : 'আরবি অনুবাদ'}
+                  </button>
                 </div>
+                <button
+                  type="button"
+                  disabled={!includeArabic || isGenerating}
+                  onClick={() => setTajweedEnabled((prev) => !prev)}
+                  className={`mt-2 flex w-full items-center justify-center gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm ${
+                    includeArabic && tajweedEnabled
+                      ? theme === 'dark'
+                        ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                        : 'border-[#14532D] bg-[#14532D] text-white'
+                      : borderClass
+                  }`}
+                >
+                  <TajweedIcon
+                    active={includeArabic && tajweedEnabled}
+                    theme={theme}
+                  />
+                  <span>
+                    {includeArabic && tajweedEnabled
+                      ? '✓ তাজউইদ কালার যুক্ত (আরবি)'
+                      : 'তাজউইদ কালার যুক্ত করুন (আরবি)'}
+                  </span>
+                </button>
+                {remoteError && (
+                  <div className="mt-2 flex items-center justify-between gap-2 rounded border border-red-400/50 bg-red-50 px-2.5 py-1.5 text-[11px] text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                    <span>{remoteError}</span>
+                    <button
+                      type="button"
+                      onClick={() => setRemoteRetrySeq((s) => s + 1)}
+                      className="shrink-0 font-semibold underline"
+                    >
+                      আবার চেষ্টা করুন
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Image PDF Quality */}
@@ -533,7 +773,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                           }`}
                         >
                           {qMb !== null
-                            ? `~${formatMbBn(qMb)} মেগাবাইট`
+                            ? `~${formatFileSizeBn(qMb)}`
                             : 'হিসাব হচ্ছে...'}
                         </div>
                       </button>
@@ -647,11 +887,29 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                       <span>ডাউনলোড ফাইলের আকার ও ডেটা খরচ</span>
                       <span className={`text-[11px] font-normal ${mutedClass}`}>
                         {pageSize} ·{' '}
-                        {includeArabic && includeBengali
-                          ? 'আরবি ও বাংলা'
-                          : includeArabic
-                            ? 'শুধু আরবি'
-                            : 'বাংলা সংক্ষিপ্ত ব্যাখ্যা'}
+                        {[
+                          includeArabic
+                            ? tajweedEnabled
+                              ? 'আরবি কুরআন (তাজউইদ)'
+                              : 'আরবি কুরআন'
+                            : null,
+                          ...translationOrder
+                            .filter(
+                              (l) =>
+                                (l === 'bn' && includeBengali) ||
+                                (l === 'en' && includeEnglish) ||
+                                (l === 'ar' && includeArabicTranslation)
+                            )
+                            .map((l) =>
+                              l === 'bn'
+                                ? 'বাংলা'
+                                : l === 'en'
+                                  ? 'ইংরেজি'
+                                  : 'আরবি অনুবাদ'
+                            ),
+                        ]
+                          .filter(Boolean)
+                          .join(' + ')}
                       </span>
                     </div>
                     <div className="space-y-1">
@@ -668,7 +926,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                           }`}
                         >
                           {activeImagePdfMb !== null
-                            ? `~${formatMbBn(activeImagePdfMb)} মেগাবাইট`
+                            ? `~${formatFileSizeBn(activeImagePdfMb)}`
                             : 'হিসাব হচ্ছে...'}
                         </span>
                       </div>
@@ -678,7 +936,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                         </span>
                         <span className="font-book-serif font-bold">
                           {vectorPdfMb !== null
-                            ? `~${formatMbBn(vectorPdfMb)} মেগাবাইট`
+                            ? `~${formatFileSizeBn(vectorPdfMb)}`
                             : 'হিসাব হচ্ছে...'}
                         </span>
                       </div>
@@ -711,7 +969,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                     <span className="font-book-serif">
                       {pageSize} ইমেজ PDF ডাউনলোড
                       {activeImagePdfMb !== null
-                        ? ` (~${formatMbBn(activeImagePdfMb)} MB)`
+                        ? ` (~${formatFileSizeBn(activeImagePdfMb, 'short')})`
                         : ' (.pdf)'}
                     </span>
                   </button>
@@ -736,7 +994,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                         ? `${pageSize} প্রিন্ট / টেক্সট PDF প্রস্তুত হচ্ছে...`
                         : `${pageSize} প্রিন্ট / টেক্সট PDF${
                             vectorPdfMb !== null
-                              ? ` (~${formatMbBn(vectorPdfMb)} MB)`
+                              ? ` (~${formatFileSizeBn(vectorPdfMb, 'short')})`
                               : ' (কপিযোগ্য)'
                           }`}
                     </span>
@@ -855,8 +1113,10 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <span className="text-xs text-neutral-500">
-                  পৃষ্ঠা সাজানো হচ্ছে...
+                <span className="px-3 text-center text-xs text-neutral-500">
+                  {remoteLoading
+                    ? 'ইংরেজি ও আরবি অনুবাদ লোড হচ্ছে...'
+                    : 'পৃষ্ঠা সাজানো হচ্ছে...'}
                 </span>
               )}
             </div>

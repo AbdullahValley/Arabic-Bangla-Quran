@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_RECITER_ID,
   getReciterInfo,
@@ -9,6 +9,12 @@ import {
   type ReciterId,
 } from '../types/audio';
 import type { MergedSurah } from '../types/quran';
+import {
+  getCachedSurahHusarySegments,
+  loadSurahHusarySegments,
+  resolveActiveAudioWordIndex,
+  type SurahWordSegmentsMap,
+} from '../utils/quranAudioTiming';
 
 const AUDIO_CACHE_NAME = 'mukhtasar-quran-husary-v1';
 const STORAGE_AUDIO_CFG = 'quran_husary_audio_cfg_v1';
@@ -102,6 +108,7 @@ export function useQuranAudio({
   const [mode, setMode] = useState<AudioPlayMode>('idle');
   const [showSingleMiniPlayer, setShowSingleMiniPlayer] = useState(false);
   const [activeTarget, setActiveTarget] = useState<AudioTarget | null>(null);
+  const [activeWordIndex, setActiveWordIndex] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -116,15 +123,85 @@ export function useQuranAudio({
   const ayahPassRef = useRef(1);
   const rangePassRef = useRef(1);
   const modeRef = useRef<AudioPlayMode>('idle');
+  const activeTargetRef = useRef<AudioTarget | null>(null);
   const configRef = useRef<AudioConfig>(config);
   const objectUrlCacheRef = useRef<Map<string, string>>(new Map());
+  const segmentsBySurahRef = useRef<Map<number, SurahWordSegmentsMap>>(new Map());
   const prefetchAbortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef(onNavigateForAudio);
   const errorNoticeRef = useRef(onErrorNotice);
 
+  const arabicPartTextMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const surah of surahs) {
+      for (const ayah of surah.ayahs) {
+        if (ayah.arabicParts && ayah.arabicParts.length > 0) {
+          for (const part of ayah.arabicParts) {
+            map.set(`${surah.id}:${part.ayah}`, part.text);
+          }
+        } else if (ayah.arabicText) {
+          map.set(`${surah.id}:${ayah.ayah}`, ayah.arabicText);
+        }
+      }
+    }
+    return map;
+  }, [surahs]);
+  const arabicPartTextMapRef = useRef(arabicPartTextMap);
+  arabicPartTextMapRef.current = arabicPartTextMap;
+
   scrollRef.current = onNavigateForAudio;
   errorNoticeRef.current = onErrorNotice;
   configRef.current = config;
+
+  const syncActiveWordIndex = useCallback(
+    (
+      targetOverride?: AudioTarget | null,
+      timeSecOverride?: number,
+      durationSecOverride?: number
+    ) => {
+      if (modeRef.current === 'idle') {
+        setActiveWordIndex((prev) => (prev === null ? prev : null));
+        return;
+      }
+      const target = targetOverride !== undefined ? targetOverride : activeTargetRef.current;
+      if (!target) {
+        setActiveWordIndex((prev) => (prev === null ? prev : null));
+        return;
+      }
+      const audio = audioRef.current;
+      const t =
+        timeSecOverride !== undefined
+          ? timeSecOverride
+          : audio && Number.isFinite(audio.currentTime)
+            ? audio.currentTime
+            : 0;
+      const d =
+        durationSecOverride !== undefined
+          ? durationSecOverride
+          : audio && Number.isFinite(audio.duration)
+            ? audio.duration
+            : 0;
+
+      const arabicText = arabicPartTextMapRef.current.get(
+        `${target.surahId}:${target.ayah}`
+      );
+      const surahSegments =
+        segmentsBySurahRef.current.get(target.surahId) ??
+        getCachedSurahHusarySegments(target.surahId);
+
+      const nextIdx = resolveActiveAudioWordIndex({
+        reciterId: configRef.current.reciterId,
+        arabicText,
+        surahSegments,
+        ayahNumber: target.ayah,
+        currentTimeMs: Math.max(0, t) * 1000,
+        durationMs: Math.max(0, d) * 1000,
+      });
+
+      setActiveWordIndex((prev) => (prev === nextIdx ? prev : nextIdx));
+    },
+    []
+  );
 
   useEffect(() => {
     try {
@@ -207,9 +284,11 @@ export function useQuranAudio({
     ayahPassRef.current = 1;
     rangePassRef.current = 1;
     modeRef.current = 'idle';
+    activeTargetRef.current = null;
     setMode('idle');
     setShowSingleMiniPlayer(false);
     setActiveTarget(null);
+    setActiveWordIndex(null);
     setIsPlaying(false);
     setIsBuffering(false);
     setProgress(0);
@@ -218,15 +297,42 @@ export function useQuranAudio({
     setQueuePosition({ index: 0, total: 0, rangePass: 1 });
   }, []);
 
+  const ensureSurahSegments = useCallback(
+    (surahId: number) => {
+      const mem =
+        segmentsBySurahRef.current.get(surahId) ??
+        getCachedSurahHusarySegments(surahId);
+      if (mem) {
+        segmentsBySurahRef.current.set(surahId, mem);
+        return;
+      }
+      void loadSurahHusarySegments(surahId).then((loaded) => {
+        if (!loaded) return;
+        segmentsBySurahRef.current.set(surahId, loaded);
+        if (
+          modeRef.current !== 'idle' &&
+          activeTargetRef.current?.surahId === surahId
+        ) {
+          syncActiveWordIndex(activeTargetRef.current);
+        }
+      });
+    },
+    [syncActiveWordIndex]
+  );
+
   const playTargetAt = useCallback(
     async (target: AudioTarget, shouldScroll: boolean) => {
       const audio = audioRef.current;
       if (!audio) return;
 
+      activeTargetRef.current = target;
       setActiveTarget(target);
+      setActiveWordIndex(null);
       setIsBuffering(true);
       setProgress(0);
       setCurrentTime(0);
+
+      ensureSurahSegments(target.surahId);
 
       if (shouldScroll) {
         scrollRef.current(target.surahId, target.ayah);
@@ -254,6 +360,7 @@ export function useQuranAudio({
       try {
         await audio.play();
         setIsPlaying(true);
+        syncActiveWordIndex(target, audio.currentTime, audio.duration);
       } catch (err) {
         const name = (err as { name?: string })?.name;
         if (name !== 'AbortError') {
@@ -263,7 +370,7 @@ export function useQuranAudio({
         }
       }
     },
-    [resolveAudioSrc]
+    [ensureSurahSegments, resolveAudioSrc, syncActiveWordIndex]
   );
 
   // Initialize shared <audio> element once
@@ -275,6 +382,7 @@ export function useQuranAudio({
     const handlePlaying = () => {
       setIsPlaying(true);
       setIsBuffering(false);
+      syncActiveWordIndex(activeTargetRef.current, audio.currentTime, audio.duration);
     };
     const handlePause = () => {
       setIsPlaying(false);
@@ -285,9 +393,12 @@ export function useQuranAudio({
     const handleTimeUpdate = () => {
       const d = audio.duration;
       const t = audio.currentTime;
-      setCurrentTime(Number.isFinite(t) ? t : 0);
-      setDuration(Number.isFinite(d) ? d : 0);
-      setProgress(Number.isFinite(d) && d > 0 ? Math.min(1, t / d) : 0);
+      const safeT = Number.isFinite(t) ? t : 0;
+      const safeD = Number.isFinite(d) ? d : 0;
+      setCurrentTime(safeT);
+      setDuration(safeD);
+      setProgress(safeD > 0 ? Math.min(1, safeT / safeD) : 0);
+      syncActiveWordIndex(activeTargetRef.current, safeT, safeD);
     };
     const handleEnded = () => {
       const curMode = modeRef.current;
@@ -316,6 +427,7 @@ export function useQuranAudio({
         ayahPassRef.current += 1;
         audio.currentTime = 0;
         audio.playbackRate = cfg.playbackRate;
+        syncActiveWordIndex(activeTargetRef.current, 0, audio.duration);
         void audio.play();
         return;
       }
@@ -378,7 +490,7 @@ export function useQuranAudio({
       }
       objectUrlCacheRef.current.clear();
     };
-  }, [playTargetAt, stopAudio]);
+  }, [playTargetAt, stopAudio, syncActiveWordIndex]);
 
   // Keep playbackRate synced live if changed while playing
   useEffect(() => {
@@ -387,7 +499,7 @@ export function useQuranAudio({
     }
   }, [config.playbackRate]);
 
-  // Smooth 60fps progress tracking so the circular ring sweeps 0->100% per ayah duration
+  // Smooth 60fps progress + word-level timestamp tracking
   useEffect(() => {
     if (!isPlaying) return;
     let rafId = 0;
@@ -399,12 +511,13 @@ export function useQuranAudio({
         setCurrentTime(t);
         setDuration(d);
         setProgress(Math.min(1, Math.max(0, t / d)));
+        syncActiveWordIndex(activeTargetRef.current, t, d);
       }
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [isPlaying]);
+  }, [isPlaying, syncActiveWordIndex]);
 
   const prefetchQueue = useCallback(async (queue: AudioTarget[], reciterId: ReciterId) => {
     if (prefetchAbortRef.current) {
@@ -579,11 +692,19 @@ export function useQuranAudio({
     }
   }, [playTargetAt, stopAudio]);
 
-  const seekToRatio = useCallback((ratio: number) => {
-    const audio = audioRef.current;
-    if (!audio || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
-    audio.currentTime = Math.max(0, Math.min(1, ratio)) * audio.duration;
-  }, []);
+  const seekToRatio = useCallback(
+    (ratio: number) => {
+      const audio = audioRef.current;
+      if (!audio || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+      const clampedRatio = Math.max(0, Math.min(1, ratio));
+      const nextTime = clampedRatio * audio.duration;
+      audio.currentTime = nextTime;
+      setCurrentTime(nextTime);
+      setProgress(clampedRatio);
+      syncActiveWordIndex(activeTargetRef.current, nextTime, audio.duration);
+    },
+    [syncActiveWordIndex]
+  );
 
   const changeReciter = useCallback(
     (reciterId: ReciterId) => {
@@ -617,6 +738,8 @@ export function useQuranAudio({
     mode,
     isMiniPlayerVisible,
     activeTarget,
+    activeWordIndex,
+    scrollWhilePlaying: config.scrollWhilePlaying,
     isPlaying,
     isBuffering,
     progress,

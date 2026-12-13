@@ -29,6 +29,7 @@ import {
 } from '../types/quran';
 import { DraggableTranslationCheckboxes } from './DraggableTranslationCheckboxes';
 import { HeaderSearch } from './HeaderSearch';
+import { TajweedIcon } from './TajweedIcon';
 
 interface TopBarProps {
   surahs: MergedSurah[];
@@ -44,6 +45,8 @@ interface TopBarProps {
   onChangeArabicFontSize: (size: number) => void;
   showArabic: boolean;
   onToggleArabic: () => void;
+  tajweedEnabled: boolean;
+  onToggleTajweed: () => void;
   selectedTranslations: TranslationLanguage[];
   translationOrder: TranslationLanguage[];
   onToggleTranslationLanguage: (lang: TranslationLanguage) => void;
@@ -91,6 +94,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onChangeArabicFontSize,
   showArabic,
   onToggleArabic,
+  tajweedEnabled,
+  onToggleTajweed,
   selectedTranslations,
   translationOrder,
   onToggleTranslationLanguage,
@@ -334,11 +339,18 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <div className="mt-2 grid grid-cols-[0.82fr_1.18fr] gap-2">
                     <button
                       type="button"
-                      aria-pressed={false}
-                      className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
+                      onClick={onToggleTajweed}
+                      aria-pressed={tajweedEnabled}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${
+                        tajweedEnabled
+                          ? theme === 'dark'
+                            ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                            : 'border-[#14532D] bg-[#14532D] text-white'
+                          : btnBorderClass
+                      }`}
                     >
-                      <EyeOff className="h-3.5 w-3.5 shrink-0" />
-                      <span>তাজউইদ বন্ধ</span>
+                      <TajweedIcon active={tajweedEnabled} theme={theme} />
+                      <span>{tajweedEnabled ? 'তাজউইদ চালু' : 'তাজউইদ বন্ধ'}</span>
                     </button>
                     <button
                       type="button"
@@ -722,11 +734,18 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <div className="mt-2 grid grid-cols-[0.82fr_1.18fr] gap-2">
                   <button
                     type="button"
-                    aria-pressed={false}
-                    className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
+                    onClick={onToggleTajweed}
+                    aria-pressed={tajweedEnabled}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${
+                      tajweedEnabled
+                        ? theme === 'dark'
+                          ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                          : 'border-[#14532D] bg-[#14532D] text-white'
+                        : btnBorderClass
+                    }`}
                   >
-                    <EyeOff className="h-3.5 w-3.5 shrink-0" />
-                    <span>তাজউইদ বন্ধ</span>
+                    <TajweedIcon active={tajweedEnabled} theme={theme} />
+                    <span>{tajweedEnabled ? 'তাজউইদ চালু' : 'তাজউইদ বন্ধ'}</span>
                   </button>
                   <button
                     type="button"
