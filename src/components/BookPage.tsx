@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -59,8 +59,6 @@ interface BookPageProps {
   activeAudioWordIndex: number | null;
   scrollWhilePlaying: boolean;
   isAudioPlaying: boolean;
-  isAudioBuffering: boolean;
-  audioProgress: number;
   onPlaySingleAyah: (surahId: number, ayahNumber: number, showMiniPlayer?: boolean) => void;
   onToggleAyahPlayPause: (surahId: number, ayahNumbers: number[]) => void;
   onPlayFullSurah: (surah: MergedSurah) => void;
@@ -129,8 +127,6 @@ export const BookPage: React.FC<BookPageProps> = ({
   activeAudioWordIndex,
   scrollWhilePlaying,
   isAudioPlaying,
-  isAudioBuffering,
-  audioProgress,
   onPlaySingleAyah,
   onToggleAyahPlayPause,
   onPlayFullSurah,
@@ -159,6 +155,48 @@ export const BookPage: React.FC<BookPageProps> = ({
   const [remoteError, setRemoteError] = useState<string | null>(null);
   const [remoteRetrySeq, setRemoteRetrySeq] = useState(0);
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const lastAudioScrollRef = useRef<{ time: number; ayahKey: string }>({
+    time: 0,
+    ayahKey: '',
+  });
+  const onPlaySingleAyahRef = useRef(onPlaySingleAyah);
+  onPlaySingleAyahRef.current = onPlaySingleAyah;
+  const onSelectGrammarTargetRef = useRef(onSelectGrammarTarget);
+  onSelectGrammarTargetRef.current = onSelectGrammarTarget;
+
+  const handlePlayPart = useCallback((surahId: number, partAyah: number) => {
+    onPlaySingleAyahRef.current(surahId, partAyah, true);
+  }, []);
+
+  const handleSelectGrammarWord = useCallback(
+    (
+      surahId: number,
+      surahSerialBn: string,
+      surahName: string,
+      part: ArabicVersePart,
+      wordIndex: number,
+      word: string
+    ) => {
+      onSelectGrammarTargetRef.current({
+        surahId,
+        surahSerialBn,
+        surahName,
+        ayahNumber: part.ayah,
+        ayahNumberAr: part.ayahAr,
+        wordIndex,
+        word,
+        fullAyahText: part.text,
+      });
+    },
+    []
+  );
+
+  const handleOpenMeaningModal = useCallback(
+    (ayah: MergedAyah, partAyah: number) => {
+      setMeaningModalTarget({ ayah, partAyah });
+    },
+    []
+  );
 
   const showBn = selectedTranslations.includes('bn');
   const showEn = selectedTranslations.includes('en');
@@ -282,12 +320,20 @@ export const BookPage: React.FC<BookPageProps> = ({
     ) {
       return;
     }
+    const ayahKey = `${surah.id}:${activeAudioTarget.ayah}`;
+    const now = Date.now();
+    const isSameAyah = lastAudioScrollRef.current.ayahKey === ayahKey;
+    if (isSameAyah && now - lastAudioScrollRef.current.time < 550) {
+      return;
+    }
+
     const el = document.querySelector<HTMLElement>('[data-audio-word="active"]');
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const topClearance = 92;
     const bottomClearance = 104;
     if (rect.top < topClearance || rect.bottom > window.innerHeight - bottomClearance) {
+      lastAudioScrollRef.current = { time: now, ayahKey };
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }, [
@@ -447,157 +493,6 @@ export const BookPage: React.FC<BookPageProps> = ({
 
   const audioWordHighlightClass =
     theme === 'dark' ? 'text-emerald-400' : 'text-[#357A4A]';
-
-  const renderAyahPartText = (part: ArabicVersePart, isPartAudioActive = false) => {
-    const showWordSweep =
-      isPartAudioActive && activeAudioWordIndex !== null && activeAudioWordIndex >= 0;
-    if (showWordSweep) {
-      const tajweedAnalysis = tajweedEnabled
-        ? tajweedByPartAyah.get(part.ayah)
-        : undefined;
-      const tokens = tajweedAnalysis
-        ? tajweedAnalysis.tokens
-        : tokenizeArabicAyah(part.text).map((tok) => ({
-            ...tok,
-            segments: null as null | TajweedAnalysisResult['segments'],
-          }));
-      return tokens.map((tok, tIdx) => {
-        if (tok.isWaqf) {
-          return (
-            <React.Fragment key={`aw-${part.ayah}-${tIdx}`}>
-              {tIdx > 0 ? ' ' : ''}
-              <span>{tok.text}</span>
-            </React.Fragment>
-          );
-        }
-        const isAudioWordActive = tok.wordIndex === activeAudioWordIndex;
-        return (
-          <React.Fragment key={`at-${part.ayah}-${tIdx}`}>
-            {tIdx > 0 ? ' ' : ''}
-            <span
-              data-audio-word={isAudioWordActive ? 'active' : undefined}
-              className={`inline transition-colors duration-150 ${
-                isAudioWordActive ? audioWordHighlightClass : ''
-              }`}
-            >
-              {tok.segments && !isAudioWordActive ? (
-                <TajweedSegments segments={tok.segments} theme={theme} />
-              ) : (
-                tok.text
-              )}
-            </span>
-          </React.Fragment>
-        );
-      });
-    }
-
-    if (tajweedEnabled) {
-      const analysis = tajweedByPartAyah.get(part.ayah);
-      if (analysis) {
-        return <TajweedSegments segments={analysis.segments} theme={theme} />;
-      }
-    }
-    return part.text;
-  };
-
-  const renderClickableArabicWords = (
-    part: ArabicVersePart,
-    isPartAudioActive = false
-  ) => {
-    const tajweedAnalysis = tajweedEnabled
-      ? tajweedByPartAyah.get(part.ayah)
-      : undefined;
-    const tokens = tajweedAnalysis
-      ? tajweedAnalysis.tokens
-      : tokenizeArabicAyah(part.text).map((tok) => ({
-          ...tok,
-          segments: null as null | TajweedAnalysisResult['segments'],
-        }));
-    return tokens.map((tok, tIdx) => {
-      if (tok.isWaqf) {
-        return (
-          <React.Fragment key={`w-${part.ayah}-${tIdx}`}>
-            {tIdx > 0 ? ' ' : ''}
-            <span>{tok.text}</span>
-          </React.Fragment>
-        );
-      }
-      const isSelected =
-        grammarTarget?.surahId === surah.id &&
-        grammarTarget.ayahNumber === part.ayah &&
-        grammarTarget.wordIndex === tok.wordIndex;
-      const isAudioWordActive =
-        isPartAudioActive &&
-        activeAudioWordIndex !== null &&
-        activeAudioWordIndex === tok.wordIndex;
-
-      const wordStateClass = isAudioWordActive
-        ? isSelected
-          ? theme === 'dark'
-            ? 'bg-emerald-900/65 text-emerald-400 shadow-[0_0_0_2px_rgba(6,78,59,0.65)]'
-            : 'bg-[#14532D]/15 text-[#357A4A] shadow-[0_0_0_2px_rgba(20,83,45,0.15)]'
-          : audioWordHighlightClass
-        : isSelected
-          ? theme === 'dark'
-            ? 'bg-emerald-900/65 text-emerald-300 shadow-[0_0_0_2px_rgba(6,78,59,0.65)]'
-            : 'bg-[#14532D]/15 text-[#14532D] shadow-[0_0_0_2px_rgba(20,83,45,0.15)]'
-          : theme === 'dark'
-            ? tajweedEnabled
-              ? 'hover:bg-white/[0.08] hover:shadow-[0_0_0_2px_rgba(255,255,255,0.08)]'
-              : 'hover:bg-white/[0.08] hover:text-emerald-300 hover:shadow-[0_0_0_2px_rgba(255,255,255,0.08)]'
-            : tajweedEnabled
-              ? 'hover:bg-[#14532D]/[0.09] hover:shadow-[0_0_0_2px_rgba(20,83,45,0.09)]'
-              : 'hover:bg-[#14532D]/[0.09] hover:text-[#14532D] hover:shadow-[0_0_0_2px_rgba(20,83,45,0.09)]';
-
-      return (
-        <React.Fragment key={`t-${part.ayah}-${tIdx}`}>
-          {tIdx > 0 ? ' ' : ''}
-          <span
-            role="button"
-            tabIndex={0}
-            data-audio-word={isAudioWordActive ? 'active' : undefined}
-            title="ক্লিক করে এই শব্দের আরবি গ্রামার (ই'রাব) দেখুন"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelectGrammarTarget({
-                surahId: surah.id,
-                surahSerialBn: surah.serialBn,
-                surahName: surah.name,
-                ayahNumber: part.ayah,
-                ayahNumberAr: part.ayahAr,
-                wordIndex: tok.wordIndex,
-                word: tok.text,
-                fullAyahText: part.text,
-              });
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                e.stopPropagation();
-                onSelectGrammarTarget({
-                  surahId: surah.id,
-                  surahSerialBn: surah.serialBn,
-                  surahName: surah.name,
-                  ayahNumber: part.ayah,
-                  ayahNumberAr: part.ayahAr,
-                  wordIndex: tok.wordIndex,
-                  word: tok.text,
-                  fullAyahText: part.text,
-                });
-              }
-            }}
-            className={`inline cursor-pointer rounded transition-[color,background-color,box-shadow] duration-150 ${wordStateClass}`}
-          >
-            {tok.segments && !isAudioWordActive ? (
-              <TajweedSegments segments={tok.segments} theme={theme} />
-            ) : (
-              tok.text
-            )}
-          </span>
-        </React.Fragment>
-      );
-    });
-  };
 
   return (
     <article
@@ -814,86 +709,66 @@ export const BookPage: React.FC<BookPageProps> = ({
                     const isPartAudioActive =
                       activeAudioTarget?.surahId === surah.id &&
                       activeAudioTarget.ayah === part.ayah;
+                    const interactionMode = arabicOnlyTilawatFlow
+                      ? 'tilawat'
+                      : arabicOnlyBookFlow
+                        ? 'grammar'
+                        : 'plain';
+                    const wrapperClassName = arabicOnlyTilawatFlow
+                      ? `cursor-pointer rounded transition-colors ${
+                          isPartAudioActive
+                            ? audioAyahShadowClass
+                            : isHighlighted
+                              ? highlightBg
+                              : theme === 'dark'
+                                ? 'hover:bg-white/[0.07]'
+                                : 'hover:bg-[#14532D]/[0.07]'
+                        }`
+                      : `rounded transition-colors ${
+                          isPartAudioActive
+                            ? audioAyahShadowClass
+                            : isHighlighted
+                              ? highlightBg
+                              : ''
+                        }`;
+                    const selectedWordIndex =
+                      arabicOnlyBookFlow &&
+                      grammarTarget?.surahId === surah.id &&
+                      grammarTarget.ayahNumber === part.ayah
+                        ? grammarTarget.wordIndex
+                        : null;
+
                     return (
-                      <React.Fragment key={part.ayah}>
-                        {pIdx > 0 ? ' ' : ''}
-                        {arabicOnlyTilawatFlow ? (
-                          <span
-                            role="button"
-                            tabIndex={0}
-                            data-audio-ayah={`${surah.id}:${part.ayah}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onPlaySingleAyah(surah.id, part.ayah, true);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                onPlaySingleAyah(surah.id, part.ayah, true);
-                              }
-                            }}
-                            title="ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন"
-                            className={`cursor-pointer rounded transition-colors ${
-                              isPartAudioActive
-                                ? audioAyahShadowClass
-                                : isHighlighted
-                                  ? highlightBg
-                                  : theme === 'dark'
-                                    ? 'hover:bg-white/[0.07]'
-                                    : 'hover:bg-[#14532D]/[0.07]'
-                            }`}
-                          >
-                            {renderAyahPartText(part, isPartAudioActive)}
-                          </span>
-                        ) : arabicOnlyBookFlow ? (
-                          <span
-                            data-audio-ayah={`${surah.id}:${part.ayah}`}
-                            className={`rounded transition-colors ${
-                              isPartAudioActive
-                                ? audioAyahShadowClass
-                                : isHighlighted
-                                  ? highlightBg
-                                  : ''
-                            }`}
-                          >
-                            {renderClickableArabicWords(part, isPartAudioActive)}
-                          </span>
-                        ) : (
-                          <span
-                            data-audio-ayah={`${surah.id}:${part.ayah}`}
-                            className={`rounded transition-colors ${
-                              isPartAudioActive
-                                ? audioAyahShadowClass
-                                : isHighlighted
-                                  ? highlightBg
-                                  : ''
-                            }`}
-                          >
-                            {renderAyahPartText(part, isPartAudioActive)}
-                          </span>
-                        )}{' '}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setMeaningModalTarget({ ayah, partAyah: part.ayah });
-                          }}
-                          aria-label={`আয়াত ${part.ayahAr} এর ${tafsirLabelBn} দেখুন`}
-                          title={`ক্লিক করে ${tafsirLabelBn} দেখুন`}
-                          className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
-                            theme === 'dark'
-                              ? 'hover:bg-white/[0.13]'
-                              : 'hover:bg-neutral-200/80'
-                          } print:border-black print:bg-transparent print:text-black print:shadow-none ${
-                            part.ayahAr.length >= 3
-                              ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
-                              : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
-                          } ${medallionClass}`}
-                        >
-                          {part.ayahAr}
-                        </button>{' '}
-                      </React.Fragment>
+                      <MemoizedArabicPart
+                        key={part.ayah}
+                        hasLeadingSpace={pIdx > 0}
+                        hasTrailingSpace={true}
+                        surahId={surah.id}
+                        surahSerialBn={surah.serialBn}
+                        surahName={surah.name}
+                        ayah={ayah}
+                        part={part}
+                        tajweedAnalysis={
+                          tajweedEnabled
+                            ? tajweedByPartAyah.get(part.ayah)
+                            : undefined
+                        }
+                        tajweedEnabled={tajweedEnabled}
+                        theme={theme}
+                        interactionMode={interactionMode}
+                        wrapperClassName={wrapperClassName}
+                        isPartAudioActive={isPartAudioActive}
+                        activeWordIndex={
+                          isPartAudioActive ? activeAudioWordIndex : null
+                        }
+                        selectedWordIndex={selectedWordIndex}
+                        tafsirLabelBn={tafsirLabelBn}
+                        audioWordHighlightClass={audioWordHighlightClass}
+                        medallionClass={medallionClass}
+                        onPlayPart={handlePlayPart}
+                        onSelectGrammarWord={handleSelectGrammarWord}
+                        onOpenMeaningModal={handleOpenMeaningModal}
+                      />
                     );
                   })}
                 </span>
@@ -1004,40 +879,47 @@ export const BookPage: React.FC<BookPageProps> = ({
                           const isPartAudioActive =
                             activeAudioTarget?.surahId === surah.id &&
                             activeAudioTarget.ayah === part.ayah;
+                          const interactionMode =
+                            readingLayout === 'book' ? 'grammar' : 'plain';
+                          const selectedWordIndex =
+                            readingLayout === 'book' &&
+                            grammarTarget?.surahId === surah.id &&
+                            grammarTarget.ayahNumber === part.ayah
+                              ? grammarTarget.wordIndex
+                              : null;
+
                           return (
-                            <React.Fragment key={part.ayah}>
-                              {pIdx > 0 ? ' ' : ''}
-                              <span
-                                data-audio-ayah={`${surah.id}:${part.ayah}`}
-                                className={`rounded transition-colors ${
-                                  isPartAudioActive ? audioAyahShadowClass : ''
-                                }`}
-                              >
-                                {readingLayout === 'book'
-                                  ? renderClickableArabicWords(part, isPartAudioActive)
-                                  : renderAyahPartText(part, isPartAudioActive)}
-                              </span>{' '}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setMeaningModalTarget({ ayah, partAyah: part.ayah });
-                              }}
-                              aria-label={`আয়াত ${part.ayahAr} এর ${tafsirLabelBn} দেখুন`}
-                              title={`ক্লিক করে ${tafsirLabelBn} দেখুন`}
-                              className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
-                                theme === 'dark'
-                                  ? 'hover:bg-white/[0.13]'
-                                  : 'hover:bg-neutral-200/80'
-                              } print:border-black print:bg-transparent print:text-black print:shadow-none ${
-                                part.ayahAr.length >= 3
-                                  ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
-                                  : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
-                              } ${medallionClass}`}
-                            >
-                              {part.ayahAr}
-                            </button>
-                          </React.Fragment>
+                            <MemoizedArabicPart
+                              key={part.ayah}
+                              hasLeadingSpace={pIdx > 0}
+                              surahId={surah.id}
+                              surahSerialBn={surah.serialBn}
+                              surahName={surah.name}
+                              ayah={ayah}
+                              part={part}
+                              tajweedAnalysis={
+                                tajweedEnabled
+                                  ? tajweedByPartAyah.get(part.ayah)
+                                  : undefined
+                              }
+                              tajweedEnabled={tajweedEnabled}
+                              theme={theme}
+                              interactionMode={interactionMode}
+                              wrapperClassName={`rounded transition-colors ${
+                                isPartAudioActive ? audioAyahShadowClass : ''
+                              }`}
+                              isPartAudioActive={isPartAudioActive}
+                              activeWordIndex={
+                                isPartAudioActive ? activeAudioWordIndex : null
+                              }
+                              selectedWordIndex={selectedWordIndex}
+                              tafsirLabelBn={tafsirLabelBn}
+                              audioWordHighlightClass={audioWordHighlightClass}
+                              medallionClass={medallionClass}
+                              onPlayPart={handlePlayPart}
+                              onSelectGrammarWord={handleSelectGrammarWord}
+                              onOpenMeaningModal={handleOpenMeaningModal}
+                            />
                           );
                         })}
                       </div>
@@ -1058,49 +940,39 @@ export const BookPage: React.FC<BookPageProps> = ({
                             activeAudioTarget?.surahId === surah.id &&
                             activeAudioTarget.ayah === part.ayah;
                           return (
-                            <React.Fragment key={part.ayah}>
-                              {pIdx > 0 ? ' ' : ''}
-                              <span
-                                role="button"
-                                tabIndex={0}
-                                data-audio-ayah={`${surah.id}:${part.ayah}`}
-                                onClick={() => onPlaySingleAyah(surah.id, part.ayah, true)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    onPlaySingleAyah(surah.id, part.ayah, true);
-                                  }
-                                }}
-                                title="ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন"
-                                className={`cursor-pointer rounded transition-colors ${
-                                  isPartAudioActive
-                                    ? audioAyahShadowClass
-                                    : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
-                                }`}
-                              >
-                                {renderAyahPartText(part, isPartAudioActive)}
-                              </span>{' '}
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setMeaningModalTarget({ ayah, partAyah: part.ayah });
-                                }}
-                                aria-label={`আয়াত ${part.ayahAr} এর ${tafsirLabelBn} দেখুন`}
-                                title={`ক্লিক করে ${tafsirLabelBn} দেখুন`}
-                                className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
-                                  theme === 'dark'
-                                    ? 'hover:bg-white/[0.13]'
-                                    : 'hover:bg-neutral-200/80'
-                                } print:border-black print:bg-transparent print:text-black print:shadow-none ${
-                                  part.ayahAr.length >= 3
-                                    ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
-                                    : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
-                                } ${medallionClass}`}
-                              >
-                                {part.ayahAr}
-                              </button>
-                            </React.Fragment>
+                            <MemoizedArabicPart
+                              key={part.ayah}
+                              hasLeadingSpace={pIdx > 0}
+                              surahId={surah.id}
+                              surahSerialBn={surah.serialBn}
+                              surahName={surah.name}
+                              ayah={ayah}
+                              part={part}
+                              tajweedAnalysis={
+                                tajweedEnabled
+                                  ? tajweedByPartAyah.get(part.ayah)
+                                  : undefined
+                              }
+                              tajweedEnabled={tajweedEnabled}
+                              theme={theme}
+                              interactionMode="tilawat"
+                              wrapperClassName={`cursor-pointer rounded transition-colors ${
+                                isPartAudioActive
+                                  ? audioAyahShadowClass
+                                  : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                              }`}
+                              isPartAudioActive={isPartAudioActive}
+                              activeWordIndex={
+                                isPartAudioActive ? activeAudioWordIndex : null
+                              }
+                              selectedWordIndex={null}
+                              tafsirLabelBn={tafsirLabelBn}
+                              audioWordHighlightClass={audioWordHighlightClass}
+                              medallionClass={medallionClass}
+                              onPlayPart={handlePlayPart}
+                              onSelectGrammarWord={handleSelectGrammarWord}
+                              onOpenMeaningModal={handleOpenMeaningModal}
+                            />
                           );
                         })}
                       </div>
@@ -1345,3 +1217,274 @@ export const BookPage: React.FC<BookPageProps> = ({
     </article>
   );
 };
+
+interface MemoizedArabicPartProps {
+  hasLeadingSpace: boolean;
+  hasTrailingSpace?: boolean;
+  surahId: number;
+  surahSerialBn: string;
+  surahName: string;
+  ayah: MergedAyah;
+  part: ArabicVersePart;
+  tajweedAnalysis?: TajweedAnalysisResult;
+  tajweedEnabled: boolean;
+  theme: ThemeMode;
+  interactionMode: 'tilawat' | 'grammar' | 'plain';
+  wrapperClassName: string;
+  isPartAudioActive: boolean;
+  activeWordIndex: number | null;
+  selectedWordIndex: number | null;
+  tafsirLabelBn: string;
+  audioWordHighlightClass: string;
+  medallionClass: string;
+  onPlayPart: (surahId: number, partAyah: number) => void;
+  onSelectGrammarWord: (
+    surahId: number,
+    surahSerialBn: string,
+    surahName: string,
+    part: ArabicVersePart,
+    wordIndex: number,
+    word: string
+  ) => void;
+  onOpenMeaningModal: (ayah: MergedAyah, partAyah: number) => void;
+}
+
+const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
+  ({
+    hasLeadingSpace,
+    hasTrailingSpace = false,
+    surahId,
+    surahSerialBn,
+    surahName,
+    ayah,
+    part,
+    tajweedAnalysis,
+    tajweedEnabled,
+    theme,
+    interactionMode,
+    wrapperClassName,
+    isPartAudioActive,
+    activeWordIndex,
+    selectedWordIndex,
+    tafsirLabelBn,
+    audioWordHighlightClass,
+    medallionClass,
+    onPlayPart,
+    onSelectGrammarWord,
+    onOpenMeaningModal,
+  }) => {
+    const tokens = useMemo(() => {
+      if (interactionMode !== 'grammar' && !isPartAudioActive) {
+        return null;
+      }
+      if (tajweedEnabled && tajweedAnalysis) {
+        return tajweedAnalysis.tokens;
+      }
+      return tokenizeArabicAyah(part.text).map((tok) => ({
+        ...tok,
+        segments: null as null | TajweedAnalysisResult['segments'],
+      }));
+    }, [
+      interactionMode,
+      isPartAudioActive,
+      tajweedEnabled,
+      tajweedAnalysis,
+      part.text,
+    ]);
+
+    const renderInnerContent = () => {
+      if (interactionMode === 'grammar' && tokens) {
+        return tokens.map((tok, tIdx) => {
+          if (tok.isWaqf) {
+            return (
+              <React.Fragment key={`w-${part.ayah}-${tIdx}`}>
+                {tIdx > 0 ? ' ' : ''}
+                <span>{tok.text}</span>
+              </React.Fragment>
+            );
+          }
+
+          const isSelected =
+            selectedWordIndex !== null && selectedWordIndex === tok.wordIndex;
+          const isAudioWordActive =
+            isPartAudioActive &&
+            activeWordIndex !== null &&
+            activeWordIndex === tok.wordIndex;
+
+          const wordStateClass = isAudioWordActive
+            ? isSelected
+              ? theme === 'dark'
+                ? 'bg-emerald-900/65 text-emerald-400 shadow-[0_0_0_2px_rgba(6,78,59,0.65)]'
+                : 'bg-[#14532D]/15 text-[#357A4A] shadow-[0_0_0_2px_rgba(20,83,45,0.15)]'
+              : audioWordHighlightClass
+            : isSelected
+              ? theme === 'dark'
+                ? 'bg-emerald-900/65 text-emerald-300 shadow-[0_0_0_2px_rgba(6,78,59,0.65)]'
+                : 'bg-[#14532D]/15 text-[#14532D] shadow-[0_0_0_2px_rgba(20,83,45,0.15)]'
+              : theme === 'dark'
+                ? tajweedEnabled
+                  ? 'hover:bg-white/[0.08] hover:shadow-[0_0_0_2px_rgba(255,255,255,0.08)]'
+                  : 'hover:bg-white/[0.08] hover:text-emerald-300 hover:shadow-[0_0_0_2px_rgba(255,255,255,0.08)]'
+                : tajweedEnabled
+                  ? 'hover:bg-[#14532D]/[0.09] hover:shadow-[0_0_0_2px_rgba(20,83,45,0.09)]'
+                  : 'hover:bg-[#14532D]/[0.09] hover:text-[#14532D] hover:shadow-[0_0_0_2px_rgba(20,83,45,0.09)]';
+
+          return (
+            <React.Fragment key={`t-${part.ayah}-${tIdx}`}>
+              {tIdx > 0 ? ' ' : ''}
+              <span
+                role="button"
+                tabIndex={0}
+                data-audio-word={isAudioWordActive ? 'active' : undefined}
+                title="ক্লিক করে এই শব্দের আরবি গ্রামার (ই'রাব) দেখুন"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectGrammarWord(
+                    surahId,
+                    surahSerialBn,
+                    surahName,
+                    part,
+                    tok.wordIndex,
+                    tok.text
+                  );
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onSelectGrammarWord(
+                      surahId,
+                      surahSerialBn,
+                      surahName,
+                      part,
+                      tok.wordIndex,
+                      tok.text
+                    );
+                  }
+                }}
+                className={`inline cursor-pointer rounded ${
+                  isAudioWordActive
+                    ? ''
+                    : 'transition-[background-color,box-shadow] duration-150 '
+                }${wordStateClass}`}
+              >
+                {tok.segments ? (
+                  <TajweedSegments
+                    segments={tok.segments}
+                    theme={theme}
+                    suppressRuleColors={isAudioWordActive}
+                  />
+                ) : (
+                  tok.text
+                )}
+              </span>
+            </React.Fragment>
+          );
+        });
+      }
+
+      if (isPartAudioActive && tokens) {
+        return tokens.map((tok, tIdx) => {
+          if (tok.isWaqf) {
+            return (
+              <React.Fragment key={`aw-${part.ayah}-${tIdx}`}>
+                {tIdx > 0 ? ' ' : ''}
+                <span>{tok.text}</span>
+              </React.Fragment>
+            );
+          }
+          const isAudioWordActive =
+            activeWordIndex !== null && tok.wordIndex === activeWordIndex;
+          return (
+            <React.Fragment key={`at-${part.ayah}-${tIdx}`}>
+              {tIdx > 0 ? ' ' : ''}
+              <span
+                data-audio-word={isAudioWordActive ? 'active' : undefined}
+                className={`inline ${
+                  isAudioWordActive ? audioWordHighlightClass : ''
+                }`}
+              >
+                {tok.segments ? (
+                  <TajweedSegments
+                    segments={tok.segments}
+                    theme={theme}
+                    suppressRuleColors={isAudioWordActive}
+                  />
+                ) : (
+                  tok.text
+                )}
+              </span>
+            </React.Fragment>
+          );
+        });
+      }
+
+      if (tajweedEnabled && tajweedAnalysis) {
+        return <TajweedSegments segments={tajweedAnalysis.segments} theme={theme} />;
+      }
+
+      return part.text;
+    };
+
+    const isTilawat = interactionMode === 'tilawat';
+
+    return (
+      <>
+        {hasLeadingSpace ? ' ' : ''}
+        <span
+          role={isTilawat ? 'button' : undefined}
+          tabIndex={isTilawat ? 0 : undefined}
+          data-audio-ayah={`${surahId}:${part.ayah}`}
+          onClick={
+            isTilawat
+              ? (e) => {
+                  e.stopPropagation();
+                  onPlayPart(surahId, part.ayah);
+                }
+              : undefined
+          }
+          onKeyDown={
+            isTilawat
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onPlayPart(surahId, part.ayah);
+                  }
+                }
+              : undefined
+          }
+          title={
+            isTilawat ? 'ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন' : undefined
+          }
+          className={wrapperClassName}
+        >
+          {renderInnerContent()}
+        </span>{' '}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenMeaningModal(ayah, part.ayah);
+          }}
+          aria-label={`আয়াত ${part.ayahAr} এর ${tafsirLabelBn} দেখুন`}
+          title={`ক্লিক করে ${tafsirLabelBn} দেখুন`}
+          className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
+            theme === 'dark'
+              ? 'hover:bg-white/[0.13]'
+              : 'hover:bg-neutral-200/80'
+          } print:border-black print:bg-transparent print:text-black print:shadow-none ${
+            part.ayahAr.length >= 3
+              ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
+              : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
+          } ${medallionClass}`}
+        >
+          {part.ayahAr}
+        </button>
+        {hasTrailingSpace ? ' ' : null}
+      </>
+    );
+  }
+);
+
+MemoizedArabicPart.displayName = 'MemoizedArabicPart';
