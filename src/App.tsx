@@ -728,8 +728,6 @@ export default function App() {
               activeAudioWordIndex={audio.activeWordIndex}
               scrollWhilePlaying={audio.scrollWhilePlaying}
               isAudioPlaying={audio.isPlaying}
-              isAudioBuffering={audio.isBuffering}
-              audioProgress={audio.progress}
               onPlaySingleAyah={(sId, aNum, showMini) =>
                 audio.playSingleAyah(sId, aNum, showMini)
               }
@@ -761,6 +759,7 @@ export default function App() {
         isPlaying={audio.isPlaying}
         isBuffering={audio.isBuffering}
         progress={audio.progress}
+        subscribeProgress={audio.subscribeProgress}
         queuePosition={audio.queuePosition}
         prefetchProgress={audio.prefetchProgress}
         playbackRate={audio.config.playbackRate}
