@@ -464,7 +464,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
           <div
             role="radiogroup"
             aria-label="ক্বারী নির্বাচন করুন"
-            className="mt-2.5 flex w-full flex-col gap-1.5"
+            className="mt-2.5 grid w-full grid-cols-2 gap-2"
           >
             {RECITERS.map((r) => {
               const selected = draft.reciterId === r.id;
@@ -477,7 +477,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
                   onClick={() =>
                     setDraft((prev) => ({ ...prev, reciterId: r.id }))
                   }
-                  className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors sm:text-[13px] ${
+                  className={`flex min-w-0 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-left text-[10.5px] font-medium transition-colors sm:gap-2 sm:px-2.5 sm:text-xs ${
                     selected
                       ? theme === 'dark'
                         ? 'border-emerald-500/70 bg-emerald-950/45 text-emerald-200'
@@ -486,7 +486,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
                   }`}
                 >
                   <span
-                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                    className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border transition-colors ${
                       selected
                         ? theme === 'dark'
                           ? 'border-emerald-400'
@@ -498,7 +498,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
                   >
                     {selected && (
                       <span
-                        className={`h-2 w-2 rounded-full ${
+                        className={`h-1.5 w-1.5 rounded-full ${
                           theme === 'dark' ? 'bg-emerald-400' : 'bg-[#357A4A]'
                         }`}
                       />
