@@ -13,12 +13,12 @@ export const RECITERS: readonly ReciterInfo[] = [
   {
     id: 'husary',
     shortNameBn: 'মাহমূদ খলিল হুসারি',
-    fullNameBn: 'শাইখ মাহমূদ খলিল আল-হুসারি',
+    fullNameBn: 'মাহমুদ খলিল আল-হুসারী',
     everyAyahFolder: 'Husary_128kbps',
   },
   {
     id: 'ayman_sowaid',
-    shortNameBn: 'আয়মান সুওয়াইদ',
+    shortNameBn: 'ড. আয়মান সুওয়াইদ',
     fullNameBn: 'ড. আয়মান রুশদী সুওয়াইদ',
     everyAyahFolder: 'Ayman_Sowaid_64kbps',
   },
