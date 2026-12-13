@@ -19,6 +19,7 @@ import type {
   ReadingLayout,
   TafsirLanguage,
   ThemeMode,
+  TranslationDisplayMode,
 } from './types/quran';
 import { tokenizeArabicAyah } from './utils/arabicWords';
 import { markPdfCouponUsed } from './utils/pdfCoupons';
@@ -55,7 +56,8 @@ const STORAGE_THEME = 'quran_book_theme_v2';
 const STORAGE_FONT = 'quran_book_font_v3';
 const STORAGE_ARABIC_FONT = 'quran_book_arabic_font_v3';
 const STORAGE_SHOW_ARABIC = 'quran_book_show_arabic_v1';
-const STORAGE_SHOW_BENGALI = 'quran_book_show_bengali_v2';
+const STORAGE_SHOW_BENGALI_LEGACY = 'quran_book_show_bengali_v2';
+const STORAGE_TRANSLATION_MODE = 'quran_book_translation_mode_v1';
 const STORAGE_LAYOUT = 'quran_book_layout_v4';
 const STORAGE_TAFSIR_LANG = 'quran_book_tafsir_lang_v1';
 const STORAGE_BOOKMARKS = 'quran_book_bookmarks_v1';
@@ -135,10 +137,22 @@ export default function App() {
     return saved === 'false' ? false : true;
   });
 
-  const [showBengali, setShowBengali] = useState<boolean>(() => {
-    const saved = localStorage.getItem(STORAGE_SHOW_BENGALI);
-    return saved === 'true' ? true : false;
-  });
+  const [translationMode, setTranslationMode] = useState<TranslationDisplayMode>(
+    () => {
+      const saved = localStorage.getItem(STORAGE_TRANSLATION_MODE);
+      if (
+        saved === 'none' ||
+        saved === 'bn' ||
+        saved === 'en' ||
+        saved === 'ar'
+      ) {
+        return saved;
+      }
+      return localStorage.getItem(STORAGE_SHOW_BENGALI_LEGACY) === 'true'
+        ? 'bn'
+        : 'none';
+    }
+  );
 
   const [readingLayout, setReadingLayout] = useState<ReadingLayout>(() => {
     const saved = localStorage.getItem(STORAGE_LAYOUT);
@@ -272,8 +286,8 @@ export default function App() {
   }, [showArabic]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_SHOW_BENGALI, String(showBengali));
-  }, [showBengali]);
+    localStorage.setItem(STORAGE_TRANSLATION_MODE, translationMode);
+  }, [translationMode]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_LAYOUT, readingLayout);
@@ -512,8 +526,8 @@ export default function App() {
         onChangeArabicFontSize={setArabicFontSize}
         showArabic={showArabic}
         onToggleArabic={() => setShowArabic((prev) => !prev)}
-        showBengali={showBengali}
-        onToggleBengali={() => setShowBengali((prev) => !prev)}
+        translationMode={translationMode}
+        onChangeTranslationMode={setTranslationMode}
         readingLayout={readingLayout}
         onChangeLayout={setReadingLayout}
         reciterId={audio.config.reciterId}
@@ -615,7 +629,7 @@ export default function App() {
               fontSize={fontSize}
               arabicFontSize={arabicFontSize}
               showArabic={showArabic}
-              showBengali={showBengali}
+              translationMode={translationMode}
               tafsirLanguage={tafsirLanguage}
               theme={theme}
               bookmarks={bookmarks}
@@ -639,7 +653,7 @@ export default function App() {
                 setActiveView('index');
               }}
               onEnableArabic={() => setShowArabic(true)}
-              onEnableBengali={() => setShowBengali(true)}
+              onEnableTranslation={() => setTranslationMode('bn')}
               grammarTarget={grammarTarget}
               onSelectGrammarTarget={setGrammarTarget}
               onCloseGrammarTarget={handleCloseGrammarTarget}
@@ -701,7 +715,7 @@ export default function App() {
         surahs={surahs}
         defaultLayout={readingLayout}
         defaultShowArabic={showArabic}
-        defaultShowBengali={showBengali}
+        defaultShowBengali={translationMode !== 'none'}
         theme={theme}
         verifiedCouponCode={verifiedPdfCoupon}
         onConsumeCoupon={(code) => {

@@ -1,4 +1,4 @@
-import { toBengaliDigits } from './quranMerge';
+import { toArabicDigits, toBengaliDigits } from './quranMerge';
 
 export type RemoteTafsirLanguage = 'ar' | 'en';
 
@@ -7,10 +7,11 @@ interface RawMukhtasarObject {
   ayah_keys?: string[];
 }
 
-type RawMukhtasarEntry = string | RawMukhtasarObject;
-type RawMukhtasarMap = Record<string, RawMukhtasarEntry>;
+export type RawMukhtasarEntry = string | RawMukhtasarObject;
+export type RawMukhtasarMap = Record<string, RawMukhtasarEntry>;
 
 export interface MukhtasarTafsirResult {
+  resolvedKey: string;
   text: string;
   ayahKeys?: string[];
 }
@@ -38,7 +39,6 @@ function cleanMukhtasarText(rawText: string, lang: RemoteTafsirLanguage): string
     .replace(/&#39;|&apos;/gi, "'");
 
   if (lang === 'en') {
-    // Fix OCR/PDF line-break artifact (e.g. "some¬ thing") and leading "& 41. "
     text = text
       .replace(/\u00AC\s*/g, '')
       .replace(/^\s*&\s*\d+\.\s*/, '');
@@ -48,6 +48,12 @@ function cleanMukhtasarText(rawText: string, lang: RemoteTafsirLanguage): string
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+export function getCachedMukhtasarMap(
+  lang: RemoteTafsirLanguage
+): RawMukhtasarMap | null {
+  return cachedMaps[lang] ?? null;
 }
 
 export async function loadMukhtasarMap(
@@ -89,12 +95,12 @@ export async function loadMukhtasarMap(
   }
 }
 
-export async function getMukhtasarEntry(
+export function resolveMukhtasarFromMap(
+  map: RawMukhtasarMap,
   lang: RemoteTafsirLanguage,
   surahId: number,
   ayahNumber: number
-): Promise<MukhtasarTafsirResult | null> {
-  const map = await loadMukhtasarMap(lang);
+): MukhtasarTafsirResult | null {
   let key = `${surahId}:${ayahNumber}`;
   const visited = new Set<string>();
 
@@ -112,6 +118,7 @@ export async function getMukhtasarEntry(
 
     if (typeof entry.text === 'string') {
       return {
+        resolvedKey: key,
         text: cleanMukhtasarText(entry.text, lang),
         ayahKeys: Array.isArray(entry.ayah_keys) ? entry.ayah_keys : undefined,
       };
@@ -123,9 +130,25 @@ export async function getMukhtasarEntry(
   return null;
 }
 
-export function formatTafsirAyahDisplayBn(
+export async function getMukhtasarEntry(
+  lang: RemoteTafsirLanguage,
+  surahId: number,
+  ayahNumber: number
+): Promise<MukhtasarTafsirResult | null> {
+  const map = await loadMukhtasarMap(lang);
+  return resolveMukhtasarFromMap(map, lang, surahId, ayahNumber);
+}
+
+function formatDigitByLang(num: number, digitLang: 'bn' | 'en' | 'ar'): string {
+  if (digitLang === 'ar') return toArabicDigits(num);
+  if (digitLang === 'en') return String(num);
+  return toBengaliDigits(num);
+}
+
+export function formatAyahRangeByLang(
   partAyah: number,
-  ayahKeys?: string[]
+  ayahKeys: string[] | undefined,
+  digitLang: 'bn' | 'en' | 'ar'
 ): string {
   if (ayahKeys && ayahKeys.length > 1) {
     const nums = ayahKeys
@@ -137,10 +160,17 @@ export function formatTafsirAyahDisplayBn(
       const first = nums[0];
       const last = nums[nums.length - 1];
       if (first !== last) {
-        return `${toBengaliDigits(first)}-${toBengaliDigits(last)}`;
+        return `${formatDigitByLang(first, digitLang)}-${formatDigitByLang(last, digitLang)}`;
       }
     }
   }
 
-  return toBengaliDigits(partAyah);
+  return formatDigitByLang(partAyah, digitLang);
+}
+
+export function formatTafsirAyahDisplayBn(
+  partAyah: number,
+  ayahKeys?: string[]
+): string {
+  return formatAyahRangeByLang(partAyah, ayahKeys, 'bn');
 }

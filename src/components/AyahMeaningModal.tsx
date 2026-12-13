@@ -12,26 +12,7 @@ import {
   getMukhtasarEntry,
   type MukhtasarTafsirResult,
 } from '../utils/mukhtasarTafsir';
-import { normalizeQuranArabicForDisplay } from '../utils/quranMerge';
-
-const QPC_FALLBACK_PUNCT_SPLIT_RE = /([،؛؟«»﴿﴾():\-.!]+)/g;
-const QPC_FALLBACK_PUNCT_TEST_RE = /^[،؛؟«»﴿﴾():\-.!]+$/;
-
-function renderArabicTafsirParagraph(text: string): React.ReactNode {
-  const normalized = normalizeQuranArabicForDisplay(text);
-  const parts = normalized.split(QPC_FALLBACK_PUNCT_SPLIT_RE);
-  return parts.map((part, idx) => {
-    if (!part) return null;
-    if (QPC_FALLBACK_PUNCT_TEST_RE.test(part)) {
-      return (
-        <span key={idx} className="font-arabic">
-          {part}
-        </span>
-      );
-    }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
-  });
-}
+import { ArabicTafsirText } from './ArabicTafsirText';
 
 export interface AyahMeaningTarget {
   ayah: MergedAyah;
@@ -280,7 +261,9 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
               }}
             >
               {paragraphs.map((p, idx) => (
-                <p key={idx}>{renderArabicTafsirParagraph(p)}</p>
+                <p key={idx}>
+                  <ArabicTafsirText text={p} />
+                </p>
               ))}
             </div>
           ) : tafsirLanguage === 'en' ? (

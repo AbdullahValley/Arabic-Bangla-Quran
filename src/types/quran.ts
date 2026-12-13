@@ -59,6 +59,20 @@ export const TAFSIR_LANGUAGES: TafsirOption[] = [
   { id: 'bn', labelBn: 'বাংলা' },
 ];
 
+export type TranslationDisplayMode = 'none' | 'bn' | 'en' | 'ar';
+
+export interface TranslationDisplayOption {
+  id: TranslationDisplayMode;
+  labelBn: string;
+}
+
+export const TRANSLATION_DISPLAY_OPTIONS: TranslationDisplayOption[] = [
+  { id: 'none', labelBn: 'সব অনুবাদ বন্ধ' },
+  { id: 'bn', labelBn: 'বাংলা অনুবাদ চালু' },
+  { id: 'en', labelBn: 'ইংরেজি অনুবাদ চালু' },
+  { id: 'ar', labelBn: 'আরবি অনুবাদ চালু' },
+];
+
 export interface BookmarkItem {
   suraId: number;
   ayah: number;
