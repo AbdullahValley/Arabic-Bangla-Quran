@@ -11,15 +11,16 @@ import { TopBar } from './components/TopBar';
 import { useExitConfirmationGuard } from './hooks/useModalBackHandler';
 import { useQuranAudio } from './hooks/useQuranAudio';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
-import type {
-  ActiveView,
-  ArabicWordTarget,
-  BookmarkItem,
-  MergedSurah,
-  ReadingLayout,
-  TafsirLanguage,
-  ThemeMode,
-  TranslationDisplayMode,
+import {
+  DEFAULT_TRANSLATION_ORDER,
+  type ActiveView,
+  type ArabicWordTarget,
+  type BookmarkItem,
+  type MergedSurah,
+  type ReadingLayout,
+  type TafsirLanguage,
+  type ThemeMode,
+  type TranslationLanguage,
 } from './types/quran';
 import { tokenizeArabicAyah } from './utils/arabicWords';
 import { markPdfCouponUsed } from './utils/pdfCoupons';
@@ -57,7 +58,9 @@ const STORAGE_FONT = 'quran_book_font_v3';
 const STORAGE_ARABIC_FONT = 'quran_book_arabic_font_v3';
 const STORAGE_SHOW_ARABIC = 'quran_book_show_arabic_v1';
 const STORAGE_SHOW_BENGALI_LEGACY = 'quran_book_show_bengali_v2';
-const STORAGE_TRANSLATION_MODE = 'quran_book_translation_mode_v1';
+const STORAGE_TRANSLATION_MODE_LEGACY = 'quran_book_translation_mode_v1';
+const STORAGE_SELECTED_TRANSLATIONS = 'quran_book_selected_translations_v1';
+const STORAGE_TRANSLATION_ORDER = 'quran_book_translation_order_v1';
 const STORAGE_LAYOUT = 'quran_book_layout_v4';
 const STORAGE_TAFSIR_LANG = 'quran_book_tafsir_lang_v1';
 const STORAGE_BOOKMARKS = 'quran_book_bookmarks_v1';
@@ -137,21 +140,82 @@ export default function App() {
     return saved === 'false' ? false : true;
   });
 
-  const [translationMode, setTranslationMode] = useState<TranslationDisplayMode>(
-    () => {
-      const saved = localStorage.getItem(STORAGE_TRANSLATION_MODE);
-      if (
-        saved === 'none' ||
-        saved === 'bn' ||
-        saved === 'en' ||
-        saved === 'ar'
-      ) {
-        return saved;
+  const [selectedTranslations, setSelectedTranslations] = useState<
+    TranslationLanguage[]
+  >(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_SELECTED_TRANSLATIONS);
+      if (raw !== null) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          return parsed.filter(
+            (x): x is TranslationLanguage =>
+              x === 'bn' || x === 'en' || x === 'ar'
+          );
+        }
       }
-      return localStorage.getItem(STORAGE_SHOW_BENGALI_LEGACY) === 'true'
-        ? 'bn'
-        : 'none';
+    } catch {
+      // Ignore malformed stored JSON
     }
+    const legacyMode = localStorage.getItem(STORAGE_TRANSLATION_MODE_LEGACY);
+    if (legacyMode === 'bn' || legacyMode === 'en' || legacyMode === 'ar') {
+      return [legacyMode];
+    }
+    if (legacyMode === 'none') {
+      return [];
+    }
+    return localStorage.getItem(STORAGE_SHOW_BENGALI_LEGACY) === 'true'
+      ? ['bn']
+      : [];
+  });
+
+  const [translationOrder, setTranslationOrder] = useState<
+    TranslationLanguage[]
+  >(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_TRANSLATION_ORDER);
+      if (raw !== null) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          const valid = parsed.filter(
+            (x): x is TranslationLanguage =>
+              x === 'bn' || x === 'en' || x === 'ar'
+          );
+          const unique = Array.from(new Set(valid));
+          for (const def of DEFAULT_TRANSLATION_ORDER) {
+            if (!unique.includes(def)) unique.push(def);
+          }
+          if (unique.length === DEFAULT_TRANSLATION_ORDER.length) {
+            return unique;
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed stored JSON
+    }
+    return [...DEFAULT_TRANSLATION_ORDER];
+  });
+
+  const handleToggleTranslationLanguage = useCallback(
+    (lang: TranslationLanguage) => {
+      setSelectedTranslations((prev) => {
+        const next = prev.includes(lang)
+          ? prev.filter((item) => item !== lang)
+          : [...prev, lang];
+        return translationOrder.filter((item) => next.includes(item));
+      });
+    },
+    [translationOrder]
+  );
+
+  const handleReorderTranslations = useCallback(
+    (nextOrder: TranslationLanguage[]) => {
+      setTranslationOrder(nextOrder);
+      setSelectedTranslations((prev) =>
+        nextOrder.filter((item) => prev.includes(item))
+      );
+    },
+    []
   );
 
   const [readingLayout, setReadingLayout] = useState<ReadingLayout>(() => {
@@ -286,8 +350,18 @@ export default function App() {
   }, [showArabic]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_TRANSLATION_MODE, translationMode);
-  }, [translationMode]);
+    localStorage.setItem(
+      STORAGE_SELECTED_TRANSLATIONS,
+      JSON.stringify(selectedTranslations)
+    );
+  }, [selectedTranslations]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      STORAGE_TRANSLATION_ORDER,
+      JSON.stringify(translationOrder)
+    );
+  }, [translationOrder]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_LAYOUT, readingLayout);
@@ -526,8 +600,10 @@ export default function App() {
         onChangeArabicFontSize={setArabicFontSize}
         showArabic={showArabic}
         onToggleArabic={() => setShowArabic((prev) => !prev)}
-        translationMode={translationMode}
-        onChangeTranslationMode={setTranslationMode}
+        selectedTranslations={selectedTranslations}
+        translationOrder={translationOrder}
+        onToggleTranslationLanguage={handleToggleTranslationLanguage}
+        onReorderTranslations={handleReorderTranslations}
         readingLayout={readingLayout}
         onChangeLayout={setReadingLayout}
         reciterId={audio.config.reciterId}
@@ -629,7 +705,8 @@ export default function App() {
               fontSize={fontSize}
               arabicFontSize={arabicFontSize}
               showArabic={showArabic}
-              translationMode={translationMode}
+              selectedTranslations={selectedTranslations}
+              translationOrder={translationOrder}
               tafsirLanguage={tafsirLanguage}
               theme={theme}
               bookmarks={bookmarks}
@@ -653,7 +730,7 @@ export default function App() {
                 setActiveView('index');
               }}
               onEnableArabic={() => setShowArabic(true)}
-              onEnableTranslation={() => setTranslationMode('bn')}
+              onEnableTranslation={() => setSelectedTranslations(['bn'])}
               grammarTarget={grammarTarget}
               onSelectGrammarTarget={setGrammarTarget}
               onCloseGrammarTarget={handleCloseGrammarTarget}
@@ -715,7 +792,7 @@ export default function App() {
         surahs={surahs}
         defaultLayout={readingLayout}
         defaultShowArabic={showArabic}
-        defaultShowBengali={translationMode !== 'none'}
+        defaultShowBengali={selectedTranslations.length > 0}
         theme={theme}
         verifiedCouponCode={verifiedPdfCoupon}
         onConsumeCoupon={(code) => {

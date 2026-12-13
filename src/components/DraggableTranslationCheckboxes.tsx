@@ -1,0 +1,223 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, GripVertical } from 'lucide-react';
+import {
+  INLINE_TRANSLATION_OPTIONS,
+  type ThemeMode,
+  type TranslationLanguage,
+} from '../types/quran';
+
+interface DraggableTranslationCheckboxesProps {
+  translationOrder: TranslationLanguage[];
+  selectedTranslations: TranslationLanguage[];
+  onToggleTranslationLanguage: (lang: TranslationLanguage) => void;
+  onReorderTranslations: (nextOrder: TranslationLanguage[]) => void;
+  theme: ThemeMode;
+}
+
+const OPTION_LABEL_BY_ID: Record<TranslationLanguage, string> =
+  INLINE_TRANSLATION_OPTIONS.reduce(
+    (acc, item) => {
+      acc[item.id] = item.labelBn;
+      return acc;
+    },
+    {} as Record<TranslationLanguage, string>
+  );
+
+export const DraggableTranslationCheckboxes: React.FC<
+  DraggableTranslationCheckboxesProps
+> = ({
+  translationOrder,
+  selectedTranslations,
+  onToggleTranslationLanguage,
+  onReorderTranslations,
+  theme,
+}) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const orderRef = useRef<TranslationLanguage[]>(translationOrder);
+  orderRef.current = translationOrder;
+
+  const onReorderRef = useRef(onReorderTranslations);
+  onReorderRef.current = onReorderTranslations;
+
+  const dragSessionRef = useRef<{
+    pointerId: number;
+    lang: TranslationLanguage;
+    startX: number;
+    active: boolean;
+  } | null>(null);
+  const suppressClickUntilRef = useRef<number>(0);
+
+  const [draggingLang, setDraggingLang] = useState<TranslationLanguage | null>(
+    null
+  );
+  const [trackingPointer, setTrackingPointer] = useState(false);
+
+  useEffect(() => {
+    if (!trackingPointer) return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const session = dragSessionRef.current;
+      if (!session || e.pointerId !== session.pointerId) return;
+
+      if (!session.active) {
+        if (Math.abs(e.clientX - session.startX) < 6) return;
+        session.active = true;
+        setDraggingLang(session.lang);
+      }
+
+      const container = containerRef.current;
+      if (!container) return;
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0) return;
+
+      const currentOrder = orderRef.current;
+      const count = currentOrder.length;
+      const relX = Math.max(0, Math.min(rect.width - 1, e.clientX - rect.left));
+      const targetIdx = Math.max(
+        0,
+        Math.min(count - 1, Math.floor((relX / rect.width) * count))
+      );
+      const currentIdx = currentOrder.indexOf(session.lang);
+
+      if (currentIdx !== -1 && targetIdx !== currentIdx) {
+        const nextOrder = [...currentOrder];
+        const [moved] = nextOrder.splice(currentIdx, 1);
+        nextOrder.splice(targetIdx, 0, moved);
+        orderRef.current = nextOrder;
+        onReorderRef.current(nextOrder);
+      }
+    };
+
+    const finishPointer = (e: PointerEvent) => {
+      const session = dragSessionRef.current;
+      if (!session || e.pointerId !== session.pointerId) return;
+      if (session.active) {
+        suppressClickUntilRef.current = Date.now() + 250;
+      }
+      dragSessionRef.current = null;
+      setDraggingLang(null);
+      setTrackingPointer(false);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', finishPointer);
+    window.addEventListener('pointercancel', finishPointer);
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', finishPointer);
+      window.removeEventListener('pointercancel', finishPointer);
+    };
+  }, [trackingPointer]);
+
+  const handlePointerDown = (
+    e: React.PointerEvent<HTMLLabelElement>,
+    lang: TranslationLanguage
+  ) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    dragSessionRef.current = {
+      pointerId: e.pointerId,
+      lang,
+      startX: e.clientX,
+      active: false,
+    };
+    setTrackingPointer(true);
+  };
+
+  const handleClickCapture = (e: React.MouseEvent<HTMLLabelElement>) => {
+    if (Date.now() < suppressClickUntilRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      suppressClickUntilRef.current = 0;
+    }
+  };
+
+  const mutedHintClass =
+    theme === 'dark'
+      ? 'text-[#A39A8C]'
+      : theme === 'white'
+        ? 'text-neutral-500'
+        : 'text-[#6B6257]';
+
+  return (
+    <div
+      className={`mt-2 rounded-md border p-1.5 ${
+        theme === 'dark'
+          ? 'border-[#2D2823] bg-[#141210]'
+          : theme === 'white'
+            ? 'border-neutral-200 bg-neutral-50'
+            : 'border-[#E2D8C5] bg-[#F4EFE3]'
+      }`}
+    >
+      <div
+        ref={containerRef}
+        role="group"
+        aria-label="অনুবাদের ভাষা চেকবক্স ও ক্রম নির্ধারণ"
+        className="grid touch-none grid-cols-3 gap-1.5 select-none"
+      >
+        {translationOrder.map((lang) => {
+          const checked = selectedTranslations.includes(lang);
+          const isDragging = draggingLang === lang;
+          return (
+            <label
+              key={lang}
+              draggable={false}
+              onDragStart={(e) => e.preventDefault()}
+              onPointerDown={(e) => handlePointerDown(e, lang)}
+              onClickCapture={handleClickCapture}
+              title="ক্লিক করে চালু/বন্ধ করুন বা টেনে এনে ক্রম বদলান"
+              className={`relative flex items-center justify-center gap-1 rounded border px-1 py-1.5 text-[11px] font-medium whitespace-nowrap transition-[transform,box-shadow,background-color,border-color] select-none sm:text-xs ${
+                isDragging ? 'z-10 scale-[1.04] cursor-grabbing shadow-md' : 'cursor-grab'
+              } ${
+                isDragging
+                  ? theme === 'dark'
+                    ? 'ring-2 ring-emerald-400/75'
+                    : 'ring-2 ring-[#14532D]/50'
+                  : ''
+              } ${
+                checked
+                  ? theme === 'dark'
+                    ? 'border-emerald-500/80 bg-emerald-950/70 text-emerald-200'
+                    : 'border-[#14532D] bg-[#14532D]/10 text-[#14532D]'
+                  : theme === 'dark'
+                    ? 'border-[#2D2823] hover:bg-[#24201C]'
+                    : theme === 'white'
+                      ? 'border-neutral-200 hover:bg-neutral-200/60'
+                      : 'border-[#DFD5C3] hover:bg-[#EAE1CE]'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={() => onToggleTranslationLanguage(lang)}
+                className="sr-only"
+              />
+              <GripVertical
+                aria-hidden="true"
+                className="h-3 w-3 shrink-0 opacity-45"
+              />
+              <span
+                aria-hidden="true"
+                className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] border transition-colors ${
+                  checked
+                    ? theme === 'dark'
+                      ? 'border-emerald-400 bg-emerald-500 text-neutral-950'
+                      : 'border-[#14532D] bg-[#14532D] text-white'
+                    : theme === 'dark'
+                      ? 'border-[#574F45] bg-transparent'
+                      : 'border-neutral-400 bg-white/80'
+                }`}
+              >
+                {checked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+              </span>
+              <span>{OPTION_LABEL_BY_ID[lang]}</span>
+            </label>
+          );
+        })}
+      </div>
+      <div className={`mt-1 text-center text-[10px] leading-tight ${mutedHintClass}`}>
+        টেনে এনে আগে-পরে সাজান
+      </div>
+    </div>
+  );
+};

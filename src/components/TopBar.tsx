@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Bookmark,
   BookOpen,
+  BookX,
   Check,
   ChevronDown,
   Download,
@@ -18,14 +19,15 @@ import {
 } from 'lucide-react';
 import { RECITERS, type ReciterId } from '../types/audio';
 import {
+  INLINE_TRANSLATION_OPTIONS,
   TAFSIR_LANGUAGES,
-  TRANSLATION_DISPLAY_OPTIONS,
   type MergedSurah,
   type ReadingLayout,
   type TafsirLanguage,
   type ThemeMode,
-  type TranslationDisplayMode,
+  type TranslationLanguage,
 } from '../types/quran';
+import { DraggableTranslationCheckboxes } from './DraggableTranslationCheckboxes';
 import { HeaderSearch } from './HeaderSearch';
 
 interface TopBarProps {
@@ -42,8 +44,10 @@ interface TopBarProps {
   onChangeArabicFontSize: (size: number) => void;
   showArabic: boolean;
   onToggleArabic: () => void;
-  translationMode: TranslationDisplayMode;
-  onChangeTranslationMode: (mode: TranslationDisplayMode) => void;
+  selectedTranslations: TranslationLanguage[];
+  translationOrder: TranslationLanguage[];
+  onToggleTranslationLanguage: (lang: TranslationLanguage) => void;
+  onReorderTranslations: (nextOrder: TranslationLanguage[]) => void;
   readingLayout: ReadingLayout;
   onChangeLayout: (layout: ReadingLayout) => void;
   reciterId: ReciterId;
@@ -55,6 +59,22 @@ interface TopBarProps {
   bookmarkCount: number;
   onOpenBookmarks: () => void;
   headerVisible: boolean;
+}
+
+function getTranslationButtonLabel(
+  selected: TranslationLanguage[],
+  translationOrder: TranslationLanguage[]
+): string {
+  const ordered = translationOrder
+    .filter((id) => selected.includes(id))
+    .map((id) => INLINE_TRANSLATION_OPTIONS.find((o) => o.id === id))
+    .filter((o): o is (typeof INLINE_TRANSLATION_OPTIONS)[number] => Boolean(o));
+  if (ordered.length === 0) return 'সব অনুবাদ বন্ধ';
+  if (ordered.length === 1) return `${ordered[0].labelBn} অনুবাদ চালু`;
+  if (ordered.length === 2) {
+    return `${ordered[0].labelBn}, ${ordered[1].labelBn} চালু`;
+  }
+  return ordered.map((o) => o.labelBn).join(', ');
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -71,8 +91,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   onChangeArabicFontSize,
   showArabic,
   onToggleArabic,
-  translationMode,
-  onChangeTranslationMode,
+  selectedTranslations,
+  translationOrder,
+  onToggleTranslationLanguage,
+  onReorderTranslations,
   readingLayout,
   onChangeLayout,
   reciterId,
@@ -88,15 +110,19 @@ export const TopBar: React.FC<TopBarProps> = ({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [translationMenuOpen, setTranslationMenuOpen] = useState(false);
+  const [tafsirMenuOpen, setTafsirMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [closeSearchSeq, setCloseSearchSeq] = useState(0);
   const popoverRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
 
-  const activeTranslationOption =
-    TRANSLATION_DISPLAY_OPTIONS.find((o) => o.id === translationMode) ??
-    TRANSLATION_DISPLAY_OPTIONS[0];
-  const isTranslationEnabled = translationMode !== 'none';
+  const translationButtonLabel = getTranslationButtonLabel(
+    selectedTranslations,
+    translationOrder
+  );
+  const isTranslationEnabled = selectedTranslations.length > 0;
+  const activeTafsirLabel =
+    TAFSIR_LANGUAGES.find((opt) => opt.id === tafsirLanguage)?.labelBn ?? 'বাংলা';
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -107,10 +133,12 @@ export const TopBar: React.FC<TopBarProps> = ({
       if (settingsOpen && !inDesktop) {
         setSettingsOpen(false);
         setTranslationMenuOpen(false);
+        setTafsirMenuOpen(false);
       }
       if (mobileMenuOpen && !inMobile) {
         setMobileMenuOpen(false);
         setTranslationMenuOpen(false);
+        setTafsirMenuOpen(false);
       }
     }
     if (settingsOpen || mobileMenuOpen) {
@@ -230,6 +258,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   return next;
                 });
                 setTranslationMenuOpen(false);
+                setTafsirMenuOpen(false);
               }}
               aria-expanded={settingsOpen}
               className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors xl:px-2.5 xl:text-sm ${btnBorderClass}`}
@@ -244,10 +273,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               >
                 {/* Arabic / Translation & Tafsir Language Visibility */}
                 <div className="mb-4">
-                  <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
-                    অনুবাদের ভাষা প্রদর্শন
-                  </div>
-                  <div className="grid grid-cols-[0.86fr_1.14fr] gap-2">
+                  <div className="grid grid-cols-[0.82fr_1.18fr] gap-2">
                     <button
                       type="button"
                       onClick={onToggleArabic}
@@ -269,10 +295,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setTranslationMenuOpen((prev) => !prev)}
+                      onClick={() => {
+                        setTranslationMenuOpen((prev) => !prev);
+                        setTafsirMenuOpen(false);
+                      }}
                       aria-expanded={translationMenuOpen}
                       aria-pressed={isTranslationEnabled}
-                      className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${
+                      className={`inline-flex min-w-0 items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${
                         isTranslationEnabled
                           ? theme === 'dark'
                             ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
@@ -285,7 +314,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       ) : (
                         <EyeOff className="h-3.5 w-3.5 shrink-0" />
                       )}
-                      <span>{activeTranslationOption.labelBn}</span>
+                      <span className="truncate">{translationButtonLabel}</span>
                       <ChevronDown
                         className={`h-3 w-3 shrink-0 transition-transform ${
                           translationMenuOpen ? 'rotate-180' : ''
@@ -294,10 +323,45 @@ export const TopBar: React.FC<TopBarProps> = ({
                     </button>
                   </div>
                   {translationMenuOpen && (
+                    <DraggableTranslationCheckboxes
+                      translationOrder={translationOrder}
+                      selectedTranslations={selectedTranslations}
+                      onToggleTranslationLanguage={onToggleTranslationLanguage}
+                      onReorderTranslations={onReorderTranslations}
+                      theme={theme}
+                    />
+                  )}
+                  <div className="mt-2 grid grid-cols-[0.82fr_1.18fr] gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={false}
+                      className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
+                    >
+                      <EyeOff className="h-3.5 w-3.5 shrink-0" />
+                      <span>তাজউইদ বন্ধ</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTafsirMenuOpen((prev) => !prev);
+                        setTranslationMenuOpen(false);
+                      }}
+                      aria-expanded={tafsirMenuOpen}
+                      className={`inline-flex min-w-0 items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
+                    >
+                      <span className="truncate">আয়াত নম্বরে: {activeTafsirLabel}</span>
+                      <ChevronDown
+                        className={`h-3 w-3 shrink-0 transition-transform ${
+                          tafsirMenuOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  </div>
+                  {tafsirMenuOpen && (
                     <div
                       role="menu"
-                      aria-label="অনুবাদের ভাষা নির্বাচন"
-                      className={`mt-2 space-y-1 rounded-md border p-1.5 ${
+                      aria-label="আয়াত নম্বরে ক্লিকে অনুবাদ"
+                      className={`mt-2 rounded-md border p-1.5 ${
                         theme === 'dark'
                           ? 'border-[#2D2823] bg-[#141210]'
                           : theme === 'white'
@@ -305,72 +369,56 @@ export const TopBar: React.FC<TopBarProps> = ({
                             : 'border-[#E2D8C5] bg-[#F4EFE3]'
                       }`}
                     >
-                      {TRANSLATION_DISPLAY_OPTIONS.map((opt) => {
-                        const active = translationMode === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            role="menuitemradio"
-                            aria-checked={active}
-                            onClick={() => {
-                              onChangeTranslationMode(opt.id);
-                              setTranslationMenuOpen(false);
-                            }}
-                            className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
-                              active
-                                ? theme === 'dark'
-                                  ? 'bg-emerald-950/70 text-emerald-200'
-                                  : 'bg-[#14532D] text-white'
-                                : theme === 'dark'
-                                  ? 'hover:bg-[#24201C]'
-                                  : theme === 'white'
-                                    ? 'hover:bg-neutral-200/70'
-                                    : 'hover:bg-[#EAE1CE]'
-                            }`}
-                          >
-                            <span className="inline-flex items-center gap-1.5">
-                              {opt.id === 'none' ? (
-                                <EyeOff className="h-3.5 w-3.5 shrink-0" />
-                              ) : (
-                                <Eye className="h-3.5 w-3.5 shrink-0" />
-                              )}
+                      <div
+                        className={`mb-1.5 border-b px-1.5 pb-1 text-center text-[11px] font-medium ${mutedClass} ${
+                          theme === 'dark'
+                            ? 'border-[#2D2823]'
+                            : theme === 'white'
+                              ? 'border-neutral-200'
+                              : 'border-[#DFD5C3]'
+                        }`}
+                      >
+                        আয়াত নম্বরে ক্লিকে অনুবাদ
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {TAFSIR_LANGUAGES.map((opt) => {
+                          const active = tafsirLanguage === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={active}
+                              onClick={() => {
+                                onChangeTafsirLanguage(opt.id);
+                                setTafsirMenuOpen(false);
+                              }}
+                              className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                                active
+                                  ? theme === 'dark'
+                                    ? 'border-emerald-500 bg-emerald-950/80 text-emerald-200'
+                                    : 'border-[#14532D] bg-[#14532D] text-white'
+                                  : theme === 'dark'
+                                    ? 'border-[#2D2823] hover:bg-[#24201C]'
+                                    : theme === 'white'
+                                      ? 'border-neutral-200 hover:bg-neutral-200/70'
+                                      : 'border-[#DFD5C3] hover:bg-[#EAE1CE]'
+                              }`}
+                            >
+                              {active && <Check className="h-3 w-3 shrink-0" />}
                               <span>{opt.labelBn}</span>
-                            </span>
-                            {active && <Check className="h-3.5 w-3.5 shrink-0" />}
-                          </button>
-                        );
-                      })}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
-                  <div className="mt-2 grid grid-cols-3 gap-2">
-                    {TAFSIR_LANGUAGES.map((opt) => {
-                      const active = tafsirLanguage === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => onChangeTafsirLanguage(opt.id)}
-                          aria-pressed={active}
-                          className={`inline-flex items-center justify-center rounded border px-2 py-1.5 text-center text-xs font-medium transition-colors ${
-                            active
-                              ? theme === 'dark'
-                                ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
-                                : 'border-[#14532D] bg-[#14532D] text-white'
-                              : btnBorderClass
-                          }`}
-                        >
-                          <span>{opt.labelBn}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
                 </div>
 
                 {/* Reading Layout */}
                 <div className="mb-4">
                   <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
-                    পড়ার ধরন
+                    আমার পড়ার ধরন
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -387,7 +435,11 @@ export const TopBar: React.FC<TopBarProps> = ({
                           : btnBorderClass
                       }`}
                     >
-                      <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                      {readingLayout === 'book' ? (
+                        <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <BookX className="h-3.5 w-3.5 shrink-0" />
+                      )}
                       <span>{readingLayout === 'book' ? 'গ্রামার চালু' : 'গ্রামার বন্ধ'}</span>
                     </button>
                     <button
@@ -447,7 +499,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <div className="mb-4">
                   <div className="mb-2 flex items-center justify-between">
                     <span className={`text-xs font-medium ${mutedClass}`}>
-                      আরবি লেখার আকার
+                      মূল আরবি লেখার আকার
                     </span>
                     <span className="text-xs font-semibold">
                       {arabicFontSize}px
@@ -459,7 +511,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       onClick={() =>
                         onChangeArabicFontSize(Math.max(20, arabicFontSize - 2))
                       }
-                      aria-label="আরবি লেখার আকার ছোট করুন"
+                      aria-label="মূল আরবি লেখার আকার ছোট করুন"
                       className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
                     >
                       <Minus className="h-3.5 w-3.5" /> ছোট
@@ -469,7 +521,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       onClick={() =>
                         onChangeArabicFontSize(Math.min(60, arabicFontSize + 2))
                       }
-                      aria-label="আরবি লেখার আকার বড় করুন"
+                      aria-label="মূল আরবি লেখার আকার বড় করুন"
                       className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
                     >
                       <Plus className="h-3.5 w-3.5" /> বড়
@@ -477,11 +529,11 @@ export const TopBar: React.FC<TopBarProps> = ({
                   </div>
                 </div>
 
-                {/* Bengali Font Size */}
+                {/* Translation Font Size */}
                 <div className="mb-4">
                   <div className="mb-2 flex items-center justify-between">
                     <span className={`text-xs font-medium ${mutedClass}`}>
-                      বাংলা লেখার আকার
+                      অনুবাদের ভাষা লেখার আকার
                     </span>
                     <span className="text-xs font-semibold">{fontSize}px</span>
                   </div>
@@ -491,7 +543,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       onClick={() =>
                         onChangeFontSize(Math.max(15, fontSize - 1))
                       }
-                      aria-label="বাংলা লেখার আকার ছোট করুন"
+                      aria-label="অনুবাদের ভাষা লেখার আকার ছোট করুন"
                       className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
                     >
                       <Minus className="h-3.5 w-3.5" /> ছোট
@@ -501,7 +553,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       onClick={() =>
                         onChangeFontSize(Math.min(40, fontSize + 1))
                       }
-                      aria-label="বাংলা লেখার আকার বড় করুন"
+                      aria-label="অনুবাদের ভাষা লেখার আকার বড় করুন"
                       className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
                     >
                       <Plus className="h-3.5 w-3.5" /> বড়
@@ -580,6 +632,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 return next;
               });
               setTranslationMenuOpen(false);
+              setTafsirMenuOpen(false);
             }}
             aria-expanded={mobileMenuOpen}
             aria-label="কুরআন সেটিংস খুলুন"
@@ -608,10 +661,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               </div>
 
               <div className="mb-4">
-                <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
-                  অনুবাদের ভাষা প্রদর্শন
-                </div>
-                <div className="grid grid-cols-[0.86fr_1.14fr] gap-2">
+                <div className="grid grid-cols-[0.82fr_1.18fr] gap-2">
                   <button
                     type="button"
                     onClick={onToggleArabic}
@@ -633,10 +683,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTranslationMenuOpen((prev) => !prev)}
+                    onClick={() => {
+                      setTranslationMenuOpen((prev) => !prev);
+                      setTafsirMenuOpen(false);
+                    }}
                     aria-expanded={translationMenuOpen}
                     aria-pressed={isTranslationEnabled}
-                    className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${
+                    className={`inline-flex min-w-0 items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${
                       isTranslationEnabled
                         ? theme === 'dark'
                           ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
@@ -649,7 +702,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     ) : (
                       <EyeOff className="h-3.5 w-3.5 shrink-0" />
                     )}
-                    <span>{activeTranslationOption.labelBn}</span>
+                    <span className="truncate">{translationButtonLabel}</span>
                     <ChevronDown
                       className={`h-3 w-3 shrink-0 transition-transform ${
                         translationMenuOpen ? 'rotate-180' : ''
@@ -658,10 +711,45 @@ export const TopBar: React.FC<TopBarProps> = ({
                   </button>
                 </div>
                 {translationMenuOpen && (
+                  <DraggableTranslationCheckboxes
+                    translationOrder={translationOrder}
+                    selectedTranslations={selectedTranslations}
+                    onToggleTranslationLanguage={onToggleTranslationLanguage}
+                    onReorderTranslations={onReorderTranslations}
+                    theme={theme}
+                  />
+                )}
+                <div className="mt-2 grid grid-cols-[0.82fr_1.18fr] gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={false}
+                    className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
+                  >
+                    <EyeOff className="h-3.5 w-3.5 shrink-0" />
+                    <span>তাজউইদ বন্ধ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTafsirMenuOpen((prev) => !prev);
+                      setTranslationMenuOpen(false);
+                    }}
+                    aria-expanded={tafsirMenuOpen}
+                    className={`inline-flex min-w-0 items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
+                  >
+                    <span className="truncate">আয়াত নম্বরে: {activeTafsirLabel}</span>
+                    <ChevronDown
+                      className={`h-3 w-3 shrink-0 transition-transform ${
+                        tafsirMenuOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+                {tafsirMenuOpen && (
                   <div
                     role="menu"
-                    aria-label="অনুবাদের ভাষা নির্বাচন"
-                    className={`mt-2 space-y-1 rounded-md border p-1.5 ${
+                    aria-label="আয়াত নম্বরে ক্লিকে অনুবাদ"
+                    className={`mt-2 rounded-md border p-1.5 ${
                       theme === 'dark'
                         ? 'border-[#2D2823] bg-[#141210]'
                         : theme === 'white'
@@ -669,71 +757,55 @@ export const TopBar: React.FC<TopBarProps> = ({
                           : 'border-[#E2D8C5] bg-[#F4EFE3]'
                     }`}
                   >
-                    {TRANSLATION_DISPLAY_OPTIONS.map((opt) => {
-                      const active = translationMode === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={active}
-                          onClick={() => {
-                            onChangeTranslationMode(opt.id);
-                            setTranslationMenuOpen(false);
-                          }}
-                          className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
-                            active
-                              ? theme === 'dark'
-                                ? 'bg-emerald-950/70 text-emerald-200'
-                                : 'bg-[#14532D] text-white'
-                              : theme === 'dark'
-                                ? 'hover:bg-[#24201C]'
-                                : theme === 'white'
-                                  ? 'hover:bg-neutral-200/70'
-                                  : 'hover:bg-[#EAE1CE]'
-                          }`}
-                        >
-                          <span className="inline-flex items-center gap-1.5">
-                            {opt.id === 'none' ? (
-                              <EyeOff className="h-3.5 w-3.5 shrink-0" />
-                            ) : (
-                              <Eye className="h-3.5 w-3.5 shrink-0" />
-                            )}
+                    <div
+                      className={`mb-1.5 border-b px-1.5 pb-1 text-center text-[11px] font-medium ${mutedClass} ${
+                        theme === 'dark'
+                          ? 'border-[#2D2823]'
+                          : theme === 'white'
+                            ? 'border-neutral-200'
+                            : 'border-[#DFD5C3]'
+                      }`}
+                    >
+                      আয়াত নম্বরে ক্লিকে অনুবাদ
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {TAFSIR_LANGUAGES.map((opt) => {
+                        const active = tafsirLanguage === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={active}
+                            onClick={() => {
+                              onChangeTafsirLanguage(opt.id);
+                              setTafsirMenuOpen(false);
+                            }}
+                            className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                              active
+                                ? theme === 'dark'
+                                  ? 'border-emerald-500 bg-emerald-950/80 text-emerald-200'
+                                  : 'border-[#14532D] bg-[#14532D] text-white'
+                                : theme === 'dark'
+                                  ? 'border-[#2D2823] hover:bg-[#24201C]'
+                                  : theme === 'white'
+                                    ? 'border-neutral-200 hover:bg-neutral-200/70'
+                                    : 'border-[#DFD5C3] hover:bg-[#EAE1CE]'
+                            }`}
+                          >
+                            {active && <Check className="h-3 w-3 shrink-0" />}
                             <span>{opt.labelBn}</span>
-                          </span>
-                          {active && <Check className="h-3.5 w-3.5 shrink-0" />}
-                        </button>
-                      );
-                    })}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  {TAFSIR_LANGUAGES.map((opt) => {
-                    const active = tafsirLanguage === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => onChangeTafsirLanguage(opt.id)}
-                        aria-pressed={active}
-                        className={`inline-flex items-center justify-center rounded border px-2 py-1.5 text-center text-xs font-medium transition-colors ${
-                          active
-                            ? theme === 'dark'
-                              ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
-                              : 'border-[#14532D] bg-[#14532D] text-white'
-                            : btnBorderClass
-                        }`}
-                      >
-                        <span>{opt.labelBn}</span>
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
               <div className="mb-4">
                 <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
-                  পড়ার ধরন
+                  আমার পড়ার ধরন
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -750,7 +822,11 @@ export const TopBar: React.FC<TopBarProps> = ({
                         : btnBorderClass
                     }`}
                   >
-                    <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                    {readingLayout === 'book' ? (
+                      <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <BookX className="h-3.5 w-3.5 shrink-0" />
+                    )}
                     <span>{readingLayout === 'book' ? 'গ্রামার চালু' : 'গ্রামার বন্ধ'}</span>
                   </button>
                   <button
@@ -808,7 +884,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               <div className="mb-4">
                 <div className="mb-2 flex items-center justify-between">
                   <span className={`text-xs font-medium ${mutedClass}`}>
-                    আরবি লেখার আকার
+                    মূল আরবি লেখার আকার
                   </span>
                   <span className="text-xs font-semibold">
                     {arabicFontSize}px
@@ -820,6 +896,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     onClick={() =>
                       onChangeArabicFontSize(Math.max(20, arabicFontSize - 2))
                     }
+                    aria-label="মূল আরবি লেখার আকার ছোট করুন"
                     className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
                   >
                     <Minus className="h-3.5 w-3.5" /> ছোট
@@ -829,6 +906,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     onClick={() =>
                       onChangeArabicFontSize(Math.min(60, arabicFontSize + 2))
                     }
+                    aria-label="মূল আরবি লেখার আকার বড় করুন"
                     className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
                   >
                     <Plus className="h-3.5 w-3.5" /> বড়
@@ -839,7 +917,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               <div className="mb-4">
                 <div className="mb-2 flex items-center justify-between">
                   <span className={`text-xs font-medium ${mutedClass}`}>
-                    বাংলা লেখার আকার
+                    অনুবাদের ভাষা লেখার আকার
                   </span>
                   <span className="text-xs font-semibold">{fontSize}px</span>
                 </div>

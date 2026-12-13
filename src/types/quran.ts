@@ -59,19 +59,20 @@ export const TAFSIR_LANGUAGES: TafsirOption[] = [
   { id: 'bn', labelBn: 'বাংলা' },
 ];
 
-export type TranslationDisplayMode = 'none' | 'bn' | 'en' | 'ar';
+export type TranslationLanguage = 'bn' | 'en' | 'ar';
 
-export interface TranslationDisplayOption {
-  id: TranslationDisplayMode;
+export interface InlineTranslationOption {
+  id: TranslationLanguage;
   labelBn: string;
 }
 
-export const TRANSLATION_DISPLAY_OPTIONS: TranslationDisplayOption[] = [
-  { id: 'none', labelBn: 'সব অনুবাদ বন্ধ' },
-  { id: 'bn', labelBn: 'বাংলা অনুবাদ চালু' },
-  { id: 'en', labelBn: 'ইংরেজি অনুবাদ চালু' },
-  { id: 'ar', labelBn: 'আরবি অনুবাদ চালু' },
+export const INLINE_TRANSLATION_OPTIONS: InlineTranslationOption[] = [
+  { id: 'bn', labelBn: 'বাংলা' },
+  { id: 'en', labelBn: 'ইংরেজি' },
+  { id: 'ar', labelBn: 'আরবি' },
 ];
+
+export const DEFAULT_TRANSLATION_ORDER: TranslationLanguage[] = ['bn', 'en', 'ar'];
 
 export interface BookmarkItem {
   suraId: number;

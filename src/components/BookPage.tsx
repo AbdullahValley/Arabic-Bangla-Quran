@@ -20,7 +20,7 @@ import type {
   ReadingLayout,
   TafsirLanguage,
   ThemeMode,
-  TranslationDisplayMode,
+  TranslationLanguage,
 } from '../types/quran';
 import { tokenizeArabicAyah } from '../utils/arabicWords';
 import {
@@ -42,7 +42,8 @@ interface BookPageProps {
   fontSize: number;
   arabicFontSize: number;
   showArabic: boolean;
-  translationMode: TranslationDisplayMode;
+  selectedTranslations: TranslationLanguage[];
+  translationOrder: TranslationLanguage[];
   tafsirLanguage: TafsirLanguage;
   theme: ThemeMode;
   bookmarks: BookmarkItem[];
@@ -72,6 +73,35 @@ interface InlineRemoteTranslationItem {
   text: string;
 }
 
+function buildRemoteMapForSurah(
+  surah: MergedSurah,
+  lang: 'en' | 'ar',
+  map: RawMukhtasarMap | null
+): Map<number, InlineRemoteTranslationItem[] | null> {
+  const out = new Map<number, InlineRemoteTranslationItem[] | null>();
+  if (!map) return out;
+
+  const seenResolvedKeys = new Set<string>();
+  for (const ayah of surah.ayahs) {
+    const partNumbers = ayah.arabicParts?.map((p) => p.ayah) ?? [ayah.ayah];
+    const items: InlineRemoteTranslationItem[] = [];
+
+    for (const partNum of partNumbers) {
+      const res = resolveMukhtasarFromMap(map, lang, surah.id, partNum);
+      if (!res || seenResolvedKeys.has(res.resolvedKey)) continue;
+      seenResolvedKeys.add(res.resolvedKey);
+      items.push({
+        labelNumber: formatAyahRangeByLang(partNum, res.ayahKeys, lang),
+        text: res.text,
+      });
+    }
+
+    out.set(ayah.ayah, items.length > 0 ? items : null);
+  }
+
+  return out;
+}
+
 export const BookPage: React.FC<BookPageProps> = ({
   surah,
   totalSurahs,
@@ -79,7 +109,8 @@ export const BookPage: React.FC<BookPageProps> = ({
   fontSize,
   arabicFontSize,
   showArabic,
-  translationMode,
+  selectedTranslations,
+  translationOrder,
   tafsirLanguage,
   theme,
   bookmarks,
@@ -106,17 +137,26 @@ export const BookPage: React.FC<BookPageProps> = ({
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
   const [meaningModalTarget, setMeaningModalTarget] =
     useState<AyahMeaningTarget | null>(null);
-  const [remoteMap, setRemoteMap] = useState<RawMukhtasarMap | null>(() =>
-    translationMode === 'en' || translationMode === 'ar'
-      ? getCachedMukhtasarMap(translationMode)
-      : null
-  );
+  const [remoteMaps, setRemoteMaps] = useState<{
+    en: RawMukhtasarMap | null;
+    ar: RawMukhtasarMap | null;
+  }>(() => ({
+    en: getCachedMukhtasarMap('en'),
+    ar: getCachedMukhtasarMap('ar'),
+  }));
   const [remoteLoading, setRemoteLoading] = useState(false);
   const [remoteError, setRemoteError] = useState<string | null>(null);
   const [remoteRetrySeq, setRemoteRetrySeq] = useState(0);
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
 
-  const showTranslation = translationMode !== 'none';
+  const showBn = selectedTranslations.includes('bn');
+  const showEn = selectedTranslations.includes('en');
+  const showAr = selectedTranslations.includes('ar');
+  const showTranslation = selectedTranslations.length > 0;
+  const orderedTranslations = useMemo(
+    () => translationOrder.filter((lang) => selectedTranslations.includes(lang)),
+    [translationOrder, selectedTranslations]
+  );
 
   const tafsirLabelBn =
     tafsirLanguage === 'ar'
@@ -130,35 +170,36 @@ export const BookPage: React.FC<BookPageProps> = ({
   }, [surah.id]);
 
   useEffect(() => {
-    if (translationMode !== 'en' && translationMode !== 'ar') {
-      setRemoteMap(null);
-      setRemoteLoading(false);
-      setRemoteError(null);
-      return;
-    }
+    const needed: Array<'en' | 'ar'> = [];
+    if (showEn && !getCachedMukhtasarMap('en')) needed.push('en');
+    if (showAr && !getCachedMukhtasarMap('ar')) needed.push('ar');
 
-    const cached = getCachedMukhtasarMap(translationMode);
-    if (cached) {
-      setRemoteMap(cached);
+    setRemoteMaps({
+      en: showEn ? getCachedMukhtasarMap('en') : null,
+      ar: showAr ? getCachedMukhtasarMap('ar') : null,
+    });
+
+    if (needed.length === 0) {
       setRemoteLoading(false);
       setRemoteError(null);
       return;
     }
 
     let cancelled = false;
-    setRemoteMap(null);
     setRemoteLoading(true);
     setRemoteError(null);
 
-    loadMukhtasarMap(translationMode)
-      .then((loaded) => {
+    Promise.all(needed.map((lang) => loadMukhtasarMap(lang)))
+      .then(() => {
         if (cancelled) return;
-        setRemoteMap(loaded);
+        setRemoteMaps({
+          en: showEn ? getCachedMukhtasarMap('en') : null,
+          ar: showAr ? getCachedMukhtasarMap('ar') : null,
+        });
         setRemoteError(null);
       })
       .catch((err) => {
         if (cancelled) return;
-        setRemoteMap(null);
         setRemoteError(
           err instanceof Error
             ? err.message
@@ -174,46 +215,23 @@ export const BookPage: React.FC<BookPageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [translationMode, remoteRetrySeq]);
+  }, [showEn, showAr, remoteRetrySeq]);
 
-  const remoteItemsByAyah = useMemo(() => {
-    const out = new Map<number, InlineRemoteTranslationItem[] | null>();
-    if (
-      (translationMode !== 'en' && translationMode !== 'ar') ||
-      !remoteMap
-    ) {
-      return out;
-    }
+  const enItemsByAyah = useMemo<Map<number, InlineRemoteTranslationItem[] | null>>(
+    () =>
+      showEn
+        ? buildRemoteMapForSurah(surah, 'en', remoteMaps.en)
+        : new Map<number, InlineRemoteTranslationItem[] | null>(),
+    [surah, showEn, remoteMaps.en]
+  );
 
-    const seenResolvedKeys = new Set<string>();
-    for (const ayah of surah.ayahs) {
-      const partNumbers = ayah.arabicParts?.map((p) => p.ayah) ?? [ayah.ayah];
-      const items: InlineRemoteTranslationItem[] = [];
-
-      for (const partNum of partNumbers) {
-        const res = resolveMukhtasarFromMap(
-          remoteMap,
-          translationMode,
-          surah.id,
-          partNum
-        );
-        if (!res || seenResolvedKeys.has(res.resolvedKey)) continue;
-        seenResolvedKeys.add(res.resolvedKey);
-        items.push({
-          labelNumber: formatAyahRangeByLang(
-            partNum,
-            res.ayahKeys,
-            translationMode
-          ),
-          text: res.text,
-        });
-      }
-
-      out.set(ayah.ayah, items.length > 0 ? items : null);
-    }
-
-    return out;
-  }, [surah.id, surah.ayahs, translationMode, remoteMap]);
+  const arItemsByAyah = useMemo<Map<number, InlineRemoteTranslationItem[] | null>>(
+    () =>
+      showAr
+        ? buildRemoteMapForSurah(surah, 'ar', remoteMaps.ar)
+        : new Map<number, InlineRemoteTranslationItem[] | null>(),
+    [surah, showAr, remoteMaps.ar]
+  );
 
   useEffect(() => {
     if (highlightedAyah != null) {
@@ -229,12 +247,19 @@ export const BookPage: React.FC<BookPageProps> = ({
     if (showArabic && ayah.arabicText) {
       parts.push(ayah.arabicText);
     }
-    if (translationMode === 'bn' && ayah.text) {
-      parts.push(ayah.text);
-    } else if (translationMode === 'en' || translationMode === 'ar') {
-      const remoteItems = remoteItemsByAyah.get(ayah.ayah);
-      if (remoteItems && remoteItems.length > 0) {
-        parts.push(remoteItems.map((item) => item.text).join('\n'));
+    for (const lang of orderedTranslations) {
+      if (lang === 'bn' && ayah.text) {
+        parts.push(ayah.text);
+      } else if (lang === 'en') {
+        const enItems = enItemsByAyah.get(ayah.ayah);
+        if (enItems && enItems.length > 0) {
+          parts.push(enItems.map((item) => item.text).join('\n'));
+        }
+      } else if (lang === 'ar') {
+        const arItems = arItemsByAyah.get(ayah.ayah);
+        if (arItems && arItems.length > 0) {
+          parts.push(arItems.map((item) => item.text).join('\n'));
+        }
       }
     }
     if (parts.length === 0) {
@@ -728,12 +753,12 @@ export const BookPage: React.FC<BookPageProps> = ({
         ) : (
           /* Verses Body: Arabic first, selected translation/tafsir right underneath */
           <div>
-            {(translationMode === 'en' || translationMode === 'ar') && remoteLoading && (
+            {(showEn || showAr) && remoteLoading && (
               <div className={`mb-4 rounded-md border px-4 py-3 text-center text-xs sm:text-sm ${borderClass} ${mutedClass}`}>
-                {translationMode === 'ar' ? 'আরবি অনুবাদ লোড হচ্ছে...' : 'ইংরেজি অনুবাদ লোড হচ্ছে...'}
+                অনুবাদ লোড হচ্ছে...
               </div>
             )}
-            {(translationMode === 'en' || translationMode === 'ar') && remoteError && (
+            {(showEn || showAr) && remoteError && (
               <div className={`mb-4 rounded-md border px-4 py-3 text-center ${borderClass}`}>
                 <p className="text-xs font-medium text-red-700 dark:text-red-400 sm:text-sm">
                   {remoteError}
@@ -803,15 +828,11 @@ export const BookPage: React.FC<BookPageProps> = ({
                 <div
                   key={ayah.ayah}
                   id={`ayah-${surah.id}-${ayah.ayah}`}
-                  className={`group relative rounded transition-colors ${
-                    readingLayout === 'book' || (readingLayout === 'read' && showArabic)
-                      ? 'mb-6'
-                      : `border-b py-6 last:border-b-0 ${borderClass}`
-                  } ${
+                  className={`group relative border-b py-6 transition-colors last:border-b-0 ${borderClass} ${
                     isAudioActiveHere
-                      ? `${audioHighlightBg} px-3 py-3`
+                      ? `${audioHighlightBg} rounded px-3`
                       : isHighlighted
-                        ? `${highlightBg} px-3 py-2`
+                        ? `${highlightBg} rounded px-3`
                         : ''
                   }`}
                 >
@@ -927,29 +948,20 @@ export const BookPage: React.FC<BookPageProps> = ({
                   )}
 
                   {/* Selected Translation & Tafsir below Arabic */}
-                  {translationMode === 'bn' ? (
-                    <div
-                      className={`font-book-serif text-justify ${
-                        showArabic ? 'mt-2.5' : ''
-                      }`}
-                      style={{ fontSize: `${fontSize}px`, lineHeight: 1.92 }}
-                    >
-                      <span
-                        className={`mr-2 font-bold print:text-black ${
-                          theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
-                        }`}
-                      >
-                        {ayah.displayNumber}.
-                      </span>
-                      <span>{ayah.text}</span>
-                      <span className="ml-2 inline-flex align-middle">
-                        {actionButtons}
-                      </span>
-                    </div>
-                  ) : translationMode === 'en' ? (
+                  {showTranslation ? (
                     (() => {
-                      const items = remoteItemsByAyah.get(ayah.ayah);
-                      if (!items || items.length === 0) {
+                      const bnText = showBn && ayah.text ? ayah.text : null;
+                      const enItems = showEn ? enItemsByAyah.get(ayah.ayah) ?? null : null;
+                      const arItems = showAr ? arItemsByAyah.get(ayah.ayah) ?? null : null;
+
+                      const activeLangs = orderedTranslations.filter((lang) => {
+                        if (lang === 'bn') return Boolean(bnText);
+                        if (lang === 'en') return Boolean(enItems && enItems.length > 0);
+                        if (lang === 'ar') return Boolean(arItems && arItems.length > 0);
+                        return false;
+                      });
+
+                      if (activeLangs.length === 0) {
                         return showArabic ? (
                           <div className="no-print mt-1.5 flex items-center justify-between text-xs">
                             <span className={`font-book-serif font-semibold ${mutedClass}`}>
@@ -959,80 +971,118 @@ export const BookPage: React.FC<BookPageProps> = ({
                           </div>
                         ) : null;
                       }
+
+                      const multiLangBorder =
+                        theme === 'paper'
+                          ? 'border-t border-dashed border-[#E2D8C5]/80 pt-2.5'
+                          : theme === 'white'
+                            ? 'border-t border-dashed border-neutral-200 pt-2.5'
+                            : 'border-t border-dashed border-[#2D2823] pt-2.5';
+
                       return (
-                        <div
-                          dir="ltr"
-                          lang="en"
-                          className={`font-english-serif space-y-2 text-justify tracking-[0.005em] ${
-                            showArabic ? 'mt-2.5' : ''
-                          }`}
-                          style={{
-                            fontSize: `${Math.max(15, fontSize - 2)}px`,
-                            lineHeight: 1.78,
-                          }}
-                        >
-                          {items.map((item, idx) => (
-                            <p key={idx}>
-                              <span
-                                className={`mr-2 font-bold print:text-black ${
-                                  theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
-                                }`}
-                              >
-                                {item.labelNumber}.
-                              </span>
-                              <span>{item.text}</span>
-                              {idx === items.length - 1 && (
-                                <span className="ml-2 inline-flex align-middle">
-                                  {actionButtons}
-                                </span>
-                              )}
-                            </p>
-                          ))}
-                        </div>
-                      );
-                    })()
-                  ) : translationMode === 'ar' ? (
-                    (() => {
-                      const items = remoteItemsByAyah.get(ayah.ayah);
-                      if (!items || items.length === 0) {
-                        return showArabic ? (
-                          <div className="no-print mt-1.5 flex items-center justify-between text-xs">
-                            <span className={`font-book-serif font-semibold ${mutedClass}`}>
-                              আয়াত {ayah.displayNumber}
-                            </span>
-                            {actionButtons}
-                          </div>
-                        ) : null;
-                      }
-                      return (
-                        <div
-                          dir="rtl"
-                          lang="ar"
-                          className={`font-qpc-nastaleeq quran-text space-y-2 text-right font-normal ${
-                            showArabic ? 'mt-2.5' : ''
-                          }`}
-                          style={{
-                            fontSize: `${Math.max(22, Math.min(34, fontSize + 3))}px`,
-                            lineHeight: 2.15,
-                          }}
-                        >
-                          {items.map((item, idx) => (
-                            <p key={idx}>
-                              <span
-                                className={`font-arabic ml-2 font-semibold print:text-black ${
-                                  theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
-                                }`}
-                              >
-                                ({item.labelNumber})
-                              </span>{' '}
-                              <ArabicTafsirText text={item.text} />
-                              {idx === items.length - 1 && (
-                                <span dir="ltr" className="mr-2 inline-flex align-middle">
-                                  {actionButtons}
-                                </span>
-                              )}
-                            </p>
-                          ))}
+                        <div className={`space-y-3 ${showArabic ? 'mt-3' : ''}`}>
+                          {activeLangs.map((lang, blockIdx) => {
+                            const isFirst = blockIdx === 0;
+                            const isLast = blockIdx === activeLangs.length - 1;
+
+                            if (lang === 'bn' && bnText) {
+                              return (
+                                <div
+                                  key="bn"
+                                  className={`font-book-serif text-justify ${
+                                    !isFirst ? multiLangBorder : ''
+                                  }`}
+                                  style={{ fontSize: `${fontSize}px`, lineHeight: 1.92 }}
+                                >
+                                  <span
+                                    className={`mr-2 font-bold print:text-black ${
+                                      theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
+                                    }`}
+                                  >
+                                    {ayah.displayNumber}.
+                                  </span>
+                                  <span>{bnText}</span>
+                                  {isLast && (
+                                    <span className="ml-2 inline-flex align-middle">
+                                      {actionButtons}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            }
+
+                            if (lang === 'en' && enItems) {
+                              return (
+                                <div
+                                  key="en"
+                                  dir="ltr"
+                                  lang="en"
+                                  className={`font-english-serif space-y-2 text-justify tracking-[0.005em] ${
+                                    !isFirst ? multiLangBorder : ''
+                                  }`}
+                                  style={{
+                                    fontSize: `${Math.max(15, fontSize - 2)}px`,
+                                    lineHeight: 1.78,
+                                  }}
+                                >
+                                  {enItems.map((item, idx) => (
+                                    <p key={idx}>
+                                      <span
+                                        className={`mr-2 font-bold print:text-black ${
+                                          theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
+                                        }`}
+                                      >
+                                        {item.labelNumber}.
+                                      </span>
+                                      <span>{item.text}</span>
+                                      {isLast && idx === enItems.length - 1 && (
+                                        <span className="ml-2 inline-flex align-middle">
+                                          {actionButtons}
+                                        </span>
+                                      )}
+                                    </p>
+                                  ))}
+                                </div>
+                              );
+                            }
+
+                            if (lang === 'ar' && arItems) {
+                              return (
+                                <div
+                                  key="ar"
+                                  dir="rtl"
+                                  lang="ar"
+                                  className={`font-qpc-nastaleeq quran-text space-y-2 text-right font-normal ${
+                                    !isFirst ? multiLangBorder : ''
+                                  }`}
+                                  style={{
+                                    fontSize: `${Math.max(22, Math.min(34, fontSize + 3))}px`,
+                                    lineHeight: 2.15,
+                                  }}
+                                >
+                                  {arItems.map((item, idx) => (
+                                    <p key={idx}>
+                                      <span
+                                        className={`font-arabic ml-2 font-semibold print:text-black ${
+                                          theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
+                                        }`}
+                                      >
+                                        ({item.labelNumber})
+                                      </span>{' '}
+                                      <ArabicTafsirText text={item.text} />
+                                      {isLast && idx === arItems.length - 1 && (
+                                        <span dir="ltr" className="mr-2 inline-flex align-middle">
+                                          {actionButtons}
+                                        </span>
+                                      )}
+                                    </p>
+                                  ))}
+                                </div>
+                              );
+                            }
+
+                            return null;
+                          })}
                         </div>
                       );
                     })()
