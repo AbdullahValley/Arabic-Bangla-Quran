@@ -502,6 +502,9 @@ async function startServer() {
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
+    app.use(['/assets', '/data', '/fonts'], (_req: Request, res: Response) => {
+      res.status(404).json({ error: 'স্ট্যাটিক ফাইল পাওয়া যায়নি।' });
+    });
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
