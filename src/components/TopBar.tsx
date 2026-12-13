@@ -351,7 +351,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       }`}
                     >
                       <TajweedIcon active={tajweedEnabled} theme={theme} />
-                      <span>{tajweedEnabled ? 'তাজউইদ চালু' : 'তাজউইদ বন্ধ'}</span>
+                      <span>{tajweedEnabled ? 'তাজউইদ রং চালু' : 'তাজউইদ রং বন্ধ'}</span>
                     </button>
                     <button
                       type="button"
@@ -746,7 +746,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     }`}
                   >
                     <TajweedIcon active={tajweedEnabled} theme={theme} />
-                    <span>{tajweedEnabled ? 'তাজউইদ চালু' : 'তাজউইদ বন্ধ'}</span>
+                    <span>{tajweedEnabled ? 'তাজউইদ রং চালু' : 'তাজউইদ রং বন্ধ'}</span>
                   </button>
                   <button
                     type="button"
