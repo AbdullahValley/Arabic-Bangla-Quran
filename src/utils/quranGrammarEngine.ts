@@ -330,18 +330,24 @@ function deriveStandardSarf(rootRaw: string, vf: string): VerbDetails {
   }
 }
 
+const MORPHOLOGY_BASE = `${import.meta.env.BASE_URL || '/'}data/morphology`;
+
 async function loadSurahMorphology(surahId: number): Promise<SurahMorphMap> {
   const cached = surahMorphCache.get(surahId);
   if (cached) return cached;
 
   let pending = surahMorphPending.get(surahId);
   if (!pending) {
-    pending = fetch(`/data/morphology/${surahId}.json`)
+    pending = fetch(`${MORPHOLOGY_BASE}/${surahId}.json`)
       .then(async (res) => {
         if (!res.ok) {
           throw new Error('শব্দের ব্যাকরণ ডেটা লোড করা যায়নি।');
         }
-        const data = (await res.json()) as SurahMorphMap;
+        const rawText = await res.text();
+        if (rawText.trimStart().startsWith('<')) {
+          throw new Error('শব্দের ব্যাকরণ JSON ফাইল সার্ভারে পাওয়া যায়নি।');
+        }
+        const data = JSON.parse(rawText) as SurahMorphMap;
         surahMorphCache.set(surahId, data);
         return data;
       })
@@ -356,10 +362,12 @@ async function loadSurahMorphology(surahId: number): Promise<SurahMorphMap> {
 async function loadVerbMap(): Promise<VerbMap> {
   if (verbMapCache) return verbMapCache;
   if (!verbMapPending) {
-    verbMapPending = fetch('/data/morphology/verbs.json')
+    verbMapPending = fetch(`${MORPHOLOGY_BASE}/verbs.json`)
       .then(async (res) => {
         if (!res.ok) return {};
-        const data = (await res.json()) as VerbMap;
+        const rawText = await res.text();
+        if (rawText.trimStart().startsWith('<')) return {};
+        const data = JSON.parse(rawText) as VerbMap;
         verbMapCache = data;
         return data;
       })

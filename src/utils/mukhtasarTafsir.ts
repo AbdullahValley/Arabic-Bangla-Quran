@@ -15,9 +15,11 @@ export interface MukhtasarTafsirResult {
   ayahKeys?: string[];
 }
 
+const BASE_URL = import.meta.env.BASE_URL || '/';
+
 const TAFSIR_ASSET_PATHS: Record<RemoteTafsirLanguage, string> = {
-  ar: '/assets/aistudio/Arabic-Mukhtasar_646145a4.json',
-  en: '/assets/aistudio/English-Mukhtasar_8f30054e.json',
+  ar: `${BASE_URL}assets/aistudio/Arabic-Mukhtasar_646145a4.json`,
+  en: `${BASE_URL}assets/aistudio/English-Mukhtasar_8f30054e.json`,
 };
 
 const cachedMaps: Partial<Record<RemoteTafsirLanguage, RawMukhtasarMap>> = {};
@@ -66,7 +68,15 @@ export async function loadMukhtasarMap(
           : 'ইংরেজি তাফসীর ফাইল লোড করতে সমস্যা হয়েছে।'
       );
     }
-    const parsed = (await res.json()) as RawMukhtasarMap;
+    const rawText = await res.text();
+    if (rawText.trimStart().startsWith('<')) {
+      throw new Error(
+        lang === 'ar'
+          ? 'আরবি তাফসীর JSON ফাইলটি সার্ভারে পাওয়া যায়নি (public/assets/aistudio/ ফোল্ডার যাচাই করুন)।'
+          : 'ইংরেজি তাফসীর JSON ফাইলটি সার্ভারে পাওয়া যায়নি (public/assets/aistudio/ ফোল্ডার যাচাই করুন)।'
+      );
+    }
+    const parsed = JSON.parse(rawText) as RawMukhtasarMap;
     cachedMaps[lang] = parsed;
     return parsed;
   })();

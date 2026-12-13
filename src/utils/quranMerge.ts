@@ -97,13 +97,25 @@ export function normalizeQuranArabicForDisplay(text: string): string {
   return text.replace(/\u064E(?=\u0670)/g, '');
 }
 
+const BASE_URL = import.meta.env.BASE_URL || '/';
+
+async function parseJsonResponse<T>(res: Response, label: string): Promise<T> {
+  const rawText = await res.text();
+  if (rawText.trimStart().startsWith('<')) {
+    throw new Error(
+      `${label} জেসন ফাইলটি সার্ভারে পাওয়া যায়নি (public/assets/aistudio/ ফোল্ডার যাচাই করুন)।`
+    );
+  }
+  return JSON.parse(rawText) as T;
+}
+
 export async function loadArabicQuranMap(): Promise<ArabicVerseMap> {
   if (cachedArabicMap) return cachedArabicMap;
-  const res = await fetch('/assets/aistudio/arabic_indopak_6236.json?v=3');
+  const res = await fetch(`${BASE_URL}assets/aistudio/arabic_indopak_6236.json?v=3`);
   if (!res.ok) {
     throw new Error('কুরআনের আরবি ডেটা লোড করতে সমস্যা হয়েছে।');
   }
-  const rawMap = (await res.json()) as ArabicVerseMap;
+  const rawMap = await parseJsonResponse<ArabicVerseMap>(res, 'কুরআনের আরবি');
   const normalizedMap: ArabicVerseMap = {};
   for (const [key, value] of Object.entries(rawMap)) {
     normalizedMap[key] = typeof value === 'string' ? normalizeQuranArabicForDisplay(value) : value;
@@ -189,8 +201,8 @@ export function mergeQuranDatasets(
 
 export async function loadDefaultMergedQuran(): Promise<MergedSurah[]> {
   const [surahRes, ayahRes, arabicMap] = await Promise.all([
-    fetch('/assets/aistudio/surahs_fa8c1836.json'),
-    fetch('/assets/aistudio/ayahs_2a4ffc89.json'),
+    fetch(`${BASE_URL}assets/aistudio/surahs_fa8c1836.json`),
+    fetch(`${BASE_URL}assets/aistudio/ayahs_2a4ffc89.json`),
     loadArabicQuranMap(),
   ]);
 
@@ -198,10 +210,10 @@ export async function loadDefaultMergedQuran(): Promise<MergedSurah[]> {
     throw new Error('কুরআনের জেসন ফাইল লোড করতে সমস্যা হয়েছে।');
   }
 
-  const [rawSurahs, rawAyahs] = (await Promise.all([
-    surahRes.json(),
-    ayahRes.json(),
-  ])) as [RawSurah[], RawAyah[]];
+  const [rawSurahs, rawAyahs] = await Promise.all([
+    parseJsonResponse<RawSurah[]>(surahRes, 'সূরা তালিকা'),
+    parseJsonResponse<RawAyah[]>(ayahRes, 'আয়াত ডেটা'),
+  ]);
 
   return mergeQuranDatasets(rawSurahs, rawAyahs, arabicMap);
 }
