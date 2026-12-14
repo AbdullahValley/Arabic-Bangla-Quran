@@ -1,5 +1,8 @@
 import {
+  DEFAULT_ARABIC_FONT_ID,
   DEFAULT_TRANSLATION_ORDER,
+  formatArabicTextForFont,
+  type ArabicFontId,
   type ArabicVersePart,
   type MergedSurah,
   type PdfPageSize,
@@ -19,6 +22,17 @@ import {
   type TajweedSegment,
   type TajweedWordToken,
 } from './tajweed';
+import {
+  checkCanvasQcfSupport,
+  ensureQcfPdfPageFontLoaded,
+  getCachedAllQcfVersesBulk,
+  getQcfPdfFontFamily,
+  isQcfPdfPageFontLoaded,
+  loadAllQcfVersesBulk,
+  loadQcfPdfPagesBatch,
+  QCF_V4_BISMILLAH_WORDS,
+  type QcfBulkVerse,
+} from './qcfV4Font';
 
 export interface PdfRemoteTranslationMaps {
   en?: RawMukhtasarMap | null;
@@ -31,6 +45,7 @@ export interface PdfContentOptions {
   includeEnglish?: boolean;
   includeArabicTranslation?: boolean;
   tajweedEnabled?: boolean;
+  arabicFont?: ArabicFontId;
   translationOrder?: TranslationLanguage[];
   remoteMaps?: PdfRemoteTranslationMaps;
 }
@@ -40,6 +55,7 @@ export const DEFAULT_PDF_CONTENT_OPTIONS: PdfContentOptions = {
   includeBengali: true,
   includeEnglish: false,
   includeArabicTranslation: false,
+  arabicFont: DEFAULT_ARABIC_FONT_ID,
 };
 
 export interface PdfSizeSpec {
@@ -169,6 +185,8 @@ type ArabicSegment =
       width: number;
       flushWithPrev?: boolean;
       tajweedSegments?: TajweedSegment[];
+      qcfPage?: number;
+      qcfTajweed?: boolean;
     }
   | { kind: 'amiri'; text: string; width: number; bold?: boolean; flushWithPrev?: boolean }
   | { kind: 'badge'; label: string; width: number; flushWithPrev?: boolean };
@@ -178,6 +196,13 @@ interface WrappedArabicLine {
   isLastLine: boolean;
   surah: MergedSurah;
   fontSizePx?: number;
+  pendingQcfPages?: number[];
+}
+
+interface QcfBismillahGlyph {
+  code: string;
+  page: number;
+  tajweed: boolean;
 }
 
 type PageBlock =
@@ -193,6 +218,8 @@ type PageBlock =
       y: number;
       height: number;
       tajweedTokens?: TajweedWordToken[];
+      qcfWords?: QcfBismillahGlyph[];
+      pendingQcfPage?: number;
     }
   | {
       kind: 'arabic-line';
@@ -217,6 +244,7 @@ export interface PaginatedSurahPage {
   pageNumber: number;
   runningSurah: MergedSurah;
   blocks: PageBlock[];
+  pendingQcfPages?: number[];
 }
 
 export interface PaginatedTocPage {
@@ -245,6 +273,7 @@ export type BookPdfPage =
 export interface PaginatedBookResult {
   spec: PdfSizeSpec;
   layout: ReadingLayout;
+  arabicFont: ArabicFontId;
   pages: BookPdfPage[];
   surahStartPages: Map<number, number>;
   totalPages: number;
@@ -256,6 +285,12 @@ export interface PaginatedBookResult {
 const QPC_FALLBACK_PUNCT_SPLIT_RE = /([،؛؟«»﴿﴾():\-.!]+)/g;
 const QPC_FALLBACK_PUNCT_TEST_RE = /^[،؛؟«»﴿﴾():\-.!]+$/;
 
+function getArabicPdfFontCssName(
+  fontId: ArabicFontId = DEFAULT_ARABIC_FONT_ID
+): string {
+  return fontId === 'madina' ? 'madina-mushaf' : 'qpc-nastaleeq';
+}
+
 function getEnglishBodySizePx(bodySizePx: number): number {
   return Math.max(11.5, Math.round((bodySizePx - 1) * 10) / 10);
 }
@@ -264,7 +299,11 @@ function getArabicTafsirSizePx(arabicSizePx: number): number {
   return Math.max(14.5, Math.round(arabicSizePx * 0.88 * 10) / 10);
 }
 
-function createTextMeasurer(bodySizePx: number, arabicSizePx: number) {
+function createTextMeasurer(
+  bodySizePx: number,
+  arabicSizePx: number,
+  arabicFontId: ArabicFontId = DEFAULT_ARABIC_FONT_ID
+) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) {
@@ -273,13 +312,14 @@ function createTextMeasurer(bodySizePx: number, arabicSizePx: number) {
 
   const enSizePx = getEnglishBodySizePx(bodySizePx);
   const arTafsirSizePx = getArabicTafsirSizePx(arabicSizePx);
+  const arFontCssName = getArabicPdfFontCssName(arabicFontId);
 
   const regularFont = `400 ${bodySizePx}px "Noto Serif Bengali", Georgia, serif`;
   const boldFont = `700 ${bodySizePx}px "Noto Serif Bengali", Georgia, serif`;
   const regularEnFont = `400 ${enSizePx}px "Noto Serif", Georgia, serif`;
   const boldEnFont = `700 ${enSizePx}px "Noto Serif", Georgia, serif`;
-  const arabicFont = `400 ${arabicSizePx}px "qpc-nastaleeq", "Amiri", serif`;
-  const arTafsirFont = `400 ${arTafsirSizePx}px "qpc-nastaleeq", "Amiri", serif`;
+  const arabicFont = `400 ${arabicSizePx}px "${arFontCssName}", "Amiri", serif`;
+  const arTafsirFont = `400 ${arTafsirSizePx}px "${arFontCssName}", "Amiri", serif`;
   const badgeFontFamily = `"Amiri", "Traditional Arabic", "Noto Naskh Arabic", "Geeza Pro", serif`;
   const makeBadgeFont = (labelLen: number) => {
     const scale = labelLen >= 3 ? 0.50 : 0.60;
@@ -338,6 +378,16 @@ function createTextMeasurer(bodySizePx: number, arabicSizePx: number) {
     return Math.max(minCircle, numW + arabicSizePx * 0.28);
   }
 
+  function measureQcfGlyph(
+    code: string,
+    page: number,
+    tajweed: boolean
+  ): number {
+    const qcfFamily = getQcfPdfFontFamily(page, tajweed);
+    ctx!.font = `400 ${arabicSizePx}px "${qcfFamily}", "madina-mushaf", "Amiri", serif`;
+    return ctx!.measureText(code).width;
+  }
+
   return {
     measure,
     measureEn,
@@ -345,6 +395,7 @@ function createTextMeasurer(bodySizePx: number, arabicSizePx: number) {
     measureArabicTafsirText,
     measureArabicTafsirAmiri,
     measureArabicBadge,
+    measureQcfGlyph,
     spaceWidth,
     enSpaceWidth,
     regularFont,
@@ -401,7 +452,13 @@ function wrapArabicParts(
   arabicSizePx: number,
   measureArabicPhrase: (text: string) => number,
   measureArabicBadge: (label: string) => number,
-  tajweedEnabled = false
+  tajweedEnabled = false,
+  arabicFont: ArabicFontId = DEFAULT_ARABIC_FONT_ID,
+  qcfConfig?: {
+    bulkMap: Map<string, QcfBulkVerse> | null;
+    canvasReady: boolean;
+    measureQcfGlyph: (code: string, page: number, tajweed: boolean) => number;
+  }
 ): WrappedArabicLine[] {
   if (parts.length === 0) return [];
   const lines: WrappedArabicLine[] = [];
@@ -409,42 +466,88 @@ function wrapArabicParts(
 
   let currentSegments: ArabicSegment[] = [];
   let usedW = 0;
+  let pendingPages = new Set<number>();
 
   const commitLine = (isLastLine: boolean) => {
     if (currentSegments.length > 0) {
-      lines.push({ segments: currentSegments, isLastLine, surah });
+      lines.push({
+        segments: currentSegments,
+        isLastLine,
+        surah,
+        pendingQcfPages:
+          pendingPages.size > 0 ? Array.from(pendingPages) : undefined,
+      });
       currentSegments = [];
       usedW = 0;
+      pendingPages = new Set<number>();
     }
   };
 
   for (let p = 0; p < parts.length; p++) {
     const part = parts[p];
-    const wordEntries: Array<{ text: string; tajweedSegments?: TajweedSegment[] }> =
-      tajweedEnabled
-        ? analyzeArabicTajweed(part.text).tokens.map((tok) => ({
+    const qcfEntry =
+      arabicFont === 'madina' && qcfConfig?.bulkMap
+        ? qcfConfig.bulkMap.get(`${surah.id}:${part.ayah}`)
+        : undefined;
+
+    if (
+      qcfEntry &&
+      qcfConfig?.canvasReady &&
+      isQcfPdfPageFontLoaded(qcfEntry.page, tajweedEnabled)
+    ) {
+      for (let w = 0; w < qcfEntry.wordCodes.length; w++) {
+        const code = qcfEntry.wordCodes[w];
+        const wordW = qcfConfig.measureQcfGlyph(
+          code,
+          qcfEntry.page,
+          tajweedEnabled
+        );
+        const totalWithWord = usedW > 0 ? usedW + segGap + wordW : wordW;
+        if (currentSegments.length > 0 && totalWithWord > maxWidth) {
+          commitLine(false);
+        }
+        currentSegments.push({
+          kind: 'text',
+          text: code,
+          width: wordW,
+          qcfPage: qcfEntry.page,
+          qcfTajweed: tajweedEnabled,
+        });
+        usedW += (usedW > 0 ? segGap : 0) + wordW;
+      }
+    } else {
+      if (qcfEntry && qcfConfig?.bulkMap) {
+        pendingPages.add(qcfEntry.page);
+      }
+      const formattedPartText = formatArabicTextForFont(part.text, arabicFont);
+      const wordEntries: Array<{
+        text: string;
+        tajweedSegments?: TajweedSegment[];
+      }> = tajweedEnabled
+        ? analyzeArabicTajweed(formattedPartText).tokens.map((tok) => ({
             text: tok.text,
             tajweedSegments: tok.segments,
           }))
-        : part.text
+        : formattedPartText
             .split(/\s+/)
             .filter(Boolean)
             .map((word) => ({ text: word }));
 
-    for (let w = 0; w < wordEntries.length; w++) {
-      const entry = wordEntries[w];
-      const wordW = measureArabicPhrase(entry.text);
-      const totalWithWord = usedW > 0 ? usedW + segGap + wordW : wordW;
-      if (currentSegments.length > 0 && totalWithWord > maxWidth) {
-        commitLine(false);
+      for (let w = 0; w < wordEntries.length; w++) {
+        const entry = wordEntries[w];
+        const wordW = measureArabicPhrase(entry.text);
+        const totalWithWord = usedW > 0 ? usedW + segGap + wordW : wordW;
+        if (currentSegments.length > 0 && totalWithWord > maxWidth) {
+          commitLine(false);
+        }
+        currentSegments.push({
+          kind: 'text',
+          text: entry.text,
+          width: wordW,
+          tajweedSegments: entry.tajweedSegments,
+        });
+        usedW += (usedW > 0 ? segGap : 0) + wordW;
       }
-      currentSegments.push({
-        kind: 'text',
-        text: entry.text,
-        width: wordW,
-        tajweedSegments: entry.tajweedSegments,
-      });
-      usedW += (usedW > 0 ? segGap : 0) + wordW;
     }
 
     if (part.ayahAr) {
@@ -472,7 +575,8 @@ function wrapArabicTafsirItems(
   surah: MergedSurah,
   arTafsirSizePx: number,
   measureArabicTafsirText: (text: string) => number,
-  measureArabicTafsirAmiri: (text: string, bold?: boolean) => number
+  measureArabicTafsirAmiri: (text: string, bold?: boolean) => number,
+  arabicFont: ArabicFontId = DEFAULT_ARABIC_FONT_ID
 ): WrappedArabicLine[] {
   if (items.length === 0) return [];
   const lines: WrappedArabicLine[] = [];
@@ -510,7 +614,10 @@ function wrapArabicTafsirItems(
     });
     usedW += (usedW > 0 ? segGap : 0) + numW;
 
-    const normalized = normalizeQuranArabicForDisplay(item.text);
+    const normalized = formatArabicTextForFont(
+      normalizeQuranArabicForDisplay(item.text),
+      arabicFont
+    );
     const words = normalized.split(/\s+/).filter(Boolean);
     for (let w = 0; w < words.length; w++) {
       const rawWord = words[w];
@@ -551,20 +658,41 @@ export async function ensurePdfFontsLoaded(): Promise<void> {
   try {
     await document.fonts.ready;
     await Promise.all([
-      document.fonts.load('400 18px "Noto Serif Bengali"'),
-      document.fonts.load('600 18px "Noto Serif Bengali"'),
-      document.fonts.load('700 18px "Noto Serif Bengali"'),
-      document.fonts.load('400 16px "Noto Serif"'),
-      document.fonts.load('700 16px "Noto Serif"'),
-      document.fonts.load('400 24px "qpc-nastaleeq"'),
-      document.fonts.load('400 18px "qpc-nastaleeq"'),
-      document.fonts.load('400 26px "Amiri"'),
-      document.fonts.load('600 20px "Amiri"'),
-      document.fonts.load('700 26px "Amiri"'),
+      document.fonts.load('400 18px "Noto Serif Bengali"', 'অ আ ক'),
+      document.fonts.load('600 18px "Noto Serif Bengali"', 'অ আ ক'),
+      document.fonts.load('700 18px "Noto Serif Bengali"', 'অ আ ক'),
+      document.fonts.load('400 16px "Noto Serif"', 'A a 1'),
+      document.fonts.load('700 16px "Noto Serif"', 'A a 1'),
+      document.fonts.load('400 24px "qpc-nastaleeq"', 'بِسْمِ اللّٰهِ'),
+      document.fonts.load('400 18px "qpc-nastaleeq"', 'بِسْمِ اللّٰهِ'),
+      document.fonts.load('400 24px "madina-mushaf"', 'بِسْمِ اللّٰهِ'),
+      document.fonts.load('400 18px "madina-mushaf"', 'بِسْمِ اللّٰهِ'),
+      document.fonts.load('400 26px "Amiri"', '١ ٢ بِسْمِ'),
+      document.fonts.load('600 20px "Amiri"', '١ ٢ بِسْمِ'),
+      document.fonts.load('700 26px "Amiri"', '١ ٢ بِسْمِ'),
     ]);
   } catch {
     // Continue even if remote font load times out; fallback serif still works.
   }
+}
+
+export function collectBookQcfPages(
+  surahs: MergedSurah[],
+  bulkMap: Map<string, QcfBulkVerse>
+): number[] {
+  const pageSet = new Set<number>([1]);
+  for (let sIdx = 0; sIdx < surahs.length; sIdx++) {
+    const surah = surahs[sIdx];
+    for (let vIdx = 0; vIdx < surah.ayahs.length; vIdx++) {
+      const ayah = surah.ayahs[vIdx];
+      const partNums = ayah.arabicParts?.map((p) => p.ayah) ?? [ayah.ayah];
+      for (let p = 0; p < partNums.length; p++) {
+        const entry = bulkMap.get(`${surah.id}:${partNums[p]}`);
+        if (entry?.page) pageSet.add(entry.page);
+      }
+    }
+  }
+  return Array.from(pageSet).sort((a, b) => a - b);
 }
 
 function getTocTypography(spec: PdfSizeSpec) {
@@ -604,7 +732,8 @@ export function paginateBookForPdf(
   surahs: MergedSurah[],
   pageSize: PdfPageSize,
   layout: ReadingLayout,
-  contentOptions: PdfContentOptions = DEFAULT_PDF_CONTENT_OPTIONS
+  contentOptions: PdfContentOptions = DEFAULT_PDF_CONTENT_OPTIONS,
+  allowQcf = true
 ): PaginatedBookResult {
   const includeBengali = Boolean(contentOptions.includeBengali);
   const includeEnglish = Boolean(contentOptions.includeEnglish);
@@ -614,10 +743,31 @@ export function paginateBookForPdf(
   const hasAnyTranslation =
     includeBengali || includeEnglish || includeArabicTranslation;
   const includeArabic = contentOptions.includeArabic || !hasAnyTranslation;
+  const arabicFont: ArabicFontId =
+    contentOptions.arabicFont ?? DEFAULT_ARABIC_FONT_ID;
   const tajweedEnabled = includeArabic && Boolean(contentOptions.tajweedEnabled);
-  const bismillahTajweedTokens = tajweedEnabled
-    ? analyzeArabicTajweed('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ').tokens
+  const qcfBulkMap =
+    allowQcf && includeArabic && arabicFont === 'madina'
+      ? getCachedAllQcfVersesBulk()
+      : null;
+  const qcfCanvasReady =
+    allowQcf &&
+    includeArabic &&
+    arabicFont === 'madina' &&
+    Boolean(qcfBulkMap) &&
+    isQcfPdfPageFontLoaded(1, tajweedEnabled) &&
+    checkCanvasQcfSupport(tajweedEnabled);
+  const bismillahQcfWords: QcfBismillahGlyph[] | undefined = qcfCanvasReady
+    ? QCF_V4_BISMILLAH_WORDS.map((w) => ({
+        code: w.code,
+        page: w.page,
+        tajweed: tajweedEnabled,
+      }))
     : undefined;
+  const bismillahTajweedTokens =
+    tajweedEnabled && !bismillahQcfWords
+      ? analyzeArabicTajweed('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ').tokens
+      : undefined;
   const translationOrder = (
     contentOptions.translationOrder ?? DEFAULT_TRANSLATION_ORDER
   ).filter(
@@ -688,9 +838,10 @@ export function paginateBookForPdf(
     measureArabicTafsirText,
     measureArabicTafsirAmiri,
     measureArabicBadge,
+    measureQcfGlyph,
     spaceWidth,
     enSpaceWidth,
-  } = createTextMeasurer(spec.bodySizePx, spec.arabicSizePx);
+  } = createTextMeasurer(spec.bodySizePx, spec.arabicSizePx, arabicFont);
 
   const plateHeight = spec.id === 'A5' ? 82 : 90;
   const plateGapAfter = 12;
@@ -742,11 +893,24 @@ export function paginateBookForPdf(
         }
       });
     }
+    const pendingSet = new Set<number>();
+    for (let i = 0; i < currentBlocks.length; i++) {
+      const b = currentBlocks[i];
+      if (b.kind === 'bismillah' && b.pendingQcfPage) {
+        pendingSet.add(b.pendingQcfPage);
+      } else if (b.kind === 'arabic-line' && b.line.pendingQcfPages) {
+        for (const p of b.line.pendingQcfPages) {
+          pendingSet.add(p);
+        }
+      }
+    }
     surahPages.push({
       kind: 'surah',
       pageNumber: currentPageNum,
       runningSurah,
       blocks: currentBlocks,
+      pendingQcfPages:
+        pendingSet.size > 0 ? Array.from(pendingSet) : undefined,
     });
     currentPageNum += 1;
     currentBlocks = [];
@@ -850,7 +1014,15 @@ export function paginateBookForPdf(
       spec.arabicSizePx,
       measureArabicPhrase,
       measureArabicBadge,
-      tajweedEnabled
+      tajweedEnabled,
+      arabicFont,
+      arabicFont === 'madina' && qcfBulkMap
+        ? {
+            bulkMap: qcfBulkMap,
+            canvasReady: qcfCanvasReady,
+            measureQcfGlyph,
+          }
+        : undefined
     );
   };
 
@@ -943,7 +1115,8 @@ export function paginateBookForPdf(
               surah,
               arTafsirSizePx,
               measureArabicTafsirText,
-              measureArabicTafsirAmiri
+              measureArabicTafsirAmiri,
+              arabicFont
             );
             if (arTafsirLines.length > 0) {
               if (addedTranslationBlocks > 0) {
@@ -1092,6 +1265,14 @@ export function paginateBookForPdf(
         y,
         height: bismillahH,
         tajweedTokens: bismillahTajweedTokens,
+        qcfWords: bismillahQcfWords,
+        pendingQcfPage:
+          arabicFont === 'madina' &&
+          qcfBulkMap &&
+          !bismillahQcfWords &&
+          !isQcfPdfPageFontLoaded(1, tajweedEnabled)
+            ? 1
+            : undefined,
       });
       y += bismillahH;
     }
@@ -1230,6 +1411,7 @@ export function paginateBookForPdf(
   return {
     spec,
     layout: effectiveLayout,
+    arabicFont,
     pages: allPages,
     surahStartPages,
     totalPages,
@@ -1500,14 +1682,40 @@ function drawBismillahOnCanvas(
   centerX: number,
   yBaseline: number,
   arabicSizePx: number,
-  tajweedTokens?: TajweedWordToken[]
+  tajweedTokens?: TajweedWordToken[],
+  arabicFontId: ArabicFontId = DEFAULT_ARABIC_FONT_ID,
+  qcfWords?: QcfBismillahGlyph[]
 ) {
   const bismillahText = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
   const bisSize = arabicSizePx + 1.5;
+  const arFontCssName = getArabicPdfFontCssName(arabicFontId);
   ctx.save();
   ctx.direction = 'rtl';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = `400 ${bisSize}px "qpc-nastaleeq", "Amiri", serif`;
+
+  if (qcfWords && qcfWords.length > 0) {
+    const wordWidths = qcfWords.map((w) => {
+      ctx.font = `400 ${bisSize}px "${getQcfPdfFontFamily(w.page, w.tajweed)}", "madina-mushaf", "Amiri", serif`;
+      return ctx.measureText(w.code).width;
+    });
+    const spaceW = Math.max(4, bisSize * 0.24);
+    const totalW =
+      wordWidths.reduce((a, b) => a + b, 0) +
+      Math.max(0, qcfWords.length - 1) * spaceW;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#000000';
+    let cursorX = centerX + totalW / 2;
+    for (let i = 0; i < qcfWords.length; i++) {
+      const w = qcfWords[i];
+      ctx.font = `400 ${bisSize}px "${getQcfPdfFontFamily(w.page, w.tajweed)}", "madina-mushaf", "Amiri", serif`;
+      ctx.fillText(w.code, cursorX, yBaseline);
+      cursorX -= wordWidths[i] + spaceW;
+    }
+    ctx.restore();
+    return;
+  }
+
+  ctx.font = `400 ${bisSize}px "${arFontCssName}", "Amiri", serif`;
 
   if (!tajweedTokens || tajweedTokens.length === 0) {
     ctx.textAlign = 'center';
@@ -1554,13 +1762,15 @@ function drawArabicLineOnCanvas(
   rightEdgeX: number,
   yBaseline: number,
   contentW: number,
-  defaultArabicSizePx: number
+  defaultArabicSizePx: number,
+  arabicFontId: ArabicFontId = DEFAULT_ARABIC_FONT_ID
 ) {
   const segs = line.segments;
   if (segs.length === 0) return;
 
   const arabicSizePx = line.fontSizePx ?? defaultArabicSizePx;
-  const arabicFont = `400 ${arabicSizePx}px "qpc-nastaleeq", "Amiri", serif`;
+  const arFontCssName = getArabicPdfFontCssName(arabicFontId);
+  const arabicFont = `400 ${arabicSizePx}px "${arFontCssName}", "Amiri", serif`;
   const badgeFontFamily = `"Amiri", "Traditional Arabic", "Noto Naskh Arabic", "Geeza Pro", serif`;
   const segGap = Math.max(3.5, arabicSizePx * 0.25);
   const badgeD = arabicSizePx * 0.96;
@@ -1595,16 +1805,26 @@ function drawArabicLineOnCanvas(
     const stepGap = nextFlush ? 0 : gap;
 
     if (seg.kind === 'text') {
-      ctx.font = arabicFont;
-      drawTajweedArabicWordOnCanvas(
-        ctx,
-        seg.text,
-        seg.width,
-        seg.tajweedSegments,
-        cursorX,
-        yBaseline,
-        arabicSizePx
-      );
+      if (seg.qcfPage) {
+        const qcfFamily = getQcfPdfFontFamily(
+          seg.qcfPage,
+          Boolean(seg.qcfTajweed)
+        );
+        ctx.font = `400 ${arabicSizePx}px "${qcfFamily}", "madina-mushaf", "Amiri", serif`;
+        ctx.fillStyle = '#000000';
+        ctx.fillText(seg.text, cursorX, yBaseline);
+      } else {
+        ctx.font = arabicFont;
+        drawTajweedArabicWordOnCanvas(
+          ctx,
+          seg.text,
+          seg.width,
+          seg.tajweedSegments,
+          cursorX,
+          yBaseline,
+          arabicSizePx
+        );
+      }
       ctx.fillStyle = '#000000';
       cursorX -= seg.width + stepGap;
     } else if (seg.kind === 'amiri') {
@@ -1743,7 +1963,8 @@ function renderPdfPageToCanvas(
   ctx: CanvasRenderingContext2D,
   page: BookPdfPage,
   spec: PdfSizeSpec,
-  layout: ReadingLayout
+  layout: ReadingLayout,
+  arabicFont: ArabicFontId = DEFAULT_ARABIC_FONT_ID
 ) {
   const pageW = spec.widthMm * MM_TO_PX;
   const pageH = spec.heightMm * MM_TO_PX;
@@ -2123,7 +2344,9 @@ function renderPdfPageToCanvas(
         pageW / 2,
         block.y + spec.arabicSizePx,
         spec.arabicSizePx,
-        block.tajweedTokens
+        block.tajweedTokens,
+        arabicFont,
+        block.qcfWords
       );
     } else if (block.kind === 'arabic-line') {
       const lineFontPx = block.line.fontSizePx ?? spec.arabicSizePx;
@@ -2133,7 +2356,8 @@ function renderPdfPageToCanvas(
         pageW - marginX,
         block.y + lineFontPx,
         contentW,
-        spec.arabicSizePx
+        spec.arabicSizePx,
+        arabicFont
       );
     } else if (block.kind === 'line') {
       const lineFontPx =
@@ -2244,11 +2468,43 @@ export async function generateAndDownloadBookPdf(
   onProgress?: (current: number, total: number) => void,
   signal?: AbortSignal,
   quality: PdfImageQuality = 'high',
-  contentOptions: PdfContentOptions = DEFAULT_PDF_CONTENT_OPTIONS
+  contentOptions: PdfContentOptions = DEFAULT_PDF_CONTENT_OPTIONS,
+  onPhaseProgress?: (phase: 'fonts' | 'pages', current: number, total: number) => void
 ): Promise<number> {
   await ensurePdfFontsLoaded();
   if (signal?.aborted) {
     throw new DOMException('Aborted', 'AbortError');
+  }
+
+  const hasAnyTranslation =
+    contentOptions.includeBengali ||
+    Boolean(contentOptions.includeEnglish) ||
+    Boolean(contentOptions.includeArabicTranslation);
+  const effectiveIncludeArabic =
+    contentOptions.includeArabic || !hasAnyTranslation;
+  const effectiveArabicFont =
+    contentOptions.arabicFont ?? DEFAULT_ARABIC_FONT_ID;
+  const effectiveTajweed =
+    effectiveIncludeArabic && Boolean(contentOptions.tajweedEnabled);
+
+  if (effectiveIncludeArabic && effectiveArabicFont === 'madina') {
+    const bulkMap = await loadAllQcfVersesBulk();
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    const p1Ok = await ensureQcfPdfPageFontLoaded(1, effectiveTajweed);
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    if (bulkMap && p1Ok && checkCanvasQcfSupport(effectiveTajweed)) {
+      const neededPages = collectBookQcfPages(surahs, bulkMap);
+      await loadQcfPdfPagesBatch(
+        neededPages,
+        effectiveTajweed,
+        (done, total) => onPhaseProgress?.('fonts', done, total),
+        signal
+      );
+    }
   }
 
   const qualitySpec = PDF_IMAGE_QUALITY_SPECS[quality];
@@ -2303,6 +2559,7 @@ export async function generateAndDownloadBookPdf(
   const hPt = ((spec.heightMm * 72) / 25.4).toFixed(3);
 
   onProgress?.(0, pages.length);
+  onPhaseProgress?.('pages', 0, pages.length);
 
   try {
     for (let i = 0; i < pages.length; i++) {
@@ -2310,7 +2567,13 @@ export async function generateAndDownloadBookPdf(
         throw new DOMException('Aborted', 'AbortError');
       }
 
-      renderPdfPageToCanvas(ctx, pages[i], spec, layout);
+      renderPdfPageToCanvas(
+        ctx,
+        pages[i],
+        spec,
+        layout,
+        paginated.arabicFont
+      );
       const imgBlob = await canvasToJpegBlob(canvas, qualitySpec.jpegQuality);
       const headerBuf = await imgBlob.slice(0, 8192).arrayBuffer();
       const jpegInfo = readJpegInfo(
@@ -2344,6 +2607,7 @@ export async function generateAndDownloadBookPdf(
 
       if ((i + 1) % 2 === 0 || i === pages.length - 1) {
         onProgress?.(i + 1, pages.length);
+        onPhaseProgress?.('pages', i + 1, pages.length);
         await new Promise((resolve) => setTimeout(resolve, 0));
       }
     }
@@ -2387,7 +2651,8 @@ export async function generateAndDownloadBookPdf(
 export function renderPdfPagePreviewUrl(
   page: BookPdfPage,
   spec: PdfSizeSpec,
-  layout: ReadingLayout
+  layout: ReadingLayout,
+  arabicFont: ArabicFontId = DEFAULT_ARABIC_FONT_ID
 ): string {
   const previewSpec: PdfSizeSpec = { ...spec, dpi: 150 };
   const canvas = document.createElement('canvas');
@@ -2395,7 +2660,7 @@ export function renderPdfPagePreviewUrl(
   canvas.height = Math.round((previewSpec.heightMm * previewSpec.dpi) / 25.4);
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) return '';
-  renderPdfPageToCanvas(ctx, page, previewSpec, layout);
+  renderPdfPageToCanvas(ctx, page, previewSpec, layout, arabicFont);
   return canvas.toDataURL('image/png');
 }
 
@@ -2489,8 +2754,15 @@ function buildPrintableBookPayload(
   layout: ReadingLayout,
   contentOptions: PdfContentOptions = DEFAULT_PDF_CONTENT_OPTIONS
 ) {
-  const paginated = paginateBookForPdf(surahs, pageSize, layout, contentOptions);
-  const { spec, pages, spaceWidth, enSpaceWidth } = paginated;
+  const paginated = paginateBookForPdf(
+    surahs,
+    pageSize,
+    layout,
+    contentOptions,
+    false
+  );
+  const { spec, pages, spaceWidth, enSpaceWidth, arabicFont } = paginated;
+  const arFontCssName = getArabicPdfFontCssName(arabicFont);
 
   const pageW = spec.widthMm * MM_TO_PX;
   const pageH = spec.heightMm * MM_TO_PX;
@@ -2675,7 +2947,7 @@ function buildPrintableBookPayload(
                     .map((tok) => renderTajweedSegmentsHtml(tok.segments))
                     .join(' ')
                 : 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ';
-            return `<div dir="rtl" lang="ar" style="position:absolute;top:${relTop}px;left:0;width:100%;text-align:center;white-space:nowrap;font-family:'qpc-nastaleeq','Amiri',serif;font-size:${spec.arabicSizePx + 1.5}px;line-height:1.4;color:#000000;">${bisHtml}</div>`;
+            return `<div dir="rtl" lang="ar" style="position:absolute;top:${relTop}px;left:0;width:100%;text-align:center;white-space:nowrap;font-family:'${arFontCssName}','Amiri',serif;font-size:${spec.arabicSizePx + 1.5}px;line-height:1.4;color:#000000;">${bisHtml}</div>`;
           }
           if (block.kind === 'arabic-line') {
             const relTop = block.y - contentTop;
@@ -2695,7 +2967,7 @@ function buildPrintableBookPayload(
             const flexLayoutStyle = canJustify
               ? 'justify-content:space-between;'
               : `justify-content:flex-start;gap:${segGap.toFixed(1)}px;`;
-            return `<div dir="rtl" lang="ar" style="position:absolute;top:${relTop}px;left:0;width:100%;display:flex;align-items:baseline;${flexLayoutStyle}white-space:nowrap;font-family:'qpc-nastaleeq','Amiri',serif;font-size:${arFontPx}px;line-height:1.35;color:#000000;font-feature-settings:'kern' 1,'liga' 1,'calt' 1;">${renderWrappedArabicLineHtml(block.line, spec.arabicSizePx)}</div>`;
+            return `<div dir="rtl" lang="ar" style="position:absolute;top:${relTop}px;left:0;width:100%;display:flex;align-items:baseline;${flexLayoutStyle}white-space:nowrap;font-family:'${arFontCssName}','Amiri',serif;font-size:${arFontPx}px;line-height:1.35;color:#000000;font-feature-settings:'kern' 1,'liga' 1,'calt' 1;">${renderWrappedArabicLineHtml(block.line, spec.arabicSizePx)}</div>`;
           }
           if (block.kind === 'line') {
             const relTop = block.y - contentTop;
@@ -2764,6 +3036,17 @@ function downloadPrintableBookHtml(
     @font-face {
       font-family: 'qpc-nastaleeq';
       src: ${origin ? `url('${origin}/fonts/KFGQPCNastaleeq-Regular.ttf?v=3') format('truetype'), ` : ''}url('https://static-cdn.tarteel.ai/qul/fonts/nastaleeq/KFGQPCNastaleeq-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'madina-mushaf';
+      src: ${
+        origin
+          ? `url('${origin}/fonts/UthmanicHafs-V22.ttf?v=1') format('truetype'), `
+          : ''
+      }url('https://raw.githubusercontent.com/nuqayah/qpc-fonts/master/text-mushafs/UthmanicHafs_V22/uthmanic_hafs_v22.ttf') format('truetype');
       font-weight: 400;
       font-style: normal;
       font-display: swap;
@@ -3088,7 +3371,13 @@ export async function calibrateImagePdfSizeMb(
   if (!ctx) return null;
 
   try {
-    renderPdfPageToCanvas(ctx, samplePage, sampleSpec, paginated.layout);
+    renderPdfPageToCanvas(
+      ctx,
+      samplePage,
+      sampleSpec,
+      paginated.layout,
+      paginated.arabicFont
+    );
     const blob = await canvasToJpegBlob(canvas, qSpec.jpegQuality);
     // Dense Surah body sample adjusted slightly (0.93) for cover, TOC, and short chapter-ending pages
     const estTotalBytes =

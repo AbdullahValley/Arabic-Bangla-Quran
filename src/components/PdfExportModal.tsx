@@ -10,7 +10,10 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ARABIC_FONT_OPTIONS,
+  DEFAULT_ARABIC_FONT_ID,
   DEFAULT_TRANSLATION_ORDER,
+  type ArabicFontId,
   type MergedSurah,
   type PdfPageSize,
   type ReadingLayout,
@@ -36,6 +39,11 @@ import {
   loadMukhtasarMap,
   type RawMukhtasarMap,
 } from '../utils/mukhtasarTafsir';
+import {
+  ensureQcfPdfPageFontLoaded,
+  loadAllQcfVersesBulk,
+  loadQcfPdfPagesBatch,
+} from '../utils/qcfV4Font';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { PDF_PRINT_SECRET_PASSWORD } from '../utils/pdfCoupons';
 import { toBengaliDigits } from '../utils/quranMerge';
@@ -65,6 +73,7 @@ interface PdfExportModalProps {
   surahs: MergedSurah[];
   defaultLayout: ReadingLayout;
   defaultShowArabic?: boolean;
+  defaultArabicFont?: ArabicFontId;
   defaultShowBengali?: boolean;
   defaultTajweedEnabled?: boolean;
   defaultSelectedTranslations?: TranslationLanguage[];
@@ -84,6 +93,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   surahs,
   defaultLayout,
   defaultShowArabic = true,
+  defaultArabicFont = DEFAULT_ARABIC_FONT_ID,
   defaultShowBengali = true,
   defaultTajweedEnabled = false,
   defaultSelectedTranslations,
@@ -129,9 +139,11 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     !includeArabic && hasAnyTranslation ? 'verse' : 'book';
   const [imageQuality, setImageQuality] = useState<PdfImageQuality>('high');
   const [fontsReady, setFontsReady] = useState(false);
-  const [previewIdx, setPreviewIdx] = useState(1); // default to TOC page (index 1)
+  const [qcfTick, setQcfTick] = useState(0);
+  const [previewIdx, setPreviewIdx] = useState<number | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isPreparingPrint, setIsPreparingPrint] = useState(false);
+  const [progressPhase, setProgressPhase] = useState<'fonts' | 'pages'>('pages');
   const [progress, setProgress] = useState<{ current: number; total: number }>({
     current: 0,
     total: 0,
@@ -147,6 +159,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     Partial<Record<PdfImageQuality, number>>
   >({});
   const abortRef = useRef<AbortController | null>(null);
+  const attemptedQcfKeysRef = useRef<Set<string>>(new Set());
   const imageQualityRef = useRef<PdfImageQuality>(imageQuality);
   imageQualityRef.current = imageQuality;
 
@@ -155,13 +168,15 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     const nextSelected =
       defaultSelectedTranslations ?? (defaultShowBengali ? ['bn'] : []);
     const nextHasAnyTrans = nextSelected.length > 0;
-    setIncludeArabic(defaultShowArabic || !nextHasAnyTrans);
+    const nextIncludeArabic = defaultShowArabic || !nextHasAnyTrans;
+    setIncludeArabic(nextIncludeArabic);
     setTajweedEnabled(defaultTajweedEnabled);
     setIncludeBengali(
       nextSelected.includes('bn') || (!defaultShowArabic && !nextHasAnyTrans)
     );
     setIncludeEnglish(nextSelected.includes('en'));
     setIncludeArabicTranslation(nextSelected.includes('ar'));
+    setPreviewIdx(null);
     setErrorMsg(null);
     setPrintNotice(null);
     setRemoteError(null);
@@ -170,9 +185,23 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     setVectorPasswordInput('');
     setVectorPasswordError(null);
     setSessionConsumed(false);
+    setFontsReady(false);
     let active = true;
-    void ensurePdfFontsLoaded().then(() => {
-      if (active) setFontsReady(true);
+    const needsQcf = defaultArabicFont === 'madina' && nextIncludeArabic;
+    const activeTajweed = nextIncludeArabic && defaultTajweedEnabled;
+    void Promise.all([
+      ensurePdfFontsLoaded(),
+      needsQcf ? loadAllQcfVersesBulk() : Promise.resolve(null),
+      needsQcf
+        ? loadQcfPdfPagesBatch([1, 2, 3, 4], activeTajweed)
+        : Promise.resolve(0),
+    ]).then(() => {
+      if (active) {
+        setFontsReady(true);
+        if (needsQcf) {
+          setQcfTick((t) => t + 1);
+        }
+      }
     });
     return () => {
       active = false;
@@ -181,6 +210,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     open,
     defaultLayout,
     defaultShowArabic,
+    defaultArabicFont,
     defaultShowBengali,
     defaultTajweedEnabled,
     defaultSelectedTranslations,
@@ -250,6 +280,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
       includeEnglish,
       includeArabicTranslation,
       tajweedEnabled: includeArabic && tajweedEnabled,
+      arabicFont: defaultArabicFont,
       translationOrder,
       remoteMaps,
     }),
@@ -259,26 +290,94 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
       includeEnglish,
       includeArabicTranslation,
       tajweedEnabled,
+      defaultArabicFont,
       translationOrder,
       remoteMaps,
     ]
   );
+
+  // Ensure QCF bulk map + opening pages load if user toggles Arabic/Tajweed inside the modal
+  useEffect(() => {
+    if (!open || !includeArabic || defaultArabicFont !== 'madina') return;
+    let active = true;
+    const activeTajweed = includeArabic && tajweedEnabled;
+    void Promise.all([
+      loadAllQcfVersesBulk(),
+      loadQcfPdfPagesBatch([1, 2, 3, 4], activeTajweed),
+    ]).then(() => {
+      if (active) setQcfTick((t) => t + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [open, includeArabic, defaultArabicFont, tajweedEnabled]);
 
   const paginated = useMemo(() => {
     if (!open || surahs.length === 0 || !fontsReady || !remoteReady) {
       return null;
     }
     return paginateBookForPdf(surahs, pageSize, layout, pdfContentOptions);
-  }, [open, surahs, pageSize, layout, pdfContentOptions, fontsReady, remoteReady]);
+  }, [
+    open,
+    surahs,
+    pageSize,
+    layout,
+    pdfContentOptions,
+    fontsReady,
+    remoteReady,
+    qcfTick,
+  ]);
+
+  const firstSurahPageIdx = paginated ? 1 + paginated.tocPageCount : 4;
+  const effectivePreviewIdx = paginated
+    ? Math.max(0, Math.min(paginated.pages.length - 1, previewIdx ?? firstSurahPageIdx))
+    : 0;
 
   // Clamp previewIdx when paginated book changes
   useEffect(() => {
-    if (!paginated) return;
-    setPreviewIdx((prev) => {
-      if (prev >= paginated.pages.length) return 1;
-      return Math.max(0, prev);
+    if (!paginated || previewIdx === null) return;
+    if (previewIdx >= paginated.pages.length) {
+      setPreviewIdx(Math.max(0, paginated.pages.length - 1));
+    }
+  }, [paginated, previewIdx]);
+
+  // Load any pending QCF fonts needed for the currently viewed preview page on demand
+  useEffect(() => {
+    if (!open || !paginated || !includeArabic || defaultArabicFont !== 'madina') {
+      return;
+    }
+    const page = paginated.pages[effectivePreviewIdx];
+    if (!page || page.kind !== 'surah' || !page.pendingQcfPages?.length) {
+      return;
+    }
+    const activeTajweed = includeArabic && tajweedEnabled;
+    const toFetch = page.pendingQcfPages.filter((p) => {
+      const k = `${activeTajweed ? 1 : 0}:${p}`;
+      if (attemptedQcfKeysRef.current.has(k)) return false;
+      attemptedQcfKeysRef.current.add(k);
+      return true;
     });
-  }, [paginated]);
+    if (toFetch.length === 0) return;
+
+    let active = true;
+    void Promise.all(
+      toFetch.map((p) => ensureQcfPdfPageFontLoaded(p, activeTajweed))
+    ).then((results) => {
+      if (active && results.some(Boolean)) {
+        setQcfTick((t) => t + 1);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    open,
+    paginated,
+    effectivePreviewIdx,
+    includeArabic,
+    defaultArabicFont,
+    tajweedEnabled,
+  ]);
 
   useEffect(() => {
     if (!open || !paginated) {
@@ -311,10 +410,15 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
 
   const previewUrl = useMemo(() => {
     if (!paginated) return '';
-    const page = paginated.pages[previewIdx] ?? paginated.pages[0];
+    const page = paginated.pages[effectivePreviewIdx] ?? paginated.pages[0];
     if (!page) return '';
-    return renderPdfPagePreviewUrl(page, paginated.spec, layout);
-  }, [paginated, previewIdx, layout]);
+    return renderPdfPagePreviewUrl(
+      page,
+      paginated.spec,
+      layout,
+      paginated.arabicFont
+    );
+  }, [paginated, effectivePreviewIdx, layout]);
 
   const getQualityMb = (qId: PdfImageQuality): number | null => {
     if (!paginated) return null;
@@ -373,6 +477,9 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     setErrorMsg(null);
     setPrintNotice(null);
     setIsGenerating(true);
+    setProgressPhase(
+      includeArabic && defaultArabicFont === 'madina' ? 'fonts' : 'pages'
+    );
     setProgress({ current: 0, total: paginated?.totalPages ?? 0 });
 
     const controller = new AbortController();
@@ -383,10 +490,14 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
         surahs,
         pageSize,
         layout,
-        (current, totalCount) => setProgress({ current, total: totalCount }),
+        undefined,
         controller.signal,
         imageQuality,
-        pdfContentOptions
+        pdfContentOptions,
+        (phase, current, totalCount) => {
+          setProgressPhase(phase);
+          setProgress({ current, total: totalCount });
+        }
       );
       setSessionConsumed(true);
       onConsumeCoupon(verifiedCouponCode);
@@ -484,7 +595,9 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
       ? Math.min(100, Math.round((progress.current / progress.total) * 100))
       : 0;
 
-  const firstSurahPageIdx = paginated ? 1 + paginated.tocPageCount : 4;
+  const activeArabicFontLabel =
+    ARABIC_FONT_OPTIONS.find((f) => f.id === defaultArabicFont)?.labelBn ??
+    ARABIC_FONT_OPTIONS[0].labelBn;
 
   return (
     <div
@@ -578,8 +691,15 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
 
               {/* Content Inclusion: Arabic Quran + Bengali / English / Arabic Translations */}
               <div>
-                <div className="font-book-serif mb-2 text-sm font-semibold">
-                  বিষয়বস্তু নির্বাচন
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-book-serif text-sm font-semibold">
+                    বিষয়বস্তু নির্বাচন
+                  </div>
+                  {includeArabic && (
+                    <span className={`text-[11px] font-medium ${mutedClass}`}>
+                      আরবি ফন্ট: <strong className="font-semibold">{activeArabicFontLabel}</strong>
+                    </span>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -850,8 +970,9 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs font-medium">
                     <span>
-                      পিডিএফ প্রস্তুত হচ্ছে: {toBengaliDigits(progress.current)}{' '}
-                      / {toBengaliDigits(progress.total)} পৃষ্ঠা
+                      {progressPhase === 'fonts'
+                        ? `${activeArabicFontLabel} ফন্ট প্রস্তুত হচ্ছে: ${toBengaliDigits(progress.current)} / ${toBengaliDigits(progress.total)}`
+                        : `পিডিএফ প্রস্তুত হচ্ছে: ${toBengaliDigits(progress.current)} / ${toBengaliDigits(progress.total)} পৃষ্ঠা`}
                     </span>
                     <span className="font-book-serif font-bold">
                       {toBengaliDigits(pct)}%
@@ -889,9 +1010,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                         {pageSize} ·{' '}
                         {[
                           includeArabic
-                            ? tajweedEnabled
-                              ? 'আরবি কুরআন (তাজউইদ)'
-                              : 'আরবি কুরআন'
+                            ? `আরবি কুরআন (${activeArabicFontLabel}${tajweedEnabled ? ' · তাজউইদ' : ''})`
                             : null,
                           ...translationOrder
                             .filter(
@@ -949,7 +1068,9 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                               : 'text-[#14532D]'
                           }`}
                         >
-                          ০ মেগাবাইট (ব্রাউজারেই তৈরি হয়)
+                          {includeArabic && defaultArabicFont === 'madina'
+                            ? 'ফন্ট একবার ~৫০ MB (ক্যাশ থাকলে ০ MB)'
+                            : '০ মেগাবাইট (ব্রাউজারেই তৈরি হয়)'}
                         </span>
                       </div>
                     </div>
@@ -1074,28 +1195,53 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setPreviewIdx(0)}
-                    className={`rounded border px-1.5 py-0.5 text-[11px] ${borderClass}`}
+                    className={`rounded border px-1.5 py-0.5 text-[11px] ${
+                      effectivePreviewIdx === 0
+                        ? theme === 'dark'
+                          ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                          : 'border-[#14532D] bg-[#14532D] text-white'
+                        : borderClass
+                    }`}
                   >
                     প্রচ্ছদ
                   </button>
                   <button
                     type="button"
                     onClick={() => setPreviewIdx(1)}
-                    className={`rounded border px-1.5 py-0.5 text-[11px] ${borderClass}`}
+                    className={`rounded border px-1.5 py-0.5 text-[11px] ${
+                      effectivePreviewIdx >= 1 &&
+                      effectivePreviewIdx <= paginated.tocPageCount
+                        ? theme === 'dark'
+                          ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                          : 'border-[#14532D] bg-[#14532D] text-white'
+                        : borderClass
+                    }`}
                   >
                     সূচিপত্র
                   </button>
                   <button
                     type="button"
                     onClick={() => setPreviewIdx(firstSurahPageIdx)}
-                    className={`rounded border px-1.5 py-0.5 text-[11px] ${borderClass}`}
+                    className={`rounded border px-1.5 py-0.5 text-[11px] ${
+                      effectivePreviewIdx === firstSurahPageIdx
+                        ? theme === 'dark'
+                          ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                          : 'border-[#14532D] bg-[#14532D] text-white'
+                        : borderClass
+                    }`}
                   >
                     সূরা ১
                   </button>
                   <button
                     type="button"
                     onClick={() => setPreviewIdx(paginated.totalPages - 1)}
-                    className={`rounded border px-1.5 py-0.5 text-[11px] ${borderClass}`}
+                    className={`rounded border px-1.5 py-0.5 text-[11px] ${
+                      effectivePreviewIdx === paginated.totalPages - 1
+                        ? theme === 'dark'
+                          ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                          : 'border-[#14532D] bg-[#14532D] text-white'
+                        : borderClass
+                    }`}
                   >
                     শেষ পৃষ্ঠা
                   </button>
@@ -1109,7 +1255,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
               {previewUrl ? (
                 <img
                   src={previewUrl}
-                  alt={`পৃষ্ঠা ${previewIdx + 1} নমুনা`}
+                  alt={`পৃষ্ঠা ${effectivePreviewIdx + 1} নমুনা`}
                   className="h-full w-full object-contain"
                 />
               ) : (
@@ -1125,23 +1271,30 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
               <div className="mt-2.5 flex items-center gap-3 text-xs">
                 <button
                   type="button"
-                  disabled={previewIdx <= 0}
-                  onClick={() => setPreviewIdx((p) => Math.max(0, p - 1))}
+                  disabled={effectivePreviewIdx <= 0}
+                  onClick={() =>
+                    setPreviewIdx((prev) =>
+                      Math.max(0, (prev ?? effectivePreviewIdx) - 1)
+                    )
+                  }
                   className={`rounded border p-1 disabled:opacity-35 ${borderClass}`}
                   aria-label="আগের পৃষ্ঠা"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
                 <span className="font-book-serif min-w-[90px] text-center font-medium">
-                  পৃষ্ঠা {toBengaliDigits(previewIdx + 1)} /{' '}
+                  পৃষ্ঠা {toBengaliDigits(effectivePreviewIdx + 1)} /{' '}
                   {toBengaliDigits(paginated.totalPages)}
                 </span>
                 <button
                   type="button"
-                  disabled={previewIdx >= paginated.totalPages - 1}
+                  disabled={effectivePreviewIdx >= paginated.totalPages - 1}
                   onClick={() =>
-                    setPreviewIdx((p) =>
-                      Math.min(paginated.totalPages - 1, p + 1)
+                    setPreviewIdx((prev) =>
+                      Math.min(
+                        paginated.totalPages - 1,
+                        (prev ?? effectivePreviewIdx) + 1
+                      )
                     )
                   }
                   className={`rounded border p-1 disabled:opacity-35 ${borderClass}`}

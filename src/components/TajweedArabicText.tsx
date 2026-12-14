@@ -1,27 +1,39 @@
 import React from 'react';
-import type { ThemeMode } from '../types/quran';
+import {
+  DEFAULT_ARABIC_FONT_ID,
+  formatArabicTextForFont,
+  type ArabicFontId,
+  type ThemeMode,
+} from '../types/quran';
 import { getTajweedRuleColor, type TajweedSegment } from '../utils/tajweed';
 
 interface TajweedSegmentsProps {
   segments: TajweedSegment[];
   theme: ThemeMode;
   suppressRuleColors?: boolean;
+  arabicFont?: ArabicFontId;
 }
 
 export const TajweedSegments: React.FC<TajweedSegmentsProps> = React.memo(
-  ({ segments, theme, suppressRuleColors = false }) => {
+  ({
+    segments,
+    theme,
+    suppressRuleColors = false,
+    arabicFont = DEFAULT_ARABIC_FONT_ID,
+  }) => {
     return (
       <>
         {segments.map((seg, idx) => {
+          const displayText = formatArabicTextForFont(seg.text, arabicFont);
           const color = suppressRuleColors
             ? undefined
             : getTajweedRuleColor(seg.rule, theme);
           if (!seg.rule) {
-            return <React.Fragment key={idx}>{seg.text}</React.Fragment>;
+            return <React.Fragment key={idx}>{displayText}</React.Fragment>;
           }
           return (
             <span key={idx} style={color ? { color } : undefined}>
-              {seg.text}
+              {displayText}
             </span>
           );
         })}

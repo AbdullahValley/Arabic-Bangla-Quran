@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Lock, MessageCircle, ShieldCheck, X } from 'lucide-react';
+import { Check, Info, Lock, MessageCircle, ShieldCheck, X } from 'lucide-react';
 import type { ThemeMode } from '../types/quran';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import {
@@ -183,22 +183,61 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
             />
           </div>
 
-          {/* Concise Bengali Note */}
+          {/* Scannable Note Card */}
           <div
             className={`rounded-lg border px-3.5 py-3 text-xs leading-relaxed ${noteBoxClass}`}
           >
-            <p className={`font-semibold ${accentTextClass}`}>গুরুত্বপূর্ণ নোট:</p>
-            <p className={`mt-1 ${mutedClass}`}>
-              আপনি শুধু{' '}
-              <span className="font-semibold">
-                &lsquo;বাংলা সংক্ষিপ্ত ব্যাখ্যা&rsquo;
-              </span>
-              , <span className="font-semibold">&lsquo;আরবি ও বাংলা&rsquo;</span>,
-              অথবা <span className="font-semibold">&lsquo;শুধু আরবি&rsquo;</span>{' '}
-              ফরম্যাটে PDF ডাউনলোড করতে পারবেন — এই পিডিএফে আরবি গ্রামার থাকবে না।
-              একটি কুপন কোড দিয়ে সর্বোচ্চ <span className="font-semibold">১ বারই</span>{' '}
-              PDF ডাউনলোড করা যাবে।
+            <div className={`flex items-center gap-1.5 font-semibold ${accentTextClass}`}>
+              <Info className="h-3.5 w-3.5 shrink-0" />
+              <span>গুরুত্বপূর্ণ নোট</span>
+            </div>
+
+            <p className={`mt-1.5 ${mutedClass}`}>
+              পছন্দমতো এক বা একাধিক বিষয় মিলিয়ে আপনার PDF বই সাজাতে পারবেন:
             </p>
+
+            <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 font-medium">
+              <li className="flex items-center gap-1.5">
+                <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
+                <span>মূল আরবি (তাজউইদসহ)</span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
+                <span>বাংলা অনুবাদ</span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
+                <span>ইংরেজি অনুবাদ</span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
+                <span>আরবি অনুবাদ</span>
+              </li>
+            </ul>
+
+            <div className={`mt-2.5 space-y-1.5 border-t pt-2.5 ${borderClass}`}>
+              <div className={`flex items-start gap-2 ${mutedClass}`}>
+                <span
+                  aria-hidden="true"
+                  className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                    theme === 'dark' ? 'bg-emerald-400' : 'bg-[#14532D]'
+                  }`}
+                />
+                <span>এই পিডিএফে আরবি গ্রামার অংশটি থাকবে না।</span>
+              </div>
+              <div className={`flex items-start gap-2 ${mutedClass}`}>
+                <span
+                  aria-hidden="true"
+                  className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                    theme === 'dark' ? 'bg-emerald-400' : 'bg-[#14532D]'
+                  }`}
+                />
+                <span>
+                  একটি কুপন কোড দিয়ে সর্বোচ্চ{' '}
+                  <span className="font-semibold">১ বারই</span> PDF ডাউনলোড করা যাবে।
+                </span>
+              </div>
+            </div>
           </div>
 
           {/* WhatsApp Help / Coupon Request Link */}

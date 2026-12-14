@@ -125,7 +125,7 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
         data-scroll-lock-container="true"
         className={`no-print fixed top-0 left-0 z-30 flex h-screen w-[300px] shrink-0 flex-col border-r transition-[background-color,border-color,padding,top,height] duration-300 lg:sticky lg:pt-0 ${
           headerVisible
-            ? 'pt-[92px] sm:pt-14 lg:top-14 lg:h-[calc(100vh-3.5rem)]'
+            ? 'pt-[88px] sm:pt-14 lg:top-14 lg:h-[calc(100vh-3.5rem)]'
             : 'pt-0 lg:top-0 lg:h-screen'
         } ${bgClass}`}
       >

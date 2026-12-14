@@ -11,16 +11,19 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { AudioPlayMode, AudioTarget } from '../types/audio';
-import type {
-  ArabicVersePart,
-  ArabicWordTarget,
-  BookmarkItem,
-  MergedAyah,
-  MergedSurah,
-  ReadingLayout,
-  TafsirLanguage,
-  ThemeMode,
-  TranslationLanguage,
+import {
+  DEFAULT_ARABIC_FONT_ID,
+  formatArabicTextForFont,
+  type ArabicFontId,
+  type ArabicVersePart,
+  type ArabicWordTarget,
+  type BookmarkItem,
+  type MergedAyah,
+  type MergedSurah,
+  type ReadingLayout,
+  type TafsirLanguage,
+  type ThemeMode,
+  type TranslationLanguage,
 } from '../types/quran';
 import { tokenizeArabicAyah } from '../utils/arabicWords';
 import {
@@ -28,12 +31,31 @@ import {
   type TajweedAnalysisResult,
 } from '../utils/tajweed';
 import {
+  getLastAudioNavScrollAt,
+  scrollElementStartIntoReadingZone,
+} from '../utils/audioScroll';
+import {
   formatAyahRangeByLang,
   getCachedMukhtasarMap,
   loadMukhtasarMap,
   resolveMukhtasarFromMap,
   type RawMukhtasarMap,
 } from '../utils/mukhtasarTafsir';
+import {
+  ensureQcfV4PageFontLoaded,
+  getCachedQcfV4Surah,
+  getQcfV4FontFamily,
+  getQcfV4PaletteName,
+  isQcfV4PageFontLoaded,
+  loadQcfV4Surah,
+  mapLocalWordIndexToQcf,
+  mapQcfWordIndexToLocal,
+  preloadQcfV4Pages,
+  QCF_V4_BISMILLAH_WORDS,
+  type QcfV4Ayah,
+  type QcfV4PaletteMode,
+  type QcfV4SurahMap,
+} from '../utils/qcfV4Font';
 import { ArabicGrammarModal } from './ArabicGrammarModal';
 import { ArabicTafsirText } from './ArabicTafsirText';
 import { AyahMeaningModal, type AyahMeaningTarget } from './AyahMeaningModal';
@@ -46,6 +68,7 @@ interface BookPageProps {
   readingLayout: ReadingLayout;
   fontSize: number;
   arabicFontSize: number;
+  arabicFont?: ArabicFontId;
   showArabic: boolean;
   tajweedEnabled: boolean;
   selectedTranslations: TranslationLanguage[];
@@ -114,6 +137,7 @@ export const BookPage: React.FC<BookPageProps> = ({
   readingLayout,
   fontSize,
   arabicFontSize,
+  arabicFont = DEFAULT_ARABIC_FONT_ID,
   showArabic,
   tajweedEnabled,
   selectedTranslations,
@@ -154,6 +178,10 @@ export const BookPage: React.FC<BookPageProps> = ({
   const [remoteLoading, setRemoteLoading] = useState(false);
   const [remoteError, setRemoteError] = useState<string | null>(null);
   const [remoteRetrySeq, setRemoteRetrySeq] = useState(0);
+  const [qcfSurahMap, setQcfSurahMap] = useState<QcfV4SurahMap | null>(() =>
+    arabicFont === 'madina' && showArabic ? getCachedQcfV4Surah(surah.id) : null
+  );
+  const [qcfLoadedTick, setQcfLoadedTick] = useState(0);
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const lastAudioScrollRef = useRef<{ time: number; ayahKey: string }>({
     time: 0,
@@ -239,6 +267,76 @@ export const BookPage: React.FC<BookPageProps> = ({
   }, [surah.id]);
 
   useEffect(() => {
+    if (arabicFont !== 'madina' || !showArabic) {
+      setQcfSurahMap(null);
+      return;
+    }
+
+    const signal = { cancelled: false };
+
+    if (surah.hasBismillah && !isQcfV4PageFontLoaded(1)) {
+      void ensureQcfV4PageFontLoaded(1).then((ok) => {
+        if (ok && !signal.cancelled) {
+          setQcfLoadedTick((t) => t + 1);
+        }
+      });
+    }
+
+    const applySurahMap = (map: QcfV4SurahMap) => {
+      if (signal.cancelled) return;
+      setQcfSurahMap(map);
+      const pageSet = new Set<number>();
+      map.forEach((ayahData) => {
+        for (const pg of ayahData.pages) {
+          pageSet.add(pg);
+        }
+      });
+      const pendingPages = Array.from(pageSet).filter(
+        (pg) => !isQcfV4PageFontLoaded(pg)
+      );
+      if (pendingPages.length === 0) {
+        setQcfLoadedTick((t) => t + 1);
+        return;
+      }
+      void preloadQcfV4Pages(
+        pendingPages,
+        () => {
+          if (!signal.cancelled) {
+            setQcfLoadedTick((t) => t + 1);
+          }
+        },
+        signal
+      );
+    };
+
+    const cached = getCachedQcfV4Surah(surah.id);
+    if (cached) {
+      applySurahMap(cached);
+    } else {
+      setQcfSurahMap(null);
+      void loadQcfV4Surah(surah.id).then((map) => {
+        if (map && !signal.cancelled) {
+          applySurahMap(map);
+        }
+      });
+    }
+
+    return () => {
+      signal.cancelled = true;
+    };
+  }, [arabicFont, showArabic, surah.id, surah.hasBismillah]);
+
+  const qcfBismillahReady = useMemo(
+    () =>
+      arabicFont === 'madina' &&
+      showArabic &&
+      surah.hasBismillah &&
+      qcfLoadedTick >= 0 &&
+      isQcfV4PageFontLoaded(1),
+    [arabicFont, showArabic, surah.hasBismillah, qcfLoadedTick]
+  );
+
+  useEffect(() => {
     const needed: Array<'en' | 'ar'> = [];
     if (showEn && !getCachedMukhtasarMap('en')) needed.push('en');
     if (showAr && !getCachedMukhtasarMap('ar')) needed.push('ar');
@@ -306,7 +404,11 @@ export const BookPage: React.FC<BookPageProps> = ({
     if (highlightedAyah != null) {
       const el = document.getElementById(`ayah-${surah.id}-${highlightedAyah}`);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        scrollElementStartIntoReadingZone(el, {
+          topClearance: 102,
+          bottomClearance: 116,
+          preferredRatio: 0.28,
+        });
       }
     }
   }, [surah.id, highlightedAyah]);
@@ -320,21 +422,27 @@ export const BookPage: React.FC<BookPageProps> = ({
     ) {
       return;
     }
-    const ayahKey = `${surah.id}:${activeAudioTarget.ayah}`;
     const now = Date.now();
+    // Avoid fighting an ongoing ayah-level navigation scroll animation.
+    if (now - getLastAudioNavScrollAt() < 650) {
+      return;
+    }
+    const ayahKey = `${surah.id}:${activeAudioTarget.ayah}`;
     const isSameAyah = lastAudioScrollRef.current.ayahKey === ayahKey;
-    if (isSameAyah && now - lastAudioScrollRef.current.time < 550) {
+    if (isSameAyah && now - lastAudioScrollRef.current.time < 650) {
       return;
     }
 
     const el = document.querySelector<HTMLElement>('[data-audio-word="active"]');
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const topClearance = 92;
-    const bottomClearance = 104;
-    if (rect.top < topClearance || rect.bottom > window.innerHeight - bottomClearance) {
+    if (
+      scrollElementStartIntoReadingZone(el, {
+        topClearance: 102,
+        bottomClearance: 116,
+        preferredRatio: 0.28,
+      })
+    ) {
       lastAudioScrollRef.current = { time: now, ayahKey };
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }, [
     scrollWhilePlaying,
@@ -639,10 +747,36 @@ export const BookPage: React.FC<BookPageProps> = ({
                     : 'border-[#383026] bg-[#211D18] text-[#DEC48C]'
               }`}
             >
-              {bismillahTajweed ? (
+              {qcfBismillahReady ? (
+                <span
+                  style={
+                    {
+                      fontFamily: `'${getQcfV4FontFamily(1)}', var(--font-quran-active)`,
+                      fontPalette: getQcfV4PaletteName(
+                        1,
+                        tajweedEnabled
+                          ? theme === 'dark'
+                            ? 'tajweed-dark'
+                            : 'tajweed-light'
+                          : theme === 'dark'
+                            ? 'plain-dark'
+                            : 'plain-light'
+                      ),
+                    } as React.CSSProperties
+                  }
+                >
+                  {QCF_V4_BISMILLAH_WORDS.map((w, idx) => (
+                    <React.Fragment key={idx}>
+                      {idx > 0 ? ' ' : ''}
+                      {w.code}
+                    </React.Fragment>
+                  ))}
+                </span>
+              ) : bismillahTajweed ? (
                 <TajweedSegments
                   segments={bismillahTajweed.segments}
                   theme={theme}
+                  arabicFont={arabicFont}
                 />
               ) : (
                 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ'
@@ -738,6 +872,16 @@ export const BookPage: React.FC<BookPageProps> = ({
                         ? grammarTarget.wordIndex
                         : null;
 
+                    const qcfAyah =
+                      arabicFont === 'madina' && qcfSurahMap
+                        ? qcfSurahMap.get(part.ayah)
+                        : undefined;
+                    const qcfAyahReady = Boolean(
+                      qcfAyah &&
+                        qcfLoadedTick >= 0 &&
+                        qcfAyah.pages.every((pg) => isQcfV4PageFontLoaded(pg))
+                    );
+
                     return (
                       <MemoizedArabicPart
                         key={part.ayah}
@@ -754,6 +898,9 @@ export const BookPage: React.FC<BookPageProps> = ({
                             : undefined
                         }
                         tajweedEnabled={tajweedEnabled}
+                        arabicFont={arabicFont}
+                        qcfAyah={qcfAyah}
+                        qcfAyahReady={qcfAyahReady}
                         theme={theme}
                         interactionMode={interactionMode}
                         wrapperClassName={wrapperClassName}
@@ -888,6 +1035,18 @@ export const BookPage: React.FC<BookPageProps> = ({
                               ? grammarTarget.wordIndex
                               : null;
 
+                          const qcfAyah =
+                            arabicFont === 'madina' && qcfSurahMap
+                              ? qcfSurahMap.get(part.ayah)
+                              : undefined;
+                          const qcfAyahReady = Boolean(
+                            qcfAyah &&
+                              qcfLoadedTick >= 0 &&
+                              qcfAyah.pages.every((pg) =>
+                                isQcfV4PageFontLoaded(pg)
+                              )
+                          );
+
                           return (
                             <MemoizedArabicPart
                               key={part.ayah}
@@ -903,6 +1062,9 @@ export const BookPage: React.FC<BookPageProps> = ({
                                   : undefined
                               }
                               tajweedEnabled={tajweedEnabled}
+                              arabicFont={arabicFont}
+                              qcfAyah={qcfAyah}
+                              qcfAyahReady={qcfAyahReady}
                               theme={theme}
                               interactionMode={interactionMode}
                               wrapperClassName={`rounded transition-colors ${
@@ -939,6 +1101,17 @@ export const BookPage: React.FC<BookPageProps> = ({
                           const isPartAudioActive =
                             activeAudioTarget?.surahId === surah.id &&
                             activeAudioTarget.ayah === part.ayah;
+                          const qcfAyah =
+                            arabicFont === 'madina' && qcfSurahMap
+                              ? qcfSurahMap.get(part.ayah)
+                              : undefined;
+                          const qcfAyahReady = Boolean(
+                            qcfAyah &&
+                              qcfLoadedTick >= 0 &&
+                              qcfAyah.pages.every((pg) =>
+                                isQcfV4PageFontLoaded(pg)
+                              )
+                          );
                           return (
                             <MemoizedArabicPart
                               key={part.ayah}
@@ -954,6 +1127,9 @@ export const BookPage: React.FC<BookPageProps> = ({
                                   : undefined
                               }
                               tajweedEnabled={tajweedEnabled}
+                              arabicFont={arabicFont}
+                              qcfAyah={qcfAyah}
+                              qcfAyahReady={qcfAyahReady}
                               theme={theme}
                               interactionMode="tilawat"
                               wrapperClassName={`cursor-pointer rounded transition-colors ${
@@ -1228,6 +1404,9 @@ interface MemoizedArabicPartProps {
   part: ArabicVersePart;
   tajweedAnalysis?: TajweedAnalysisResult;
   tajweedEnabled: boolean;
+  arabicFont: ArabicFontId;
+  qcfAyah?: QcfV4Ayah;
+  qcfAyahReady: boolean;
   theme: ThemeMode;
   interactionMode: 'tilawat' | 'grammar' | 'plain';
   wrapperClassName: string;
@@ -1260,6 +1439,9 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
     part,
     tajweedAnalysis,
     tajweedEnabled,
+    arabicFont,
+    qcfAyah,
+    qcfAyahReady,
     theme,
     interactionMode,
     wrapperClassName,
@@ -1292,14 +1474,168 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
       part.text,
     ]);
 
+    const localContentWords = useMemo(() => {
+      if (!tokens) return [] as Array<{ wordIndex: number; text: string }>;
+      return tokens
+        .filter((tok) => !tok.isWaqf)
+        .map((tok) => ({ wordIndex: tok.wordIndex, text: tok.text }));
+    }, [tokens]);
+
+    const useQcf = arabicFont === 'madina' && qcfAyahReady && Boolean(qcfAyah);
+
     const renderInnerContent = () => {
+      if (useQcf && qcfAyah) {
+        const qcfWords = qcfAyah.words;
+        const localCount = localContentWords.length;
+        const basePaletteMode: QcfV4PaletteMode = tajweedEnabled
+          ? theme === 'dark'
+            ? 'tajweed-dark'
+            : 'tajweed-light'
+          : theme === 'dark'
+            ? 'plain-dark'
+            : 'plain-light';
+
+        const activeQcfIdx =
+          isPartAudioActive && activeWordIndex !== null
+            ? mapLocalWordIndexToQcf(activeWordIndex, localCount, qcfWords.length)
+            : null;
+        const selectedQcfIdx =
+          interactionMode === 'grammar' && selectedWordIndex !== null
+            ? mapLocalWordIndexToQcf(
+                selectedWordIndex,
+                localCount,
+                qcfWords.length
+              )
+            : null;
+
+        if (interactionMode === 'grammar') {
+          return qcfWords.map((qWord, qIdx) => {
+            const isSelected =
+              selectedQcfIdx !== null && selectedQcfIdx === qIdx;
+            const isAudioWordActive =
+              activeQcfIdx !== null && activeQcfIdx === qIdx;
+            const paletteMode: QcfV4PaletteMode = isAudioWordActive
+              ? theme === 'dark'
+                ? 'active-dark'
+                : 'active-light'
+              : isSelected
+                ? theme === 'dark'
+                  ? 'selected-dark'
+                  : 'selected-light'
+                : basePaletteMode;
+
+            const wordStateClass = isAudioWordActive
+              ? isSelected
+                ? theme === 'dark'
+                  ? 'bg-emerald-900/65 text-emerald-400 shadow-[0_0_0_2px_rgba(6,78,59,0.65)]'
+                  : 'bg-[#14532D]/15 text-[#357A4A] shadow-[0_0_0_2px_rgba(20,83,45,0.15)]'
+                : audioWordHighlightClass
+              : isSelected
+                ? theme === 'dark'
+                  ? 'bg-emerald-900/65 text-emerald-300 shadow-[0_0_0_2px_rgba(6,78,59,0.65)]'
+                  : 'bg-[#14532D]/15 text-[#14532D] shadow-[0_0_0_2px_rgba(20,83,45,0.15)]'
+                : theme === 'dark'
+                  ? tajweedEnabled
+                    ? 'hover:bg-white/[0.08] hover:shadow-[0_0_0_2px_rgba(255,255,255,0.08)]'
+                    : 'qcf-grammar-plain-dark hover:bg-white/[0.08] hover:text-emerald-300 hover:shadow-[0_0_0_2px_rgba(255,255,255,0.08)]'
+                  : tajweedEnabled
+                    ? 'hover:bg-[#14532D]/[0.09] hover:shadow-[0_0_0_2px_rgba(20,83,45,0.09)]'
+                    : 'qcf-grammar-plain-light hover:bg-[#14532D]/[0.09] hover:text-[#14532D] hover:shadow-[0_0_0_2px_rgba(20,83,45,0.09)]';
+
+            const handlePick = () => {
+              const mappedLocalIdx = mapQcfWordIndexToLocal(
+                qIdx,
+                qcfWords.length,
+                localCount
+              );
+              const localWord = localContentWords[mappedLocalIdx];
+              onSelectGrammarWord(
+                surahId,
+                surahSerialBn,
+                surahName,
+                part,
+                localWord ? localWord.wordIndex : qIdx,
+                localWord ? localWord.text : qWord.textUthmani
+              );
+            };
+
+            return (
+              <React.Fragment key={`qcf-g-${part.ayah}-${qIdx}`}>
+                {qIdx > 0 ? ' ' : ''}
+                <span
+                  role="button"
+                  tabIndex={0}
+                  data-qcf-page={qWord.page}
+                  data-audio-word={isAudioWordActive ? 'active' : undefined}
+                  title="ক্লিক করে এই শব্দের আরবি গ্রামার (ই'রাব) দেখুন"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlePick();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handlePick();
+                    }
+                  }}
+                  className={`inline cursor-pointer rounded ${
+                    isAudioWordActive
+                      ? ''
+                      : 'transition-[background-color,box-shadow] duration-150 '
+                  }${wordStateClass}`}
+                  style={
+                    {
+                      fontFamily: `'${getQcfV4FontFamily(qWord.page)}', var(--font-quran-active)`,
+                      fontPalette: getQcfV4PaletteName(qWord.page, paletteMode),
+                    } as React.CSSProperties
+                  }
+                >
+                  {qWord.code}
+                </span>
+              </React.Fragment>
+            );
+          });
+        }
+
+        return qcfWords.map((qWord, qIdx) => {
+          const isAudioWordActive =
+            activeQcfIdx !== null && activeQcfIdx === qIdx;
+          const paletteMode: QcfV4PaletteMode = isAudioWordActive
+            ? theme === 'dark'
+              ? 'active-dark'
+              : 'active-light'
+            : basePaletteMode;
+
+          return (
+            <React.Fragment key={`qcf-w-${part.ayah}-${qIdx}`}>
+              {qIdx > 0 ? ' ' : ''}
+              <span
+                data-audio-word={isAudioWordActive ? 'active' : undefined}
+                className={`inline ${
+                  isAudioWordActive ? audioWordHighlightClass : ''
+                }`}
+                style={
+                  {
+                    fontFamily: `'${getQcfV4FontFamily(qWord.page)}', var(--font-quran-active)`,
+                    fontPalette: getQcfV4PaletteName(qWord.page, paletteMode),
+                  } as React.CSSProperties
+                }
+              >
+                {qWord.code}
+              </span>
+            </React.Fragment>
+          );
+        });
+      }
+
       if (interactionMode === 'grammar' && tokens) {
         return tokens.map((tok, tIdx) => {
           if (tok.isWaqf) {
             return (
               <React.Fragment key={`w-${part.ayah}-${tIdx}`}>
                 {tIdx > 0 ? ' ' : ''}
-                <span>{tok.text}</span>
+                <span>{formatArabicTextForFont(tok.text, arabicFont)}</span>
               </React.Fragment>
             );
           }
@@ -1373,9 +1709,10 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
                     segments={tok.segments}
                     theme={theme}
                     suppressRuleColors={isAudioWordActive}
+                    arabicFont={arabicFont}
                   />
                 ) : (
-                  tok.text
+                  formatArabicTextForFont(tok.text, arabicFont)
                 )}
               </span>
             </React.Fragment>
@@ -1389,7 +1726,7 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
             return (
               <React.Fragment key={`aw-${part.ayah}-${tIdx}`}>
                 {tIdx > 0 ? ' ' : ''}
-                <span>{tok.text}</span>
+                <span>{formatArabicTextForFont(tok.text, arabicFont)}</span>
               </React.Fragment>
             );
           }
@@ -1409,9 +1746,10 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
                     segments={tok.segments}
                     theme={theme}
                     suppressRuleColors={isAudioWordActive}
+                    arabicFont={arabicFont}
                   />
                 ) : (
-                  tok.text
+                  formatArabicTextForFont(tok.text, arabicFont)
                 )}
               </span>
             </React.Fragment>
@@ -1420,10 +1758,16 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
       }
 
       if (tajweedEnabled && tajweedAnalysis) {
-        return <TajweedSegments segments={tajweedAnalysis.segments} theme={theme} />;
+        return (
+          <TajweedSegments
+            segments={tajweedAnalysis.segments}
+            theme={theme}
+            arabicFont={arabicFont}
+          />
+        );
       }
 
-      return part.text;
+      return formatArabicTextForFont(part.text, arabicFont);
     };
 
     const isTilawat = interactionMode === 'tilawat';

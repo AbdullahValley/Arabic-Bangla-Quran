@@ -47,6 +47,43 @@ export type ReadingLayout = 'book' | 'verse' | 'read';
 export type ActiveView = 'reader' | 'index';
 export type PdfPageSize = 'B5' | 'A5' | 'A4';
 export type TafsirLanguage = 'ar' | 'en' | 'bn';
+export type ArabicFontId = 'nastaleeq' | 'madina';
+
+export interface ArabicFontOption {
+  id: ArabicFontId;
+  labelBn: string;
+  descriptionBn: string;
+}
+
+export const DEFAULT_ARABIC_FONT_ID: ArabicFontId = 'nastaleeq';
+
+export const ARABIC_FONT_OPTIONS: readonly ArabicFontOption[] = [
+  {
+    id: 'nastaleeq',
+    labelBn: 'নাস্তালিক খত',
+    descriptionBn: 'প্রচলিত ক্যালিগ্রাফিক ফন্ট',
+  },
+  {
+    id: 'madina',
+    labelBn: 'মাদানী উসমানি',
+    descriptionBn: 'মদীনা মুসহাফ',
+  },
+] as const;
+
+export function isValidArabicFontId(value: unknown): value is ArabicFontId {
+  return value === 'nastaleeq' || value === 'madina';
+}
+
+export function formatArabicTextForFont(
+  text: string,
+  fontId: ArabicFontId
+): string {
+  if (fontId === 'madina') {
+    // 11:41 uses subscript alef (U+0656) in IndoPak source; Hafs Madina Mushaf uses Imalah dot (U+065C).
+    return text.replace(/\u0656/g, '\u065C');
+  }
+  return text;
+}
 
 export interface TafsirOption {
   id: TafsirLanguage;

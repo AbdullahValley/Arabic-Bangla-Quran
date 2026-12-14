@@ -12,8 +12,11 @@ import { useExitConfirmationGuard } from './hooks/useModalBackHandler';
 import { useQuranAudio } from './hooks/useQuranAudio';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import {
+  DEFAULT_ARABIC_FONT_ID,
   DEFAULT_TRANSLATION_ORDER,
+  isValidArabicFontId,
   type ActiveView,
+  type ArabicFontId,
   type ArabicWordTarget,
   type BookmarkItem,
   type MergedSurah,
@@ -23,6 +26,10 @@ import {
   type TranslationLanguage,
 } from './types/quran';
 import { tokenizeArabicAyah } from './utils/arabicWords';
+import {
+  markAudioNavScroll,
+  scrollElementStartIntoReadingZone,
+} from './utils/audioScroll';
 import { markPdfCouponUsed } from './utils/pdfCoupons';
 import { loadDefaultMergedQuran } from './utils/quranMerge';
 
@@ -56,6 +63,7 @@ const STORAGE_SURAH = 'quran_book_last_surah_v1';
 const STORAGE_THEME = 'quran_book_theme_v2';
 const STORAGE_FONT = 'quran_book_font_v3';
 const STORAGE_ARABIC_FONT = 'quran_book_arabic_font_v3';
+const STORAGE_ARABIC_FONT_FAMILY = 'quran_book_arabic_font_family_v1';
 const STORAGE_SHOW_ARABIC = 'quran_book_show_arabic_v1';
 const STORAGE_SHOW_BENGALI_LEGACY = 'quran_book_show_bengali_v2';
 const STORAGE_TRANSLATION_MODE_LEGACY = 'quran_book_translation_mode_v1';
@@ -101,6 +109,9 @@ export default function App() {
   grammarTargetRef.current = grammarTarget;
   const [headerVisible, setHeaderVisible] = useState(true);
   const lastScrollYRef = useRef(0);
+  const navScrollTimerRef = useRef<number | null>(null);
+  const currentSurahIdRef = useRef(1);
+  const activeViewRef = useRef<ActiveView>('reader');
 
   const [activeView, setActiveView] = useState<ActiveView>('reader');
   const [currentSurahId, setCurrentSurahId] = useState<number>(() => {
@@ -133,6 +144,11 @@ export default function App() {
   const [arabicFontSize, setArabicFontSize] = useState<number>(() => {
     const saved = Number(localStorage.getItem(STORAGE_ARABIC_FONT));
     return saved >= 20 && saved <= 60 ? saved : 50;
+  });
+
+  const [arabicFont, setArabicFont] = useState<ArabicFontId>(() => {
+    const saved = localStorage.getItem(STORAGE_ARABIC_FONT_FAMILY);
+    return isValidArabicFontId(saved) ? saved : DEFAULT_ARABIC_FONT_ID;
   });
 
   const [showArabic, setShowArabic] = useState<boolean>(() => {
@@ -351,6 +367,11 @@ export default function App() {
   }, [arabicFontSize]);
 
   useEffect(() => {
+    localStorage.setItem(STORAGE_ARABIC_FONT_FAMILY, arabicFont);
+    document.documentElement.setAttribute('data-quran-font', arabicFont);
+  }, [arabicFont]);
+
+  useEffect(() => {
     localStorage.setItem(STORAGE_SHOW_ARABIC, String(showArabic));
   }, [showArabic]);
 
@@ -492,18 +513,49 @@ export default function App() {
     [handleCloseGrammarTarget]
   );
 
+  currentSurahIdRef.current = currentSurahId;
+  activeViewRef.current = activeView;
+
   const handleNavigateForAudio = useCallback(
     (surahId: number, ayahNumber: number) => {
-      setCurrentSurahId((prev) => (prev !== surahId ? surahId : prev));
-      setActiveView('reader');
-      setTimeout(() => {
+      const needsSurahOrViewSwitch =
+        currentSurahIdRef.current !== surahId ||
+        activeViewRef.current !== 'reader';
+
+      if (needsSurahOrViewSwitch) {
+        setCurrentSurahId((prev) => (prev !== surahId ? surahId : prev));
+        setActiveView('reader');
+      }
+
+      if (navScrollTimerRef.current !== null) {
+        window.clearTimeout(navScrollTimerRef.current);
+        navScrollTimerRef.current = null;
+      }
+
+      markAudioNavScroll();
+
+      const performScroll = () => {
+        navScrollTimerRef.current = null;
         const el =
-          document.getElementById(`ayah-${surahId}-${ayahNumber}`) ||
-          document.querySelector(`[data-audio-ayah="${surahId}:${ayahNumber}"]`);
+          document.querySelector<HTMLElement>(
+            `[data-audio-ayah="${surahId}:${ayahNumber}"]`
+          ) ||
+          document.getElementById(`ayah-${surahId}-${ayahNumber}`);
         if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          markAudioNavScroll();
+          scrollElementStartIntoReadingZone(el, {
+            topClearance: 102,
+            bottomClearance: 116,
+            preferredRatio: 0.28,
+          });
         }
-      }, 90);
+      };
+
+      if (needsSurahOrViewSwitch) {
+        navScrollTimerRef.current = window.setTimeout(performScroll, 95);
+      } else {
+        requestAnimationFrame(performScroll);
+      }
     },
     []
   );
@@ -619,6 +671,8 @@ export default function App() {
         onChangeLayout={setReadingLayout}
         reciterId={audio.config.reciterId}
         onChangeReciter={audio.changeReciter}
+        arabicFont={arabicFont}
+        onChangeArabicFont={setArabicFont}
         tafsirLanguage={tafsirLanguage}
         onChangeTafsirLanguage={setTafsirLanguage}
         onOpenPdfModal={() => {
@@ -655,7 +709,7 @@ export default function App() {
       )}
 
       <div
-        className={`flex min-h-screen pt-[92px] sm:pt-14 ${
+        className={`flex min-h-screen pt-[88px] sm:pt-14 ${
           audio.isMiniPlayerVisible ? 'pb-20' : ''
         }`}
       >
@@ -676,7 +730,7 @@ export default function App() {
           headerVisible={headerVisible}
         />
 
-        <main className="flex-1 px-3 py-6 sm:px-6 sm:py-9">
+        <main className="flex-1 px-3 pt-2.5 pb-6 sm:px-6 sm:pt-3.5 sm:pb-8">
           {loading ? (
             <div className="mx-auto max-w-2xl py-24 text-center">
               <p className="font-book-serif text-lg font-medium">
@@ -715,6 +769,7 @@ export default function App() {
               readingLayout={readingLayout}
               fontSize={fontSize}
               arabicFontSize={arabicFontSize}
+              arabicFont={arabicFont}
               showArabic={showArabic}
               tajweedEnabled={tajweedEnabled}
               selectedTranslations={selectedTranslations}
@@ -805,6 +860,7 @@ export default function App() {
         surahs={surahs}
         defaultLayout={readingLayout}
         defaultShowArabic={showArabic}
+        defaultArabicFont={arabicFont}
         defaultShowBengali={selectedTranslations.includes('bn')}
         defaultTajweedEnabled={tajweedEnabled}
         defaultSelectedTranslations={selectedTranslations}

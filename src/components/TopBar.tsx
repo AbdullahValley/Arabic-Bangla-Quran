@@ -20,8 +20,10 @@ import {
 } from 'lucide-react';
 import { RECITERS, type ReciterId } from '../types/audio';
 import {
+  ARABIC_FONT_OPTIONS,
   INLINE_TRANSLATION_OPTIONS,
   TAFSIR_LANGUAGES,
+  type ArabicFontId,
   type MergedSurah,
   type ReadingLayout,
   type TafsirLanguage,
@@ -56,6 +58,8 @@ interface TopBarProps {
   onChangeLayout: (layout: ReadingLayout) => void;
   reciterId: ReciterId;
   onChangeReciter: (reciterId: ReciterId) => void;
+  arabicFont: ArabicFontId;
+  onChangeArabicFont: (font: ArabicFontId) => void;
   tafsirLanguage: TafsirLanguage;
   onChangeTafsirLanguage: (lang: TafsirLanguage) => void;
   onOpenPdfModal: () => void;
@@ -105,6 +109,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onChangeLayout,
   reciterId,
   onChangeReciter,
+  arabicFont,
+  onChangeArabicFont,
   tafsirLanguage,
   onChangeTafsirLanguage,
   onOpenPdfModal,
@@ -508,6 +514,36 @@ export const TopBar: React.FC<TopBarProps> = ({
                   </div>
                 </div>
 
+                {/* Preferred Arabic Font (আমার প্রিয় আরবি ফন্ট) */}
+                <div className="mb-4">
+                  <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
+                    আমার প্রিয় আরবি ফন্ট
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ARABIC_FONT_OPTIONS.map((opt) => {
+                      const active = arabicFont === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => onChangeArabicFont(opt.id)}
+                          aria-pressed={active}
+                          title={opt.descriptionBn}
+                          className={`inline-flex items-center justify-center rounded border px-2 py-1.5 text-center text-[11px] leading-snug font-medium transition-colors ${
+                            active
+                              ? theme === 'dark'
+                                ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                                : 'border-[#14532D] bg-[#14532D] text-white'
+                              : btnBorderClass
+                          }`}
+                        >
+                          <span>{opt.labelBn}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Arabic Font Size */}
                 <div className="mb-4">
                   <div className="mb-2 flex items-center justify-between">
@@ -577,7 +613,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 {/* Theme */}
                 <div className="mb-4">
                   <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
-                    পৃষ্ঠার রঙ
+                    আমার পৃষ্ঠার রঙ
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <button
@@ -630,7 +666,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             }`}
           >
             <Download className="h-3.5 w-3.5" />
-            <span>PDF ডাউনলোড</span>
+            <span>PDF বই ডাউনলোড</span>
           </button>
         </div>
 
@@ -902,6 +938,35 @@ export const TopBar: React.FC<TopBarProps> = ({
               </div>
 
               <div className="mb-4">
+                <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
+                  আমার প্রিয় আরবি ফন্ট
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {ARABIC_FONT_OPTIONS.map((opt) => {
+                    const active = arabicFont === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onChangeArabicFont(opt.id)}
+                        aria-pressed={active}
+                        title={opt.descriptionBn}
+                        className={`inline-flex items-center justify-center rounded border px-1.5 py-1.5 text-center text-[11px] leading-snug font-medium transition-colors ${
+                          active
+                            ? theme === 'dark'
+                              ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                              : 'border-[#14532D] bg-[#14532D] text-white'
+                            : btnBorderClass
+                        }`}
+                      >
+                        <span>{opt.labelBn}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="mb-4">
                 <div className="mb-2 flex items-center justify-between">
                   <span className={`text-xs font-medium ${mutedClass}`}>
                     মূল আরবি লেখার আকার
@@ -965,7 +1030,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
               <div className="mb-4">
                 <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
-                  পৃষ্ঠার রঙ
+                  আমার পৃষ্ঠার রঙ
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <button
@@ -1027,7 +1092,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   }`}
                 >
                   <Download className="h-3.5 w-3.5" />
-                  <span>PDF ডাউনলোড</span>
+                  <span>PDF বই ডাউনলোড</span>
                 </button>
               </div>
             </div>

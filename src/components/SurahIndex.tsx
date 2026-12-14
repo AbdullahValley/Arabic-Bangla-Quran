@@ -138,7 +138,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
             className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition-colors ${borderClass} ${cardHover}`}
           >
             <Download className="h-4 w-4" />
-            <span>PDF ডাউনলোড</span>
+            <span>PDF বই ডাউনলোড</span>
           </button>
         </div>
       </div>

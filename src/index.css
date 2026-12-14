@@ -9,6 +9,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'madina-mushaf';
+  src: url('/fonts/UthmanicHafs-V22.ttf?v=1') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   :root {
     --font-serif-bn: "Noto Serif Bengali", Georgia, serif;
@@ -16,6 +24,12 @@
     --font-sans-bn: "Hind Siliguri", system-ui, -apple-system, sans-serif;
     --font-arabic: "Amiri", "Traditional Arabic", "Noto Naskh Arabic", "Geeza Pro", serif;
     --font-qpc-nastaleeq: "qpc-nastaleeq", "Amiri", "Traditional Arabic", serif;
+    --font-madina-mushaf: "madina-mushaf", "Amiri", "Traditional Arabic", serif;
+    --font-quran-active: var(--font-qpc-nastaleeq);
+  }
+
+  :root[data-quran-font="madina"] {
+    --font-quran-active: var(--font-madina-mushaf);
   }
 
   html {
@@ -48,7 +62,7 @@
 
 .font-qpc-nastaleeq,
 .quran-text {
-  font-family: var(--font-qpc-nastaleeq);
+  font-family: var(--font-quran-active);
 }
 
 /* Subtle custom scrollbar & scroll-chaining containment for modals, drawers & lists */
