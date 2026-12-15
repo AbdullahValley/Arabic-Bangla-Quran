@@ -28,6 +28,7 @@ import {
 } from '../utils/quranMerge';
 import { RevelationIcon } from './RevelationIcon';
 import { parseAyahInputNumber, SurahAyahJumpBar } from './SurahAyahJumpBar';
+import { ThemedDropdownSelect } from './ThemedDropdownSelect';
 
 type IndexBrowseMode = 'surah' | 'juz' | 'page';
 
@@ -490,22 +491,34 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
                   </form>
 
                   <div className="flex items-center gap-1.5">
-                    <select
-                      aria-label="জুয অনুযায়ী পৃষ্ঠা ফিল্টার"
-                      value={pageJuzFilter}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setPageJuzFilter(val === 'all' ? 'all' : Number(val));
-                      }}
-                      className={`font-book-serif w-[112px] shrink-0 rounded-md border px-1.5 py-1.5 text-xs outline-none ${inputClass}`}
-                    >
-                      <option value="all">সব জুয</option>
-                      {QURAN_JUZS.map((j) => (
-                        <option key={j.juzNumber} value={j.juzNumber}>
-                          পারা {toBengaliDigits(j.juzNumber)}
-                        </option>
-                      ))}
-                    </select>
+                    <ThemedDropdownSelect
+                      ariaLabel="জুয অনুযায়ী পৃষ্ঠা ফিল্টার"
+                      listAriaLabel="সব জুয (৩০) তালিকা"
+                      value={pageJuzFilter === 'all' ? 'all' : String(pageJuzFilter)}
+                      displayLabel={
+                        pageJuzFilter === 'all'
+                          ? 'সব জুয'
+                          : `পারা ${toBengaliDigits(pageJuzFilter)}`
+                      }
+                      onChange={(val) =>
+                        setPageJuzFilter(val === 'all' ? 'all' : Number(val))
+                      }
+                      theme={theme}
+                      menuMinWidth={240}
+                      buttonClassName={`w-[112px] shrink-0 px-2 py-1.5 text-xs ${inputClass}`}
+                      options={[
+                        {
+                          value: 'all',
+                          label: `সব জুয (${toBengaliDigits(TOTAL_JUZ_COUNT)})`,
+                          hint: `${toBengaliDigits(TOTAL_MUSHAF_PAGES)} পৃ.`,
+                        },
+                        ...QURAN_JUZS.map((j) => ({
+                          value: String(j.juzNumber),
+                          label: `পারা ${toBengaliDigits(j.juzNumber)} · ${j.nameBn}`,
+                          hint: `পৃ. ${toBengaliDigits(j.startPage)}–${toBengaliDigits(j.endPage)}`,
+                        })),
+                      ]}
+                    />
 
                     <div className="relative min-w-0 flex-1">
                       <Search
