@@ -168,7 +168,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
                 className={`flex flex-wrap items-center justify-between gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed ${borderClass}`}
               >
                 <span className={`min-w-0 flex-1 ${mutedClass}`}>
-                  স্যাম্পল প্রিভিউ বা নমুনা পাতা একটু পড়ে দেখতে কিংবা নতুন কুপন কোড ও সহায়তার জন্য WhatsApp করুন
+                  নমুনা পাতা একটু পড়ে দেখতে কিংবা নতুন কুপন কোড ও সহায়তার জন্য WhatsApp করুন
                 </span>
                 <a
                   href={waLink.href}
