@@ -79,21 +79,6 @@ const BAAB_NAMES: Record<string, string> = {
   '12': 'বাবে ইফ\'আউ\'আল (اِفْعَوْعَال) — ফর্ম ১২',
 };
 
-const BAAB_ARABIC: Record<string, string> = {
-  '1': 'الثُّلَاثِيُّ الْمُجَرَّدُ',
-  '2': 'بَابُ التَّفْعِيلِ',
-  '3': 'بَابُ الْمُفَاعَلَةِ',
-  '4': 'بَابُ الْإِفْعَالِ',
-  '5': 'بَابُ التَّفَعُّلِ',
-  '6': 'بَابُ التَّفَاعُلِ',
-  '7': 'بَابُ الِانْفِعَالِ',
-  '8': 'بَابُ الِافْتِعَالِ',
-  '9': 'بَابُ الِافْعِلَالِ',
-  '10': 'بَابُ الِاسْتِفْعَالِ',
-  '11': 'بَابُ الِافْعِيلَالِ',
-  '12': 'بَابُ الِافْعَوْعَالِ',
-};
-
 const POS_LABELS: Record<string, { bn: string; ar: string }> = {
   N: { bn: 'ইসম (বিশেষ্য)', ar: 'اِسْمٌ' },
   PN: { bn: 'ইসমে আলাম (বিশেষ নাম)', ar: 'اِسْمُ عَلَمٍ' },
@@ -1128,7 +1113,7 @@ function getVerbWaznAndAsl(
   tense: 'PERF' | 'IMPF' | 'IMPV',
   isPass: boolean,
   pgn: string | undefined,
-  surfaceWord: string,
+  _surfaceWord: string,
   rootNature: RootNatureInfo | null
 ): {
   aslAr?: string;

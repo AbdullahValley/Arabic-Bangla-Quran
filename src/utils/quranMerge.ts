@@ -97,7 +97,7 @@ export function normalizeQuranArabicForDisplay(text: string): string {
   return text.replace(/\u064E(?=\u0670)/g, '');
 }
 
-const BASE_URL = import.meta.env.BASE_URL || '/';
+const BASE_URL = import.meta.env?.BASE_URL || '/';
 
 async function parseJsonResponse<T>(res: Response, label: string): Promise<T> {
   const rawText = await res.text();
@@ -570,4 +570,17 @@ export function matchesSurahQuery(surah: MergedSurah, query: string): boolean {
   return false;
 }
 
-
+export function resolveAyahTargetNumber(
+  surah: MergedSurah,
+  requestedAyah: number
+): number {
+  const maxAyah = surah.ayahCount || surah.ayahs.length || 1;
+  const clamped = Math.max(1, Math.min(maxAyah, Math.floor(requestedAyah)));
+  const direct = surah.ayahs.find((a) => a.ayah === clamped);
+  if (direct) return direct.ayah;
+  const inParts = surah.ayahs.find((a) =>
+    a.arabicParts?.some((p) => p.ayah === clamped)
+  );
+  if (inParts) return inParts.ayah;
+  return surah.ayahs[0]?.ayah ?? clamped;
+}

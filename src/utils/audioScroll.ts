@@ -32,12 +32,14 @@ export function scrollElementStartIntoReadingZone(
     topClearance?: number;
     bottomClearance?: number;
     preferredRatio?: number;
+    behavior?: ScrollBehavior;
   }
 ): boolean {
   if (typeof window === 'undefined') return false;
   const topClearance = options?.topClearance ?? 102;
   const bottomClearance = options?.bottomClearance ?? 116;
   const preferredRatio = options?.preferredRatio ?? 0.28;
+  const behavior = options?.behavior ?? 'smooth';
 
   const startRect = getElementStartRect(el);
   const vh = window.innerHeight || 700;
@@ -64,7 +66,7 @@ export function scrollElementStartIntoReadingZone(
 
   window.scrollTo({
     top: targetY,
-    behavior: 'smooth',
+    behavior,
   });
   return true;
 }

@@ -1963,7 +1963,7 @@ function renderPdfPageToCanvas(
   ctx: CanvasRenderingContext2D,
   page: BookPdfPage,
   spec: PdfSizeSpec,
-  layout: ReadingLayout,
+  _layout: ReadingLayout,
   arabicFont: ArabicFontId = DEFAULT_ARABIC_FONT_ID
 ) {
   const pageW = spec.widthMm * MM_TO_PX;
