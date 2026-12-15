@@ -31,6 +31,7 @@ interface AudioMiniPlayerProps {
   onOpenController: () => void;
   onStop: () => void;
   bottomNavVisible?: boolean;
+  autoScrollOpen?: boolean;
 }
 
 export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
@@ -54,6 +55,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
   onOpenController,
   onStop,
   bottomNavVisible = true,
+  autoScrollOpen = false,
 }) => {
   const [liveProgress, setLiveProgress] = useState(progress);
 
@@ -89,7 +91,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
   return (
     <div
       className={`font-book-serif no-print fixed inset-x-0 z-40 border-t backdrop-blur-md transition-[bottom,transform] duration-300 ease-out sm:bottom-0 ${
-        bottomNavVisible ? 'bottom-14' : 'bottom-0'
+        autoScrollOpen ? 'bottom-10' : bottomNavVisible ? 'bottom-14' : 'bottom-0'
       } ${surface}`}
     >
       {/* Interactive scrubbable progress bar */}

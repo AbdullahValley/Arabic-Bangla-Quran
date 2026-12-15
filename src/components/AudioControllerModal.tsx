@@ -380,6 +380,13 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
         ? 'border-neutral-200/80'
         : 'border-[#2B2621]';
 
+  const divideCol =
+    theme === 'paper'
+      ? 'divide-[#ECE3D0]'
+      : theme === 'white'
+        ? 'divide-neutral-200/70'
+        : 'divide-white/[0.06]';
+
   const handleStartSurahChange = (nextSurahId: number) => {
     const s = surahs.find((x) => x.id === nextSurahId);
     const maxAyah = s ? s.ayahCount || s.ayahs.length : 1;
@@ -521,7 +528,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
         </div>
 
         {/* Options list matching reference image */}
-        <div className={`toc-scroll flex-1 divide-y overflow-y-auto px-5 text-sm ${borderCol}`}>
+        <div className={`toc-scroll flex-1 divide-y overflow-y-auto px-5 text-sm ${divideCol}`}>
           {/* 1. শুরু (Start Surah & Ayah) */}
           <div className="flex items-center justify-between gap-3 py-3.5">
             <div className="flex items-center gap-3.5">

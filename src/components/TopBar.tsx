@@ -97,6 +97,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
       const target = e.target as Node;
+      const inPortal =
+        target instanceof Element &&
+        target.closest('[data-settings-portal="true"]') !== null;
+      if (inPortal) return;
+
       const inDesktop = popoverRef.current?.contains(target) ?? false;
       const inTablet = tabletMenuRef.current?.contains(target) ?? false;
 

@@ -30,6 +30,7 @@ interface MobileBottomNavProps {
   autoScrollOpen: boolean;
   autoScrollPlaying: boolean;
   autoScrollSpeed: number;
+  autoScrollRemainingSeconds: number | null;
   onOpenIndex: () => void;
   onStartAutoScroll: () => void;
   onOpenAudioController: () => void;
@@ -41,6 +42,17 @@ interface MobileBottomNavProps {
   onCloseAutoScroll: () => void;
 }
 
+function formatRemainingTimeBn(seconds: number | null): string {
+  if (seconds === null || seconds <= 0) {
+    return 'শেষ প্রান্ত';
+  }
+  if (seconds < 60) {
+    return `${toBengaliDigits(seconds)} সেকেন্ড বাকি`;
+  }
+  const mins = Math.floor(seconds / 60);
+  return `${toBengaliDigits(mins)} মিনিট বাকি`;
+}
+
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   theme,
   visible = true,
@@ -50,6 +62,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   autoScrollOpen,
   autoScrollPlaying,
   autoScrollSpeed,
+  autoScrollRemainingSeconds,
   onOpenIndex,
   onStartAutoScroll,
   onOpenAudioController,
@@ -80,11 +93,19 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         : 'active:bg-[#EFE8D8]';
 
   const controllerBarClass =
+    theme === 'paper'
+      ? 'bg-[#FBF8F1]/95 border-[#E2D8C5] text-[#3B352D] shadow-[0_-2px_14px_-6px_rgba(45,34,18,0.12)]'
+      : theme === 'white'
+        ? 'bg-white/95 border-neutral-200 text-neutral-800 shadow-[0_-2px_14px_-6px_rgba(0,0,0,0.08)]'
+        : 'bg-[#181614]/95 border-[#2D2823] text-[#D8D0C2] shadow-[0_-4px_18px_-6px_rgba(0,0,0,0.7)]';
+
+  const controllerBtnClass =
     theme === 'dark'
-      ? 'bg-[#153022]/98 border-emerald-700/60 text-[#EAE4D7] shadow-[0_-6px_24px_-6px_rgba(0,0,0,0.75)]'
-      : 'bg-[#14532D]/98 border-[#0F3F22] text-white shadow-[0_-6px_22px_-6px_rgba(20,83,45,0.35)]';
+      ? 'hover:bg-white/10 active:bg-white/15'
+      : 'hover:bg-black/5 active:bg-black/10';
 
   if (autoScrollOpen) {
+    const remainingText = formatRemainingTimeBn(autoScrollRemainingSeconds);
     return (
       <div
         role="region"
@@ -92,7 +113,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         className={`no-print fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur-md sm:hidden ${controllerBarClass}`}
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        <div className="flex h-14 items-center justify-between px-1.5">
+        <div className="flex h-10 items-center justify-between px-1">
           <div className="flex items-center">
             <button
               type="button"
@@ -100,12 +121,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               aria-label={
                 autoScrollPlaying ? 'অটো স্ক্রল বিরতি দিন' : 'অটো স্ক্রল চালু করুন'
               }
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md transition-colors hover:bg-white/10 active:bg-white/20"
+              className={`flex h-10 w-9 items-center justify-center rounded-md transition-colors ${controllerBtnClass}`}
             >
               {autoScrollPlaying ? (
-                <Pause className="h-5 w-5" />
+                <Pause className="h-4 w-4" />
               ) : (
-                <Play className="h-5 w-5" />
+                <Play className="h-4 w-4" />
               )}
             </button>
 
@@ -114,9 +135,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               onClick={onAutoScrollStepBack}
               aria-label="কিছুটা উপরে স্ক্রল করুন"
               title="কিছুটা উপরে ফিরুন"
-              className="flex min-h-[44px] min-w-[42px] items-center justify-center rounded-md transition-colors hover:bg-white/10 active:bg-white/20"
+              className={`flex h-10 w-8 items-center justify-center rounded-md transition-colors ${controllerBtnClass}`}
             >
-              <ChevronsLeft className="h-5 w-5" />
+              <ChevronsLeft className="h-4 w-4" />
             </button>
 
             <button
@@ -124,16 +145,17 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               onClick={onAutoScrollDecreaseSpeed}
               disabled={autoScrollSpeed <= MIN_AUTOSCROLL_SPEED}
               aria-label="স্ক্রল গতি কমান"
-              className="flex min-h-[44px] min-w-[42px] items-center justify-center rounded-md transition-colors hover:bg-white/10 active:bg-white/20 disabled:opacity-35"
+              className={`flex h-10 w-8 items-center justify-center rounded-md transition-colors disabled:opacity-35 ${controllerBtnClass}`}
             >
-              <Minus className="h-5 w-5" />
+              <Minus className="h-4 w-4" />
             </button>
           </div>
 
           <div className="min-w-0 flex-1 px-1 text-center">
-            <div className="font-book-serif truncate text-xs font-medium tracking-tight">
-              {autoScrollPlaying ? 'অটো স্ক্রল' : 'বিরতি'} · গতি{' '}
-              {toBengaliDigits(autoScrollSpeed)}
+            <div className="font-book-serif truncate text-[11px] font-medium tabular-nums tracking-tight">
+              {autoScrollPlaying
+                ? `${remainingText} · গতি ${toBengaliDigits(autoScrollSpeed)}`
+                : `বিরতি · ${remainingText}`}
             </div>
           </div>
 
@@ -143,18 +165,18 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               onClick={onAutoScrollIncreaseSpeed}
               disabled={autoScrollSpeed >= MAX_AUTOSCROLL_SPEED}
               aria-label="স্ক্রল গতি বাড়ান"
-              className="flex min-h-[44px] min-w-[42px] items-center justify-center rounded-md transition-colors hover:bg-white/10 active:bg-white/20 disabled:opacity-35"
+              className={`flex h-10 w-8 items-center justify-center rounded-md transition-colors disabled:opacity-35 ${controllerBtnClass}`}
             >
-              <Plus className="h-5 w-5" />
+              <Plus className="h-4 w-4" />
             </button>
 
             <button
               type="button"
               onClick={onCloseAutoScroll}
               aria-label="অটো স্ক্রল বন্ধ করুন"
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md transition-colors hover:bg-white/10 active:bg-white/20"
+              className={`flex h-10 w-9 items-center justify-center rounded-md transition-colors ${controllerBtnClass}`}
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>

@@ -78,6 +78,7 @@ interface BookPageProps {
   theme: ThemeMode;
   bookmarks: BookmarkItem[];
   highlightedAyah: number | null;
+  ayahJumpSeq?: number;
   audioMode: AudioPlayMode;
   activeAudioTarget: AudioTarget | null;
   activeAudioWordIndex: number | null;
@@ -148,13 +149,14 @@ export const BookPage: React.FC<BookPageProps> = ({
   theme,
   bookmarks,
   highlightedAyah,
+  ayahJumpSeq = 0,
   audioMode,
   activeAudioTarget,
   activeAudioWordIndex,
   scrollWhilePlaying,
   isAudioPlaying,
   onPlaySingleAyah,
-  onToggleAyahPlayPause,
+  onToggleAyahPlayPause: _onToggleAyahPlayPause,
   onPlayFullSurah,
   onToggleGlobalAudio,
   onOpenAudioController,
@@ -189,6 +191,12 @@ export const BookPage: React.FC<BookPageProps> = ({
     time: 0,
     ayahKey: '',
   });
+  const lastAyahJumpRef = useRef<{
+    surahId: number;
+    ayah: number;
+    at: number;
+    userMoved: boolean;
+  } | null>(null);
   const onPlaySingleAyahRef = useRef(onPlaySingleAyah);
   onPlaySingleAyahRef.current = onPlaySingleAyah;
   const onSelectGrammarTargetRef = useRef(onSelectGrammarTarget);
@@ -403,17 +411,99 @@ export const BookPage: React.FC<BookPageProps> = ({
   );
 
   useEffect(() => {
-    if (highlightedAyah != null) {
+    if (highlightedAyah == null) return;
+
+    const jumpState = {
+      surahId: surah.id,
+      ayah: highlightedAyah,
+      at: Date.now(),
+      userMoved: false,
+    };
+    lastAyahJumpRef.current = jumpState;
+
+    let cancelled = false;
+    let rafId = 0;
+    let attempt = 0;
+    const timers: number[] = [];
+
+    const markUserMoved = () => {
+      jumpState.userMoved = true;
+    };
+
+    window.addEventListener('touchstart', markUserMoved, { passive: true });
+    window.addEventListener('wheel', markUserMoved, { passive: true });
+
+    const alignToAyah = (allowSmooth: boolean) => {
+      if (cancelled || jumpState.userMoved) return;
       const el = document.getElementById(`ayah-${surah.id}-${highlightedAyah}`);
-      if (el) {
-        scrollElementStartIntoReadingZone(el, {
-          topClearance: 102,
-          bottomClearance: 116,
-          preferredRatio: 0.28,
-        });
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const distance = Math.abs(rect.top - window.innerHeight * 0.28);
+      const useAuto = !allowSmooth || distance > window.innerHeight * 1.2;
+      scrollElementStartIntoReadingZone(el, {
+        topClearance: 102,
+        bottomClearance: 116,
+        preferredRatio: 0.28,
+        behavior: useAuto ? 'auto' : 'smooth',
+      });
+    };
+
+    const tryScrollWhenUnlocked = () => {
+      if (cancelled || jumpState.userMoved) return;
+      const root = document.documentElement;
+      const locked =
+        root.hasAttribute('data-scroll-locked') ||
+        root.hasAttribute('data-scroll-restoring');
+      if (locked && attempt < 24) {
+        attempt += 1;
+        rafId = window.requestAnimationFrame(tryScrollWhenUnlocked);
+        return;
       }
+
+      alignToAyah(true);
+      timers.push(window.setTimeout(() => alignToAyah(false), 180));
+      timers.push(window.setTimeout(() => alignToAyah(false), 480));
+    };
+
+    rafId = window.requestAnimationFrame(tryScrollWhenUnlocked);
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+      timers.forEach((id) => window.clearTimeout(id));
+      window.removeEventListener('touchstart', markUserMoved);
+      window.removeEventListener('wheel', markUserMoved);
+    };
+  }, [surah.id, highlightedAyah, ayahJumpSeq]);
+
+  useEffect(() => {
+    const jump = lastAyahJumpRef.current;
+    if (
+      !jump ||
+      jump.userMoved ||
+      jump.surahId !== surah.id ||
+      highlightedAyah == null ||
+      jump.ayah !== highlightedAyah ||
+      Date.now() - jump.at > 2000
+    ) {
+      return;
     }
-  }, [surah.id, highlightedAyah]);
+    const root = document.documentElement;
+    if (
+      root.hasAttribute('data-scroll-locked') ||
+      root.hasAttribute('data-scroll-restoring')
+    ) {
+      return;
+    }
+    const el = document.getElementById(`ayah-${surah.id}-${highlightedAyah}`);
+    if (!el) return;
+    scrollElementStartIntoReadingZone(el, {
+      topClearance: 102,
+      bottomClearance: 116,
+      preferredRatio: 0.28,
+      behavior: 'auto',
+    });
+  }, [qcfLoadedTick, remoteMaps, surah.id, highlightedAyah]);
 
   useEffect(() => {
     if (
