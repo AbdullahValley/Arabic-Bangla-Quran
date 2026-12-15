@@ -532,7 +532,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
           }}
           placeholder="সূরা বা আয়াত খুঁজুন..."
           aria-label="সূরা বা আয়াত খুঁজুন"
-          className={`w-full rounded-md border py-1.5 pl-8 text-xs outline-none transition-colors focus:ring-1 sm:text-sm ${
+          className={`font-book-serif w-full rounded-md border py-1.5 pl-8 text-xs outline-none transition-colors focus:ring-1 sm:text-sm ${
             query ? 'pr-14' : 'pr-9'
           } ${
             theme === 'dark'
@@ -579,7 +579,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
 
       {isResultsVisible && (
         <div
-          className={`toc-scroll fixed inset-x-3 top-[96px] z-50 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-lg border p-4 shadow-2xl sm:inset-x-auto sm:top-[58px] sm:left-1/2 sm:max-h-[calc(100vh-4.5rem)] sm:w-[min(92vw,720px)] sm:-translate-x-1/2 sm:p-5 ${popoverSurface}`}
+          className={`toc-scroll font-book-serif fixed inset-x-3 top-[58px] z-50 max-h-[calc(100vh-4.5rem)] overflow-y-auto rounded-lg border p-4 shadow-2xl sm:inset-x-auto sm:top-[58px] sm:left-1/2 sm:w-[min(92vw,720px)] sm:-translate-x-1/2 sm:p-5 ${popoverSurface}`}
         >
           {/* Active Voice Search Banner / Language Selector */}
           {(isListening || voiceError) && (
@@ -692,7 +692,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
                               {item.query}
                             </span>
                             {item.label && (
-                              <span className={`truncate text-[11px] ${mutedClass}`}>
+                              <span className={`truncate text-xs ${mutedClass}`}>
                                 · {item.label}
                               </span>
                             )}
@@ -762,12 +762,12 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
                             >
                               {ex.query}
                             </span>
-                            <span className={`text-[11px] ${mutedClass}`}>
+                            <span className={`text-xs ${mutedClass}`}>
                               ({ex.methodBn})
                             </span>
                           </div>
                           <div
-                            className={`mt-0.5 truncate text-[11px] font-medium ${accentTextClass}`}
+                            className={`mt-0.5 truncate text-xs font-medium ${accentTextClass}`}
                           >
                             → {ex.destinationBn}
                           </div>

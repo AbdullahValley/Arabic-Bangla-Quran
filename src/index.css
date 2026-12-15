@@ -65,10 +65,32 @@
   font-family: var(--font-quran-active);
 }
 
+/* Clean, legible selection highlight for Arabic Quran text (especially COLRv1 Madina Mushaf) */
+.quran-text::selection,
+.quran-text *::selection {
+  background-color: #d6eadf;
+  color: inherit;
+}
+
+.dark .quran-text::selection,
+.dark .quran-text *::selection {
+  background-color: #1b4d3e;
+  color: inherit;
+}
+
 /* Subtle custom scrollbar & scroll-chaining containment for modals, drawers & lists */
 .toc-scroll {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 [role="dialog"] {

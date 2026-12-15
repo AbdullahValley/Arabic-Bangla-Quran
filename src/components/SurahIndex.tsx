@@ -17,6 +17,7 @@ interface SurahIndexProps {
   onSelectSurah: (surahId: number, ayahNumber?: number) => void;
   onOpenPdfModal: () => void;
   theme: ThemeMode;
+  sidebarOpen?: boolean;
 }
 
 export const SurahIndex: React.FC<SurahIndexProps> = ({
@@ -25,6 +26,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
   onSelectSurah,
   onOpenPdfModal,
   theme,
+  sidebarOpen = false,
 }) => {
   const [filterType, setFilterType] = useState<'all' | 'মাক্কী' | 'মাদানী'>(
     'all'
@@ -95,7 +97,9 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
 
   return (
     <section
-      className={`mx-auto w-full max-w-4xl rounded border px-5 py-8 transition-colors sm:px-10 sm:py-12 ${pageBg}`}
+      className={`mx-auto w-full rounded border px-5 py-8 transition-colors sm:px-10 sm:py-12 lg:px-14 ${
+        sidebarOpen ? 'max-w-5xl lg:max-w-none' : 'max-w-none'
+      } ${pageBg}`}
     >
       {/* Editorial Book Frontispiece */}
       <div className={`border-b pb-8 text-center ${borderClass}`}>
@@ -109,7 +113,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
           তাদাব্বুর
         </h1>
         <p className={`font-book-serif mt-2 text-sm sm:text-base ${mutedClass}`}>
-          আরবি গ্রামার · কুরআন তিলাওয়াত · বাংলা সংক্ষিপ্ত ব্যাখ্যা
+          আরবি গ্রামার · কুরআন তিলাওয়াত · স্পেশাল অনুবাদ (বাংলা, ইংরেজি, আরবি)
         </p>
 
         {/* Primary Action Strip */}
@@ -138,7 +142,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
             className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition-colors ${borderClass} ${cardHover}`}
           >
             <Download className="h-4 w-4" />
-            <span>PDF বই ডাউনলোড</span>
+            <span>পছন্দমতো কুরআন PDF সংগ্রহ করুন</span>
           </button>
         </div>
       </div>
@@ -211,7 +215,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
 
       {/* Matching Surahs Grid */}
       {visibleSurahs.length > 0 && (
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visibleSurahs.map((surah) => {
             const extra = trimmedQuery ? getSurahExtraInfo(surah.id) : undefined;
             return (

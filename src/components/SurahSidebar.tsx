@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bookmark, Search, X } from 'lucide-react';
-import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import type {
   ActiveView,
   BookmarkItem,
@@ -44,20 +44,22 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
   headerVisible,
 }) => {
   const [query, setQuery] = useState('');
-  const [isMobileViewport, setIsMobileViewport] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 1024 : false
+  const [isTabletDrawerViewport, setIsTabletDrawerViewport] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.innerWidth >= 640 && window.innerWidth < 1024
+      : false
   );
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(max-width: 1023px)');
-    const sync = () => setIsMobileViewport(mq.matches);
+    const mq = window.matchMedia('(min-width: 640px) and (max-width: 1023px)');
+    const sync = () => setIsTabletDrawerViewport(mq.matches);
     sync();
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
   }, []);
 
-  useBodyScrollLock(open && isMobileViewport);
+  useModalBackHandler(open && isTabletDrawerViewport, onCloseMobile);
 
   const filteredSurahs = useMemo(() => {
     const q = query.trim();
@@ -115,17 +117,17 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
 
   return (
     <>
-      {/* Mobile backdrop */}
+      {/* Tablet drawer backdrop */}
       <div
-        className="no-print fixed inset-0 z-30 bg-black/40 lg:hidden"
+        className="no-print fixed inset-0 z-30 hidden bg-black/40 sm:block lg:hidden"
         onClick={onCloseMobile}
       />
 
       <aside
         data-scroll-lock-container="true"
-        className={`no-print fixed top-0 left-0 z-30 flex h-screen w-[300px] shrink-0 flex-col border-r transition-[background-color,border-color,padding,top,height] duration-300 lg:sticky lg:pt-0 ${
+        className={`no-print fixed top-0 left-0 z-30 hidden h-screen w-[300px] shrink-0 flex-col border-r transition-[background-color,border-color,padding,top,height] duration-300 sm:flex lg:sticky lg:pt-0 ${
           headerVisible
-            ? 'pt-[88px] sm:pt-14 lg:top-14 lg:h-[calc(100vh-3.5rem)]'
+            ? 'pt-14 lg:top-14 lg:h-[calc(100vh-3.5rem)]'
             : 'pt-0 lg:top-0 lg:h-screen'
         } ${bgClass}`}
       >
@@ -192,7 +194,7 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
             </div>
 
             {/* Surah List & Ayah Matches */}
-            <div className="toc-scroll flex-1 overflow-y-auto px-2 py-2">
+            <div className="toc-scroll flex-1 overflow-y-auto px-2 py-2 pb-16 sm:pb-2">
               {filteredSurahs.length > 0 && (
                 <div className="space-y-0.5">
                   {filteredSurahs.map((surah) => {
@@ -321,7 +323,7 @@ export const SurahSidebar: React.FC<SurahSidebarProps> = ({
             </div>
           </>
         ) : (
-          <div className="toc-scroll flex-1 overflow-y-auto p-3">
+          <div className="toc-scroll flex-1 overflow-y-auto p-3 pb-16 sm:pb-3">
             {bookmarks.length === 0 ? (
               <div className={`py-12 text-center text-xs ${mutedClass}`}>
                 <Bookmark className="mx-auto mb-2 h-6 w-6 opacity-50" />

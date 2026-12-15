@@ -30,6 +30,7 @@ interface AudioMiniPlayerProps {
   onSeekRatio: (ratio: number) => void;
   onOpenController: () => void;
   onStop: () => void;
+  bottomNavVisible?: boolean;
 }
 
 export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
@@ -52,6 +53,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
   onSeekRatio,
   onOpenController,
   onStop,
+  bottomNavVisible = true,
 }) => {
   const [liveProgress, setLiveProgress] = useState(progress);
 
@@ -86,7 +88,9 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
 
   return (
     <div
-      className={`font-book-serif no-print fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur-md transition-transform ${surface}`}
+      className={`font-book-serif no-print fixed inset-x-0 z-40 border-t backdrop-blur-md transition-[bottom,transform] duration-300 ease-out sm:bottom-0 ${
+        bottomNavVisible ? 'bottom-14' : 'bottom-0'
+      } ${surface}`}
     >
       {/* Interactive scrubbable progress bar */}
       <div

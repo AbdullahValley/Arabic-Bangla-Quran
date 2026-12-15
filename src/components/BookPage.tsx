@@ -65,6 +65,7 @@ import { TajweedSegments } from './TajweedArabicText';
 interface BookPageProps {
   surah: MergedSurah;
   totalSurahs: number;
+  sidebarOpen?: boolean;
   readingLayout: ReadingLayout;
   fontSize: number;
   arabicFontSize: number;
@@ -134,6 +135,7 @@ function buildRemoteMapForSurah(
 export const BookPage: React.FC<BookPageProps> = ({
   surah,
   totalSurahs,
+  sidebarOpen = false,
   readingLayout,
   fontSize,
   arabicFontSize,
@@ -606,7 +608,9 @@ export const BookPage: React.FC<BookPageProps> = ({
     <article
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className={`relative mx-auto w-full max-w-[740px] overflow-hidden rounded border transition-colors ${pageSurface}`}
+      className={`relative mx-auto w-full overflow-hidden rounded border transition-colors ${
+        sidebarOpen ? 'max-w-[960px] lg:max-w-none' : 'max-w-none'
+      } ${pageSurface}`}
     >
       {/* Thin Surah Progress Strip */}
       <div
@@ -622,7 +626,7 @@ export const BookPage: React.FC<BookPageProps> = ({
         />
       </div>
 
-      <div className="px-5 py-7 sm:px-11 sm:py-10">
+      <div className="px-5 py-7 sm:px-10 sm:py-10 lg:px-14">
         {/* Book Running Header */}
         <div
           className={`font-book-serif flex items-center justify-between border-b pb-3 text-sm print:text-black ${borderClass} ${
@@ -1598,6 +1602,26 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
           });
         }
 
+        if (
+          !isPartAudioActive &&
+          qcfAyah.pages.length === 1 &&
+          qcfWords.length > 0
+        ) {
+          const singlePage = qcfAyah.pages[0];
+          return (
+            <span
+              style={
+                {
+                  fontFamily: `'${getQcfV4FontFamily(singlePage)}', var(--font-quran-active)`,
+                  fontPalette: getQcfV4PaletteName(singlePage, basePaletteMode),
+                } as React.CSSProperties
+              }
+            >
+              {qcfWords.map((w) => w.code).join(' ')}
+            </span>
+          );
+        }
+
         return qcfWords.map((qWord, qIdx) => {
           const isAudioWordActive =
             activeQcfIdx !== null && activeQcfIdx === qIdx;
@@ -1771,6 +1795,12 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
     };
 
     const isTilawat = interactionMode === 'tilawat';
+    const qcfWrapperStyle =
+      useQcf && qcfAyah && qcfAyah.pages.length > 0
+        ? ({
+            fontFamily: `'${getQcfV4FontFamily(qcfAyah.pages[0])}', var(--font-quran-active)`,
+          } as React.CSSProperties)
+        : undefined;
 
     return (
       <>
@@ -1802,9 +1832,11 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
             isTilawat ? 'ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন' : undefined
           }
           className={wrapperClassName}
+          style={qcfWrapperStyle}
         >
           {renderInnerContent()}
-        </span>{' '}
+        </span>
+        <span className="select-none">{' '}</span>
         <button
           type="button"
           onClick={(e) => {

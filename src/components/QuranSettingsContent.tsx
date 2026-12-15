@@ -1,0 +1,554 @@
+import React, { useState } from 'react';
+import {
+  Bookmark,
+  BookOpen,
+  BookX,
+  Check,
+  ChevronDown,
+  Download,
+  Eye,
+  EyeOff,
+  FileText,
+  Minus,
+  Moon,
+  Plus,
+  Sun,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { RECITERS, type ReciterId } from '../types/audio';
+import {
+  ARABIC_FONT_OPTIONS,
+  INLINE_TRANSLATION_OPTIONS,
+  TAFSIR_LANGUAGES,
+  type ArabicFontId,
+  type ReadingLayout,
+  type TafsirLanguage,
+  type ThemeMode,
+  type TranslationLanguage,
+} from '../types/quran';
+import { DraggableTranslationCheckboxes } from './DraggableTranslationCheckboxes';
+import { TajweedIcon } from './TajweedIcon';
+
+export interface QuranSettingsContentProps {
+  theme: ThemeMode;
+  onChangeTheme: (theme: ThemeMode) => void;
+  fontSize: number;
+  onChangeFontSize: (size: number) => void;
+  arabicFontSize: number;
+  onChangeArabicFontSize: (size: number) => void;
+  showArabic: boolean;
+  onToggleArabic: () => void;
+  tajweedEnabled: boolean;
+  onToggleTajweed: () => void;
+  selectedTranslations: TranslationLanguage[];
+  translationOrder: TranslationLanguage[];
+  onToggleTranslationLanguage: (lang: TranslationLanguage) => void;
+  onReorderTranslations: (nextOrder: TranslationLanguage[]) => void;
+  readingLayout: ReadingLayout;
+  onChangeLayout: (layout: ReadingLayout) => void;
+  reciterId: ReciterId;
+  onChangeReciter: (reciterId: ReciterId) => void;
+  arabicFont: ArabicFontId;
+  onChangeArabicFont: (font: ArabicFontId) => void;
+  tafsirLanguage: TafsirLanguage;
+  onChangeTafsirLanguage: (lang: TafsirLanguage) => void;
+  showBookmarks?: boolean;
+  bookmarkCount?: number;
+  onOpenBookmarks?: () => void;
+  showPdfDownload?: boolean;
+  onOpenPdfModal?: () => void;
+  canDownload?: boolean;
+  onAfterAction?: () => void;
+  compactButtons?: boolean;
+}
+
+function getTranslationButtonLabel(
+  selected: TranslationLanguage[],
+  translationOrder: TranslationLanguage[]
+): string {
+  const ordered = translationOrder
+    .filter((id) => selected.includes(id))
+    .map((id) => INLINE_TRANSLATION_OPTIONS.find((o) => o.id === id))
+    .filter((o): o is (typeof INLINE_TRANSLATION_OPTIONS)[number] => Boolean(o));
+  if (ordered.length === 0) return 'সব অনুবাদ বন্ধ';
+  if (ordered.length === 1) return `${ordered[0].labelBn} অনুবাদ চালু`;
+  if (ordered.length === 2) {
+    return `${ordered[0].labelBn}, ${ordered[1].labelBn} চালু`;
+  }
+  return ordered.map((o) => o.labelBn).join(', ');
+}
+
+export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
+  theme,
+  onChangeTheme,
+  fontSize,
+  onChangeFontSize,
+  arabicFontSize,
+  onChangeArabicFontSize,
+  showArabic,
+  onToggleArabic,
+  tajweedEnabled,
+  onToggleTajweed,
+  selectedTranslations,
+  translationOrder,
+  onToggleTranslationLanguage,
+  onReorderTranslations,
+  readingLayout,
+  onChangeLayout,
+  reciterId,
+  onChangeReciter,
+  arabicFont,
+  onChangeArabicFont,
+  tafsirLanguage,
+  onChangeTafsirLanguage,
+  showBookmarks = false,
+  bookmarkCount = 0,
+  onOpenBookmarks,
+  showPdfDownload = false,
+  onOpenPdfModal,
+  canDownload = true,
+  onAfterAction,
+  compactButtons = false,
+}) => {
+  const [translationMenuOpen, setTranslationMenuOpen] = useState(false);
+  const [tafsirMenuOpen, setTafsirMenuOpen] = useState(false);
+
+  const translationButtonLabel = getTranslationButtonLabel(
+    selectedTranslations,
+    translationOrder
+  );
+  const isTranslationEnabled = selectedTranslations.length > 0;
+  const activeTafsirLabel =
+    TAFSIR_LANGUAGES.find((opt) => opt.id === tafsirLanguage)?.labelBn ?? 'বাংলা';
+
+  const mutedClass =
+    theme === 'paper'
+      ? 'text-[#6B6257]'
+      : theme === 'white'
+        ? 'text-neutral-500'
+        : 'text-[#A39A8C]';
+
+  const btnBorderClass =
+    theme === 'paper'
+      ? 'border-[#DFD5C3] hover:bg-[#EFE8D8]'
+      : theme === 'white'
+        ? 'border-neutral-200 hover:bg-neutral-100'
+        : 'border-[#2D2823] hover:bg-[#24201C]';
+
+  const gridBtnPad = compactButtons ? 'px-1.5 py-1.5' : 'px-2 py-1.5';
+
+  return (
+    <>
+      {showBookmarks && onOpenBookmarks && (
+        <div className="mb-4">
+          <button
+            type="button"
+            onClick={() => {
+              onOpenBookmarks();
+              onAfterAction?.();
+            }}
+            className={`font-book-serif flex w-full items-center justify-center gap-1.5 rounded border py-2 text-xs font-medium transition-colors ${btnBorderClass}`}
+          >
+            <Bookmark className="h-3.5 w-3.5" />
+            <span>সংরক্ষিত ({bookmarkCount})</span>
+          </button>
+        </div>
+      )}
+
+      {/* Arabic / Translation & Tafsir Language Visibility */}
+      <div className="mb-4">
+        <div className="grid grid-cols-[0.82fr_1.18fr] gap-2">
+          <button
+            type="button"
+            onClick={onToggleArabic}
+            aria-pressed={showArabic}
+            className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${
+              showArabic
+                ? theme === 'dark'
+                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                  : 'border-[#14532D] bg-[#14532D] text-white'
+                : btnBorderClass
+            }`}
+          >
+            {showArabic ? (
+              <Eye className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <EyeOff className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span>মূল আরবি {showArabic ? 'চালু' : 'বন্ধ'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTranslationMenuOpen((prev) => !prev);
+              setTafsirMenuOpen(false);
+            }}
+            aria-expanded={translationMenuOpen}
+            aria-pressed={isTranslationEnabled}
+            className={`inline-flex min-w-0 items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${
+              isTranslationEnabled
+                ? theme === 'dark'
+                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                  : 'border-[#14532D] bg-[#14532D] text-white'
+                : btnBorderClass
+            }`}
+          >
+            {isTranslationEnabled ? (
+              <Eye className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <EyeOff className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span className="truncate">{translationButtonLabel}</span>
+            <ChevronDown
+              className={`h-3 w-3 shrink-0 transition-transform ${
+                translationMenuOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+        </div>
+        {translationMenuOpen && (
+          <DraggableTranslationCheckboxes
+            translationOrder={translationOrder}
+            selectedTranslations={selectedTranslations}
+            onToggleTranslationLanguage={onToggleTranslationLanguage}
+            onReorderTranslations={onReorderTranslations}
+            theme={theme}
+          />
+        )}
+        <div className="mt-2 grid grid-cols-[0.82fr_1.18fr] gap-2">
+          <button
+            type="button"
+            onClick={onToggleTajweed}
+            aria-pressed={tajweedEnabled}
+            className={`inline-flex items-center justify-center gap-1.5 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${
+              tajweedEnabled
+                ? theme === 'dark'
+                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                  : 'border-[#14532D] bg-[#14532D] text-white'
+                : btnBorderClass
+            }`}
+          >
+            <TajweedIcon active={tajweedEnabled} theme={theme} />
+            <span>{tajweedEnabled ? 'তাজউইদ রং চালু' : 'তাজউইদ রং বন্ধ'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTafsirMenuOpen((prev) => !prev);
+              setTranslationMenuOpen(false);
+            }}
+            aria-expanded={tafsirMenuOpen}
+            className={`inline-flex min-w-0 items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
+          >
+            <span className="truncate">আয়াত নম্বরে: {activeTafsirLabel}</span>
+            <ChevronDown
+              className={`h-3 w-3 shrink-0 transition-transform ${
+                tafsirMenuOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+        </div>
+        {tafsirMenuOpen && (
+          <div
+            role="menu"
+            aria-label="আয়াত নম্বরে ক্লিকে অনুবাদ"
+            className={`mt-2 rounded-md border p-1.5 ${
+              theme === 'dark'
+                ? 'border-[#2D2823] bg-[#141210]'
+                : theme === 'white'
+                  ? 'border-neutral-200 bg-neutral-50'
+                  : 'border-[#E2D8C5] bg-[#F4EFE3]'
+            }`}
+          >
+            <div
+              className={`mb-1.5 border-b px-1.5 pb-1 text-center text-[11px] font-medium ${mutedClass} ${
+                theme === 'dark'
+                  ? 'border-[#2D2823]'
+                  : theme === 'white'
+                    ? 'border-neutral-200'
+                    : 'border-[#DFD5C3]'
+              }`}
+            >
+              আয়াত নম্বরে ক্লিকে অনুবাদ
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {TAFSIR_LANGUAGES.map((opt) => {
+                const active = tafsirLanguage === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    onClick={() => {
+                      onChangeTafsirLanguage(opt.id);
+                      setTafsirMenuOpen(false);
+                    }}
+                    className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                      active
+                        ? theme === 'dark'
+                          ? 'border-emerald-500 bg-emerald-950/80 text-emerald-200'
+                          : 'border-[#14532D] bg-[#14532D] text-white'
+                        : theme === 'dark'
+                          ? 'border-[#2D2823] hover:bg-[#24201C]'
+                          : theme === 'white'
+                            ? 'border-neutral-200 hover:bg-neutral-200/70'
+                            : 'border-[#DFD5C3] hover:bg-[#EAE1CE]'
+                    }`}
+                  >
+                    {active && <Check className="h-3 w-3 shrink-0" />}
+                    <span>{opt.labelBn}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Reading Layout */}
+      <div className="mb-4">
+        <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
+          আমার পড়ার ধরন
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              onChangeLayout(readingLayout === 'book' ? 'read' : 'book')
+            }
+            aria-pressed={readingLayout === 'book'}
+            className={`inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              readingLayout === 'book'
+                ? theme === 'dark'
+                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                  : 'border-[#14532D] bg-[#14532D] text-white'
+                : btnBorderClass
+            }`}
+          >
+            {readingLayout === 'book' ? (
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <BookX className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span>{readingLayout === 'book' ? 'গ্রামার চালু' : 'গ্রামার বন্ধ'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onChangeLayout(readingLayout === 'verse' ? 'read' : 'verse')
+            }
+            aria-pressed={readingLayout === 'verse'}
+            className={`inline-flex items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              readingLayout === 'verse'
+                ? theme === 'dark'
+                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                  : 'border-[#14532D] bg-[#14532D] text-white'
+                : btnBorderClass
+            }`}
+          >
+            {readingLayout === 'verse' ? (
+              <Volume2 className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span>{readingLayout === 'verse' ? 'তিলাওয়াত চালু' : 'তিলাওয়াত বন্ধ'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Default Reciter (আমার প্রিয় ক্বারী) */}
+      <div className="mb-4">
+        <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
+          আমার প্রিয় ক্বারী
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {RECITERS.map((r) => {
+            const active = reciterId === r.id;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => onChangeReciter(r.id)}
+                aria-pressed={active}
+                className={`inline-flex items-center justify-center rounded border text-center text-[11px] leading-snug font-medium transition-colors ${gridBtnPad} ${
+                  active
+                    ? theme === 'dark'
+                      ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                      : 'border-[#14532D] bg-[#14532D] text-white'
+                    : btnBorderClass
+                }`}
+              >
+                <span>{r.shortNameBn}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Preferred Arabic Font (আমার প্রিয় আরবি ফন্ট) */}
+      <div className="mb-4">
+        <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
+          আমার প্রিয় আরবি ফন্ট
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {ARABIC_FONT_OPTIONS.map((opt) => {
+            const active = arabicFont === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onChangeArabicFont(opt.id)}
+                aria-pressed={active}
+                title={opt.descriptionBn}
+                className={`inline-flex items-center justify-center rounded border text-center text-[11px] leading-snug font-medium transition-colors ${gridBtnPad} ${
+                  active
+                    ? theme === 'dark'
+                      ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                      : 'border-[#14532D] bg-[#14532D] text-white'
+                    : btnBorderClass
+                }`}
+              >
+                <span>{opt.labelBn}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Arabic Font Size */}
+      <div className="mb-4">
+        <div className="mb-2 flex items-center justify-between">
+          <span className={`text-xs font-medium ${mutedClass}`}>
+            মূল আরবি লেখার আকার
+          </span>
+          <span className="text-xs font-semibold tabular-nums">
+            {arabicFontSize}px
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              onChangeArabicFontSize(Math.max(20, arabicFontSize - 2))
+            }
+            aria-label="মূল আরবি লেখার আকার ছোট করুন"
+            className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
+          >
+            <Minus className="h-3.5 w-3.5" /> ছোট
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onChangeArabicFontSize(Math.min(60, arabicFontSize + 2))
+            }
+            aria-label="মূল আরবি লেখার আকার বড় করুন"
+            className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
+          >
+            <Plus className="h-3.5 w-3.5" /> বড়
+          </button>
+        </div>
+      </div>
+
+      {/* Translation Font Size */}
+      <div className="mb-4">
+        <div className="mb-2 flex items-center justify-between">
+          <span className={`text-xs font-medium ${mutedClass}`}>
+            অনুবাদের ভাষা লেখার আকার
+          </span>
+          <span className="text-xs font-semibold tabular-nums">{fontSize}px</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onChangeFontSize(Math.max(15, fontSize - 1))}
+            aria-label="অনুবাদের ভাষা লেখার আকার ছোট করুন"
+            className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
+          >
+            <Minus className="h-3.5 w-3.5" /> ছোট
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeFontSize(Math.min(40, fontSize + 1))}
+            aria-label="অনুবাদের ভাষা লেখার আকার বড় করুন"
+            className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
+          >
+            <Plus className="h-3.5 w-3.5" /> বড়
+          </button>
+        </div>
+      </div>
+
+      {/* Theme */}
+      <div className={showPdfDownload ? 'mb-4' : 'mb-1'}>
+        <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
+          আমার পৃষ্ঠার রঙ
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={() => onChangeTheme('paper')}
+            className={`inline-flex items-center justify-center gap-1 rounded border py-1.5 text-xs font-medium transition-colors ${
+              theme === 'paper'
+                ? 'border-[#855E22] bg-[#F3E9D2] text-[#1C1917]'
+                : btnBorderClass
+            }`}
+          >
+            <FileText className="h-3 w-3" /> কাগজ
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeTheme('white')}
+            className={`inline-flex items-center justify-center gap-1 rounded border py-1.5 text-xs font-medium transition-colors ${
+              theme === 'white'
+                ? 'border-neutral-900 bg-neutral-100 text-neutral-950'
+                : btnBorderClass
+            }`}
+          >
+            <Sun className="h-3 w-3" /> সাদা
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeTheme('dark')}
+            className={`inline-flex items-center justify-center gap-1 rounded border py-1.5 text-xs font-medium transition-colors ${
+              theme === 'dark'
+                ? 'border-emerald-500 bg-[#2A2621] text-[#EAE4D7]'
+                : btnBorderClass
+            }`}
+          >
+            <Moon className="h-3 w-3" /> রাত
+          </button>
+        </div>
+      </div>
+
+      {showPdfDownload && onOpenPdfModal && (
+        <div
+          className={`grid grid-cols-1 gap-2 border-t pt-3 ${
+            theme === 'dark'
+              ? 'border-[#2D2823]'
+              : theme === 'white'
+                ? 'border-neutral-200'
+                : 'border-[#E2D8C5]'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onOpenPdfModal();
+              onAfterAction?.();
+            }}
+            disabled={!canDownload}
+            className={`flex w-full items-center justify-center gap-1.5 rounded py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              theme === 'dark'
+                ? 'bg-emerald-600 text-white hover:bg-emerald-500'
+                : 'bg-[#14532D] text-white hover:bg-[#166534]'
+            }`}
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>পছন্দমতো কুরআন PDF সংগ্রহ করুন</span>
+          </button>
+        </div>
+      )}
+    </>
+  );
+};

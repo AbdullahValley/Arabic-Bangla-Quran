@@ -120,6 +120,17 @@ export interface BookmarkItem {
   savedAt: number;
 }
 
+export interface LastReadAyahItem {
+  surahId: number;
+  ayahNumber: number;
+  updatedAt: number;
+}
+
+export interface FavoriteAyahItem {
+  surahId: number;
+  ayahNumber: number;
+}
+
 export interface SearchMatch {
   suraId: number;
   surahName: string;

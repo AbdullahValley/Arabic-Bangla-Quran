@@ -3,11 +3,15 @@ import { AudioControllerModal } from './components/AudioControllerModal';
 import { AudioMiniPlayer } from './components/AudioMiniPlayer';
 import { BookPage } from './components/BookPage';
 import { ExitConfirmModal } from './components/ExitConfirmModal';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { MobileIndexView } from './components/MobileIndexView';
+import { MobileSettingsDrawer } from './components/MobileSettingsDrawer';
 import { PdfCouponModal } from './components/PdfCouponModal';
 import { PdfExportModal } from './components/PdfExportModal';
 import { SurahIndex } from './components/SurahIndex';
 import { SurahSidebar } from './components/SurahSidebar';
 import { TopBar } from './components/TopBar';
+import { useAutoScroll } from './hooks/useAutoScroll';
 import { useExitConfirmationGuard } from './hooks/useModalBackHandler';
 import { useQuranAudio } from './hooks/useQuranAudio';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
@@ -19,6 +23,8 @@ import {
   type ArabicFontId,
   type ArabicWordTarget,
   type BookmarkItem,
+  type FavoriteAyahItem,
+  type LastReadAyahItem,
   type MergedSurah,
   type ReadingLayout,
   type TafsirLanguage,
@@ -30,6 +36,13 @@ import {
   markAudioNavScroll,
   scrollElementStartIntoReadingZone,
 } from './utils/audioScroll';
+import {
+  loadFavoriteAyahs,
+  loadLastReadAyahs,
+  saveFavoriteAyahs,
+  saveLastReadAyahs,
+  upsertLastReadAyah,
+} from './utils/mobileReadingLists';
 import { markPdfCouponUsed } from './utils/pdfCoupons';
 import { loadDefaultMergedQuran } from './utils/quranMerge';
 
@@ -103,6 +116,7 @@ export default function App() {
   const [pdfCouponModalOpen, setPdfCouponModalOpen] = useState(false);
   const [verifiedPdfCoupon, setVerifiedPdfCoupon] = useState<string | null>(null);
   const [audioModalOpen, setAudioModalOpen] = useState(false);
+  const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [grammarTarget, setGrammarTarget] = useState<ArabicWordTarget | null>(null);
   const grammarTargetRef = useRef<ArabicWordTarget | null>(null);
@@ -264,6 +278,20 @@ export default function App() {
     }
   });
 
+  const [lastReadAyahs, setLastReadAyahs] = useState<LastReadAyahItem[]>(() =>
+    loadLastReadAyahs(currentSurahId)
+  );
+  const [favoriteAyahs, setFavoriteAyahs] = useState<FavoriteAyahItem[]>(() =>
+    loadFavoriteAyahs()
+  );
+
+  const recordLastReadAyah = useCallback(
+    (surahId: number, ayahNumber: number) => {
+      setLastReadAyahs((prev) => upsertLastReadAyah(prev, surahId, ayahNumber));
+    },
+    []
+  );
+
   const loadDefaultData = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -409,6 +437,14 @@ export default function App() {
     localStorage.setItem(STORAGE_BOOKMARKS, JSON.stringify(bookmarks));
   }, [bookmarks]);
 
+  useEffect(() => {
+    saveLastReadAyahs(lastReadAyahs);
+  }, [lastReadAyahs]);
+
+  useEffect(() => {
+    saveFavoriteAyahs(favoriteAyahs);
+  }, [favoriteAyahs]);
+
   const currentSurah = useMemo(
     () => surahs.find((s) => s.id === currentSurahId) ?? surahs[0] ?? null,
     [surahs, currentSurahId]
@@ -500,17 +536,36 @@ export default function App() {
   const handleSelectSurah = useCallback(
     (surahId: number, ayahNumber?: number) => {
       setHeaderVisible(true);
+      setMobileSettingsOpen(false);
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setSidebarOpen(false);
+      }
       if (grammarTargetRef.current) {
         handleCloseGrammarTarget();
       }
       setCurrentSurahId(surahId);
       setActiveView('reader');
       setHighlightedAyah(ayahNumber ?? null);
-      if (ayahNumber == null) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+      recordLastReadAyah(surahId, ayahNumber ?? 1);
+
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          if (ayahNumber != null) {
+            const el = document.getElementById(`ayah-${surahId}-${ayahNumber}`);
+            if (el) {
+              scrollElementStartIntoReadingZone(el, {
+                topClearance: 102,
+                bottomClearance: 116,
+                preferredRatio: 0.28,
+              });
+            }
+          } else {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        });
+      });
     },
-    [handleCloseGrammarTarget]
+    [handleCloseGrammarTarget, recordLastReadAyah]
   );
 
   currentSurahIdRef.current = currentSurahId;
@@ -570,6 +625,71 @@ export default function App() {
     },
   });
 
+  useEffect(() => {
+    if (audio.activeTarget) {
+      recordLastReadAyah(audio.activeTarget.surahId, audio.activeTarget.ayah);
+    }
+  }, [audio.activeTarget, recordLastReadAyah]);
+
+  // Track visible ayah while scrolling/reading in BookPage to update Last Read (max 5)
+  useEffect(() => {
+    if (loading || activeView !== 'reader') return;
+    let timerId: number | null = null;
+
+    const captureVisibleAyah = () => {
+      if (
+        document.documentElement.hasAttribute('data-scroll-locked') ||
+        window.scrollY < 40
+      ) {
+        return;
+      }
+      const prefix = `ayah-${currentSurahId}-`;
+      const elements = document.querySelectorAll<HTMLElement>(
+        `[id^="${prefix}"]`
+      );
+      const zoneTop = 64;
+      const zoneLimit = window.innerHeight * 0.45;
+      for (const el of elements) {
+        const rect = el.getBoundingClientRect();
+        if (rect.bottom >= zoneTop && rect.top <= zoneLimit) {
+          const ayahNum = Number(el.id.slice(prefix.length));
+          if (Number.isInteger(ayahNum) && ayahNum >= 1) {
+            recordLastReadAyah(currentSurahId, ayahNum);
+          }
+          break;
+        }
+      }
+    };
+
+    const handleScrollTrack = () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+      timerId = window.setTimeout(captureVisibleAyah, 700);
+    };
+
+    window.addEventListener('scroll', handleScrollTrack, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScrollTrack);
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [loading, activeView, currentSurahId, recordLastReadAyah]);
+
+  const autoScrollPausedByOverlay =
+    mobileSettingsOpen ||
+    audioModalOpen ||
+    pdfCouponModalOpen ||
+    pdfModalOpen ||
+    exitConfirmOpen ||
+    Boolean(grammarTarget) ||
+    (sidebarOpen && typeof window !== 'undefined' && window.innerWidth < 1024);
+
+  const autoScroll = useAutoScroll({
+    pausedByOverlay: autoScrollPausedByOverlay,
+    onReachEnd: () => {
+      setNotice('পৃষ্ঠার শেষ প্রান্তে পৌঁছে গেছে।');
+      setTimeout(() => setNotice(null), 2500);
+    },
+  });
+
   // Keyboard Left/Right Arrow navigation between Surahs
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -600,6 +720,7 @@ export default function App() {
       displayNumber: string,
       text: string
     ) => {
+      recordLastReadAyah(surah.id, ayahNumber);
       setBookmarks((prev) => {
         const exists = prev.some(
           (b) => b.suraId === surah.id && b.ayah === ayahNumber
@@ -651,6 +772,9 @@ export default function App() {
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         onGoIndex={() => {
           setHeaderVisible(true);
+          if (window.innerWidth < 1024) {
+            setSidebarOpen(false);
+          }
           setActiveView('index');
         }}
         theme={theme}
@@ -684,6 +808,7 @@ export default function App() {
         bookmarkCount={bookmarks.length}
         headerVisible={headerVisible}
         onOpenBookmarks={() => {
+          setMobileSettingsOpen(false);
           if (sidebarOpen && sidebarTab === 'bookmarks') {
             setSidebarOpen(false);
           } else {
@@ -697,7 +822,13 @@ export default function App() {
         <div
           role="status"
           className={`no-print fixed right-4 z-50 rounded-md border px-4 py-2.5 text-xs font-medium shadow-lg sm:text-sm ${
-            audio.isMiniPlayerVisible ? 'bottom-20' : 'bottom-4'
+            audio.isMiniPlayerVisible
+              ? headerVisible || mobileSettingsOpen || audioModalOpen || autoScroll.isOpen
+                ? 'bottom-36 sm:bottom-20'
+                : 'bottom-20 sm:bottom-20'
+              : headerVisible || mobileSettingsOpen || audioModalOpen || autoScroll.isOpen
+                ? 'bottom-[72px] sm:bottom-4'
+                : 'bottom-4'
           } ${
             theme === 'dark'
               ? 'border-[#332E29] bg-[#1F1C19] text-[#EAE4D7]'
@@ -709,8 +840,8 @@ export default function App() {
       )}
 
       <div
-        className={`flex min-h-screen pt-[88px] sm:pt-14 ${
-          audio.isMiniPlayerVisible ? 'pb-20' : ''
+        className={`flex min-h-screen pt-14 ${
+          audio.isMiniPlayerVisible ? 'pb-36 sm:pb-20' : 'pb-16 sm:pb-0'
         }`}
       >
         <SurahSidebar
@@ -730,7 +861,7 @@ export default function App() {
           headerVisible={headerVisible}
         />
 
-        <main className="flex-1 px-3 pt-2.5 pb-6 sm:px-6 sm:pt-3.5 sm:pb-8">
+        <main className="flex-1 px-3 pt-2.5 pb-6 sm:px-5 sm:pt-3.5 sm:pb-8 lg:px-6">
           {loading ? (
             <div className="mx-auto max-w-2xl py-24 text-center">
               <p className="font-book-serif text-lg font-medium">
@@ -761,11 +892,13 @@ export default function App() {
                 setPdfCouponModalOpen(true);
               }}
               theme={theme}
+              sidebarOpen={sidebarOpen}
             />
           ) : currentSurah ? (
             <BookPage
               surah={currentSurah}
               totalSurahs={surahs.length}
+              sidebarOpen={sidebarOpen}
               readingLayout={readingLayout}
               fontSize={fontSize}
               arabicFontSize={arabicFontSize}
@@ -826,6 +959,9 @@ export default function App() {
         onSeekRatio={audio.seekToRatio}
         onOpenController={() => setAudioModalOpen(true)}
         onStop={audio.stopAudio}
+        bottomNavVisible={
+          headerVisible || mobileSettingsOpen || audioModalOpen || autoScroll.isOpen
+        }
       />
 
       {currentSurah && (
@@ -874,6 +1010,115 @@ export default function App() {
           setNotice(msg);
           setTimeout(() => setNotice(null), 4000);
         }}
+      />
+
+      <MobileIndexView
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        activeTab={sidebarTab}
+        onChangeTab={setSidebarTab}
+        surahs={surahs}
+        currentSurahId={currentSurahId}
+        activeView={activeView}
+        lastReadAyahs={lastReadAyahs}
+        favoriteAyahs={favoriteAyahs}
+        onUpdateFavoriteAyahs={setFavoriteAyahs}
+        bookmarks={bookmarks}
+        onRemoveBookmark={handleRemoveBookmark}
+        onSelectSurah={handleSelectSurah}
+        theme={theme}
+        onScrollVisibilityChange={setHeaderVisible}
+        bottomNavVisible={
+          headerVisible || mobileSettingsOpen || audioModalOpen || autoScroll.isOpen
+        }
+      />
+
+      <MobileBottomNav
+        theme={theme}
+        visible={headerVisible || mobileSettingsOpen || audioModalOpen}
+        indexActive={sidebarOpen}
+        audioActive={audioModalOpen || audio.isPlaying}
+        settingsActive={mobileSettingsOpen}
+        autoScrollOpen={autoScroll.isOpen}
+        autoScrollPlaying={autoScroll.isPlaying}
+        autoScrollSpeed={autoScroll.speedLevel}
+        onOpenIndex={() => {
+          setMobileSettingsOpen(false);
+          setHeaderVisible(true);
+          if (sidebarOpen && sidebarTab === 'surahs') {
+            setSidebarOpen(false);
+          } else {
+            setSidebarTab('surahs');
+            setSidebarOpen(true);
+          }
+        }}
+        onStartAutoScroll={() => {
+          setMobileSettingsOpen(false);
+          if (window.innerWidth < 1024) {
+            setSidebarOpen(false);
+          }
+          autoScroll.startAutoScroll();
+        }}
+        onOpenAudioController={() => {
+          setMobileSettingsOpen(false);
+          if (window.innerWidth < 1024) {
+            setSidebarOpen(false);
+          }
+          if (currentSurah) {
+            setAudioModalOpen(true);
+          }
+        }}
+        onOpenSettings={() => {
+          if (window.innerWidth < 1024) {
+            setSidebarOpen(false);
+          }
+          setMobileSettingsOpen(true);
+        }}
+        onToggleAutoScrollPlayPause={autoScroll.togglePlayPause}
+        onAutoScrollStepBack={autoScroll.stepBackUp}
+        onAutoScrollDecreaseSpeed={autoScroll.decreaseSpeed}
+        onAutoScrollIncreaseSpeed={autoScroll.increaseSpeed}
+        onCloseAutoScroll={autoScroll.closeAutoScroll}
+      />
+
+      <MobileSettingsDrawer
+        open={mobileSettingsOpen}
+        onClose={() => setMobileSettingsOpen(false)}
+        theme={theme}
+        onChangeTheme={handleChangeTheme}
+        fontSize={fontSize}
+        onChangeFontSize={setFontSize}
+        arabicFontSize={arabicFontSize}
+        onChangeArabicFontSize={setArabicFontSize}
+        showArabic={showArabic}
+        onToggleArabic={() => setShowArabic((prev) => !prev)}
+        tajweedEnabled={tajweedEnabled}
+        onToggleTajweed={() => setTajweedEnabled((prev) => !prev)}
+        selectedTranslations={selectedTranslations}
+        translationOrder={translationOrder}
+        onToggleTranslationLanguage={handleToggleTranslationLanguage}
+        onReorderTranslations={handleReorderTranslations}
+        readingLayout={readingLayout}
+        onChangeLayout={setReadingLayout}
+        reciterId={audio.config.reciterId}
+        onChangeReciter={audio.changeReciter}
+        arabicFont={arabicFont}
+        onChangeArabicFont={setArabicFont}
+        tafsirLanguage={tafsirLanguage}
+        onChangeTafsirLanguage={setTafsirLanguage}
+        bookmarkCount={bookmarks.length}
+        onOpenBookmarks={() => {
+          setMobileSettingsOpen(false);
+          setSidebarTab('bookmarks');
+          setSidebarOpen(true);
+        }}
+        onOpenPdfModal={() => {
+          setMobileSettingsOpen(false);
+          setVerifiedPdfCoupon(null);
+          setPdfModalOpen(false);
+          setPdfCouponModalOpen(true);
+        }}
+        canDownload={!loading && surahs.length > 0}
       />
 
       <ExitConfirmModal
