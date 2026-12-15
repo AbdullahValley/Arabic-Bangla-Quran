@@ -140,19 +140,48 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
 
   return (
     <>
-      {showBookmarks && onOpenBookmarks && (
-        <div className="mb-4">
-          <button
-            type="button"
-            onClick={() => {
-              onOpenBookmarks();
-              onAfterAction?.();
-            }}
-            className={`font-book-serif flex w-full items-center justify-center gap-1.5 rounded border py-2 text-xs font-medium transition-colors ${btnBorderClass}`}
-          >
-            <Bookmark className="h-3.5 w-3.5" />
-            <span>সংরক্ষিত ({bookmarkCount})</span>
-          </button>
+      {( (showBookmarks && onOpenBookmarks) || (showPdfDownload && onOpenPdfModal) ) && (
+        <div
+          className={`mb-4 space-y-2 border-b pb-4 ${
+            theme === 'dark'
+              ? 'border-[#2D2823]'
+              : theme === 'white'
+                ? 'border-neutral-200'
+                : 'border-[#E2D8C5]'
+          }`}
+        >
+          {showBookmarks && onOpenBookmarks && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenBookmarks();
+                onAfterAction?.();
+              }}
+              className={`font-book-serif flex w-full items-center justify-center gap-1.5 rounded border py-2 text-xs font-medium transition-colors ${btnBorderClass}`}
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              <span>সংরক্ষিত ({bookmarkCount})</span>
+            </button>
+          )}
+
+          {showPdfDownload && onOpenPdfModal && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenPdfModal();
+                onAfterAction?.();
+              }}
+              disabled={!canDownload}
+              className={`flex w-full items-center justify-center gap-1.5 rounded py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                theme === 'dark'
+                  ? 'bg-emerald-600 text-white hover:bg-emerald-500'
+                  : 'bg-[#14532D] text-white hover:bg-[#166534]'
+              }`}
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>পছন্দমতো কুরআন PDF সংগ্রহ করুন</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -520,35 +549,6 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
           </button>
         </div>
       </div>
-
-      {showPdfDownload && onOpenPdfModal && (
-        <div
-          className={`grid grid-cols-1 gap-2 border-t pt-3 ${
-            theme === 'dark'
-              ? 'border-[#2D2823]'
-              : theme === 'white'
-                ? 'border-neutral-200'
-                : 'border-[#E2D8C5]'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              onOpenPdfModal();
-              onAfterAction?.();
-            }}
-            disabled={!canDownload}
-            className={`flex w-full items-center justify-center gap-1.5 rounded py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-              theme === 'dark'
-                ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                : 'bg-[#14532D] text-white hover:bg-[#166534]'
-            }`}
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>পছন্দমতো কুরআন PDF সংগ্রহ করুন</span>
-          </button>
-        </div>
-      )}
     </>
   );
 };
