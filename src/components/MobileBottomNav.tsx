@@ -16,6 +16,10 @@ import {
 } from '../hooks/useAutoScroll';
 import type { ThemeMode } from '../types/quran';
 import { toBengaliDigits } from '../utils/quranMerge';
+import {
+  buildWhatsAppDeepLink,
+  WHATSAPP_APP_HELP_MESSAGE,
+} from '../utils/whatsappLink';
 
 interface MobileBottomNavProps {
   theme: ThemeMode;
@@ -182,16 +186,42 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={onStartAutoScroll}
-          className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 px-1 transition-colors ${idleHoverClass}`}
-        >
-          <ChevronsDown className="h-[19px] w-[19px] shrink-0" />
-          <span className="font-book-serif text-[11px] leading-none font-medium whitespace-nowrap">
-            অটো স্ক্রল
-          </span>
-        </button>
+        {indexActive ? (
+          (() => {
+            const waLink = buildWhatsAppDeepLink(WHATSAPP_APP_HELP_MESSAGE);
+            return (
+              <a
+                href={waLink.href}
+                target={waLink.openInNewTab ? '_blank' : undefined}
+                rel={waLink.openInNewTab ? 'noopener noreferrer' : undefined}
+                aria-label="সহায়তার জন্য WhatsApp করুন"
+                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 px-1 transition-colors ${idleHoverClass}`}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className="h-[19px] w-[19px] shrink-0 fill-current"
+                >
+                  <path d="M12.03 2C6.51 2 2.04 6.47 2.04 11.99c0 1.76.46 3.48 1.33 5l-1.41 5.15 5.27-1.38a9.95 9.95 0 0 0 4.8 1.23h.01c5.51 0 9.99-4.48 9.99-10C22.03 6.47 17.55 2 12.03 2Zm5.81 14.17c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.94-4.36-.14-.2-1.18-1.57-1.18-3 0-1.42.74-2.12 1.01-2.41.26-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.59.83 2.03.9 2.18.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.76 1.25 1.63 2.02 1.12 1 2.07 1.31 2.37 1.46.3.15.47.12.64-.07.18-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.74.82 2.04.97.3.15.5.22.57.34.08.13.08.72-.16 1.4Z" />
+                </svg>
+                <span className="font-book-serif text-[11px] leading-none font-medium whitespace-nowrap">
+                  সহায়তা
+                </span>
+              </a>
+            );
+          })()
+        ) : (
+          <button
+            type="button"
+            onClick={onStartAutoScroll}
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 px-1 transition-colors ${idleHoverClass}`}
+          >
+            <ChevronsDown className="h-[19px] w-[19px] shrink-0" />
+            <span className="font-book-serif text-[11px] leading-none font-medium whitespace-nowrap">
+              অটো স্ক্রল
+            </span>
+          </button>
+        )}
 
         <button
           type="button"

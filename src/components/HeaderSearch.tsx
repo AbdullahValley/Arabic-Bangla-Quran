@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpLeft,
@@ -19,6 +19,7 @@ import {
   searchAyahs,
   toBengaliDigits,
 } from '../utils/quranMerge';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { RevelationIcon } from './RevelationIcon';
 
 interface HeaderSearchProps {
@@ -202,6 +203,20 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
   const trimmedQuery = query.trim();
   const isArabicSearch = /[\u0600-\u06FF]/.test(trimmedQuery);
   const isResultsVisible = dropdownOpen;
+
+  const handleCloseByBack = useCallback(() => {
+    setDropdownOpen(false);
+    setVoiceError(null);
+    try {
+      recognitionRef.current?.abort();
+    } catch {
+      // Ignore speech cleanup errors
+    }
+    setIsListening(false);
+    inputRef.current?.blur();
+  }, []);
+
+  useModalBackHandler(isResultsVisible, handleCloseByBack, false);
 
   useEffect(() => {
     onOpenChange?.(isResultsVisible);

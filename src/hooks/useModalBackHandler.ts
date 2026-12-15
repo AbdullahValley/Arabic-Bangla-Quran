@@ -286,11 +286,15 @@ function ensureGlobalListeners() {
  * Opening pushes a user-activated history entry; pressing Back closes only the
  * topmost open modal. Closing via UI buttons pops the synthetic entry cleanly.
  */
-export function useModalBackHandler(isOpen: boolean, onClose: () => void): void {
+export function useModalBackHandler(
+  isOpen: boolean,
+  onClose: () => void,
+  lockScroll = true
+): void {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  useBodyScrollLock(isOpen);
+  useBodyScrollLock(isOpen && lockScroll);
 
   useEffect(() => {
     if (!isOpen) return;
