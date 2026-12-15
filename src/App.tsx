@@ -12,7 +12,10 @@ import { SurahIndex } from './components/SurahIndex';
 import { SurahSidebar } from './components/SurahSidebar';
 import { TopBar } from './components/TopBar';
 import { useAutoScroll } from './hooks/useAutoScroll';
-import { useExitConfirmationGuard } from './hooks/useModalBackHandler';
+import {
+  useExitConfirmationGuard,
+  useModalBackHandler,
+} from './hooks/useModalBackHandler';
 import { useQuranAudio } from './hooks/useQuranAudio';
 import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import {
@@ -87,6 +90,24 @@ const STORAGE_TAFSIR_LANG = 'quran_book_tafsir_lang_v1';
 const STORAGE_TAJWEED = 'quran_book_tajweed_v1';
 const STORAGE_BOOKMARKS = 'quran_book_bookmarks_v1';
 
+function readStorageItem(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorageItem(key: string, value: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage write/quota restrictions
+  }
+}
+
 function getDefaultBangladeshTheme(): ThemeMode {
   try {
     const hourStr = new Intl.DateTimeFormat('en-US', {
@@ -132,18 +153,38 @@ export default function App() {
     if (initialDeepLinkRef.current) {
       return initialDeepLinkRef.current.surahId;
     }
-    const saved = Number(localStorage.getItem(STORAGE_SURAH));
+    const saved = Number(readStorageItem(STORAGE_SURAH));
     return saved >= 1 && saved <= 114 ? saved : 1;
   });
   const [highlightedAyah, setHighlightedAyah] = useState<number | null>(null);
+  const [ayahJumpSeq, setAyahJumpSeq] = useState(0);
 
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
     return typeof window !== 'undefined' ? window.innerWidth >= 1024 : true;
   });
   const [sidebarTab, setSidebarTab] = useState<'surahs' | 'bookmarks'>('surahs');
+  const [indexOpenedByBack, setIndexOpenedByBack] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!sidebarOpen && indexOpenedByBack) {
+      setIndexOpenedByBack(false);
+    }
+  }, [sidebarOpen, indexOpenedByBack]);
 
   const [theme, setTheme] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem(STORAGE_THEME);
+    const saved = readStorageItem(STORAGE_THEME);
     if (saved === 'paper' || saved === 'white' || saved === 'dark') {
       return saved;
     }
@@ -151,35 +192,35 @@ export default function App() {
   });
 
   const [fontSize, setFontSize] = useState<number>(() => {
-    const saved = Number(localStorage.getItem(STORAGE_FONT));
+    const saved = Number(readStorageItem(STORAGE_FONT));
     return saved >= 15 && saved <= 40 ? saved : 25;
   });
 
   const [arabicFontSize, setArabicFontSize] = useState<number>(() => {
-    const saved = Number(localStorage.getItem(STORAGE_ARABIC_FONT));
+    const saved = Number(readStorageItem(STORAGE_ARABIC_FONT));
     return saved >= 20 && saved <= 60 ? saved : 50;
   });
 
   const [arabicFont, setArabicFont] = useState<ArabicFontId>(() => {
-    const saved = localStorage.getItem(STORAGE_ARABIC_FONT_FAMILY);
+    const saved = readStorageItem(STORAGE_ARABIC_FONT_FAMILY);
     return isValidArabicFontId(saved) ? saved : DEFAULT_ARABIC_FONT_ID;
   });
 
   const [showArabic, setShowArabic] = useState<boolean>(() => {
     if (initialDeepLinkRef.current) return true;
-    const saved = localStorage.getItem(STORAGE_SHOW_ARABIC);
+    const saved = readStorageItem(STORAGE_SHOW_ARABIC);
     return saved === 'false' ? false : true;
   });
 
   const [tajweedEnabled, setTajweedEnabled] = useState<boolean>(() => {
-    return localStorage.getItem(STORAGE_TAJWEED) === 'true';
+    return readStorageItem(STORAGE_TAJWEED) === 'true';
   });
 
   const [selectedTranslations, setSelectedTranslations] = useState<
     TranslationLanguage[]
   >(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_SELECTED_TRANSLATIONS);
+      const raw = readStorageItem(STORAGE_SELECTED_TRANSLATIONS);
       if (raw !== null) {
         const parsed = JSON.parse(raw) as unknown;
         if (Array.isArray(parsed)) {
@@ -192,14 +233,14 @@ export default function App() {
     } catch {
       // Ignore malformed stored JSON
     }
-    const legacyMode = localStorage.getItem(STORAGE_TRANSLATION_MODE_LEGACY);
+    const legacyMode = readStorageItem(STORAGE_TRANSLATION_MODE_LEGACY);
     if (legacyMode === 'bn' || legacyMode === 'en' || legacyMode === 'ar') {
       return [legacyMode];
     }
     if (legacyMode === 'none') {
       return [];
     }
-    return localStorage.getItem(STORAGE_SHOW_BENGALI_LEGACY) === 'true'
+    return readStorageItem(STORAGE_SHOW_BENGALI_LEGACY) === 'true'
       ? ['bn']
       : [];
   });
@@ -208,7 +249,7 @@ export default function App() {
     TranslationLanguage[]
   >(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_TRANSLATION_ORDER);
+      const raw = readStorageItem(STORAGE_TRANSLATION_ORDER);
       if (raw !== null) {
         const parsed = JSON.parse(raw) as unknown;
         if (Array.isArray(parsed)) {
@@ -254,7 +295,7 @@ export default function App() {
   );
 
   const [readingLayout, setReadingLayout] = useState<ReadingLayout>(() => {
-    const saved = localStorage.getItem(STORAGE_LAYOUT);
+    const saved = readStorageItem(STORAGE_LAYOUT);
     if (saved === 'verse' || saved === 'read' || saved === 'book') {
       return saved;
     }
@@ -262,7 +303,7 @@ export default function App() {
   });
 
   const [tafsirLanguage, setTafsirLanguage] = useState<TafsirLanguage>(() => {
-    const saved = localStorage.getItem(STORAGE_TAFSIR_LANG);
+    const saved = readStorageItem(STORAGE_TAFSIR_LANG);
     if (saved === 'ar' || saved === 'en' || saved === 'bn') {
       return saved;
     }
@@ -271,7 +312,7 @@ export default function App() {
 
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_BOOKMARKS);
+      const raw = readStorageItem(STORAGE_BOOKMARKS);
       return raw ? (JSON.parse(raw) as BookmarkItem[]) : [];
     } catch {
       return [];
@@ -371,9 +412,10 @@ export default function App() {
     });
   }, [surahs]);
 
-  // Sync Tailwind dark class on <html>
+  // Sync Tailwind dark class and theme attribute on <html>
   useEffect(() => {
     const root = document.documentElement;
+    root.setAttribute('data-theme', theme);
     if (theme === 'dark') {
       root.classList.add('dark');
     } else {
@@ -383,58 +425,58 @@ export default function App() {
 
   const handleChangeTheme = useCallback((nextTheme: ThemeMode) => {
     setTheme(nextTheme);
-    localStorage.setItem(STORAGE_THEME, nextTheme);
+    writeStorageItem(STORAGE_THEME, nextTheme);
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_FONT, String(fontSize));
+    writeStorageItem(STORAGE_FONT, String(fontSize));
   }, [fontSize]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_ARABIC_FONT, String(arabicFontSize));
+    writeStorageItem(STORAGE_ARABIC_FONT, String(arabicFontSize));
   }, [arabicFontSize]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_ARABIC_FONT_FAMILY, arabicFont);
+    writeStorageItem(STORAGE_ARABIC_FONT_FAMILY, arabicFont);
     document.documentElement.setAttribute('data-quran-font', arabicFont);
   }, [arabicFont]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_SHOW_ARABIC, String(showArabic));
+    writeStorageItem(STORAGE_SHOW_ARABIC, String(showArabic));
   }, [showArabic]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_TAJWEED, String(tajweedEnabled));
+    writeStorageItem(STORAGE_TAJWEED, String(tajweedEnabled));
   }, [tajweedEnabled]);
 
   useEffect(() => {
-    localStorage.setItem(
+    writeStorageItem(
       STORAGE_SELECTED_TRANSLATIONS,
       JSON.stringify(selectedTranslations)
     );
   }, [selectedTranslations]);
 
   useEffect(() => {
-    localStorage.setItem(
+    writeStorageItem(
       STORAGE_TRANSLATION_ORDER,
       JSON.stringify(translationOrder)
     );
   }, [translationOrder]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_LAYOUT, readingLayout);
+    writeStorageItem(STORAGE_LAYOUT, readingLayout);
   }, [readingLayout]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_TAFSIR_LANG, tafsirLanguage);
+    writeStorageItem(STORAGE_TAFSIR_LANG, tafsirLanguage);
   }, [tafsirLanguage]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_SURAH, String(currentSurahId));
+    writeStorageItem(STORAGE_SURAH, String(currentSurahId));
   }, [currentSurahId]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_BOOKMARKS, JSON.stringify(bookmarks));
+    writeStorageItem(STORAGE_BOOKMARKS, JSON.stringify(bookmarks));
   }, [bookmarks]);
 
   useEffect(() => {
@@ -449,6 +491,12 @@ export default function App() {
     () => surahs.find((s) => s.id === currentSurahId) ?? surahs[0] ?? null,
     [surahs, currentSurahId]
   );
+
+  const currentAyahNumber = useMemo(() => {
+    if (highlightedAyah != null) return highlightedAyah;
+    const matched = lastReadAyahs.find((item) => item.surahId === currentSurahId);
+    return matched?.ayahNumber ?? 1;
+  }, [highlightedAyah, lastReadAyahs, currentSurahId]);
 
   // Auto-hide header when scrolling down, show when scrolling up (mobile & desktop)
   useEffect(() => {
@@ -505,10 +553,22 @@ export default function App() {
     setExitConfirmOpen(false);
   }, []);
 
+  const handleOpenMobileIndexByBack = useCallback(() => {
+    setHeaderVisible(true);
+    setMobileSettingsOpen(false);
+    setSidebarTab('surahs');
+    setIndexOpenedByBack(true);
+    setSidebarOpen(true);
+  }, []);
+
   const { confirmExit, markStayInApp } = useExitConfirmationGuard(
     exitConfirmOpen,
     () => setExitConfirmOpen(true),
-    handleDismissExitByBack
+    handleDismissExitByBack,
+    {
+      enabled: isMobileViewport && activeView === 'reader' && !sidebarOpen,
+      onReaderBack: handleOpenMobileIndexByBack,
+    }
   );
 
   const handleStayInApp = useCallback(() => {
@@ -537,6 +597,7 @@ export default function App() {
     (surahId: number, ayahNumber?: number) => {
       setHeaderVisible(true);
       setMobileSettingsOpen(false);
+      setIndexOpenedByBack(false);
       if (typeof window !== 'undefined' && window.innerWidth < 1024) {
         setSidebarOpen(false);
       }
@@ -548,22 +609,25 @@ export default function App() {
       setHighlightedAyah(ayahNumber ?? null);
       recordLastReadAyah(surahId, ayahNumber ?? 1);
 
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => {
-          if (ayahNumber != null) {
-            const el = document.getElementById(`ayah-${surahId}-${ayahNumber}`);
-            if (el) {
-              scrollElementStartIntoReadingZone(el, {
-                topClearance: 102,
-                bottomClearance: 116,
-                preferredRatio: 0.28,
-              });
-            }
-          } else {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (ayahNumber != null) {
+        setAyahJumpSeq((seq) => seq + 1);
+      } else {
+        let attempts = 0;
+        const scrollTopWhenUnlocked = () => {
+          const root = document.documentElement;
+          if (
+            (root.hasAttribute('data-scroll-locked') ||
+              root.hasAttribute('data-scroll-restoring')) &&
+            attempts < 20
+          ) {
+            attempts += 1;
+            window.requestAnimationFrame(scrollTopWhenUnlocked);
+            return;
           }
-        });
-      });
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+        window.requestAnimationFrame(scrollTopWhenUnlocked);
+      }
     },
     [handleCloseGrammarTarget, recordLastReadAyah]
   );
@@ -689,6 +753,8 @@ export default function App() {
       setTimeout(() => setNotice(null), 2500);
     },
   });
+
+  useModalBackHandler(autoScroll.isOpen, autoScroll.closeAutoScroll, false);
 
   // Keyboard Left/Right Arrow navigation between Surahs
   useEffect(() => {
@@ -853,6 +919,7 @@ export default function App() {
           onChangeTab={setSidebarTab}
           surahs={surahs}
           currentSurahId={currentSurahId}
+          currentAyahNumber={currentAyahNumber}
           activeView={activeView}
           onSelectSurah={handleSelectSurah}
           bookmarks={bookmarks}
@@ -885,6 +952,7 @@ export default function App() {
             <SurahIndex
               surahs={surahs}
               lastReadSurahId={currentSurahId}
+              currentAyahNumber={currentAyahNumber}
               onSelectSurah={handleSelectSurah}
               onOpenPdfModal={() => {
                 setVerifiedPdfCoupon(null);
@@ -911,6 +979,7 @@ export default function App() {
               theme={theme}
               bookmarks={bookmarks}
               highlightedAyah={highlightedAyah}
+              ayahJumpSeq={ayahJumpSeq}
               audioMode={audio.mode}
               activeAudioTarget={audio.activeTarget}
               activeAudioWordIndex={audio.activeWordIndex}
@@ -962,6 +1031,7 @@ export default function App() {
         bottomNavVisible={
           headerVisible || mobileSettingsOpen || audioModalOpen || autoScroll.isOpen
         }
+        autoScrollOpen={autoScroll.isOpen}
       />
 
       {currentSurah && (
@@ -1014,11 +1084,15 @@ export default function App() {
 
       <MobileIndexView
         open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
+        onClose={() => {
+          setIndexOpenedByBack(false);
+          setSidebarOpen(false);
+        }}
         activeTab={sidebarTab}
         onChangeTab={setSidebarTab}
         surahs={surahs}
         currentSurahId={currentSurahId}
+        currentAyahNumber={currentAyahNumber}
         activeView={activeView}
         lastReadAyahs={lastReadAyahs}
         favoriteAyahs={favoriteAyahs}
@@ -1031,6 +1105,7 @@ export default function App() {
         bottomNavVisible={
           headerVisible || mobileSettingsOpen || audioModalOpen || autoScroll.isOpen
         }
+        openedByBack={indexOpenedByBack}
       />
 
       <MobileBottomNav
@@ -1042,9 +1117,11 @@ export default function App() {
         autoScrollOpen={autoScroll.isOpen}
         autoScrollPlaying={autoScroll.isPlaying}
         autoScrollSpeed={autoScroll.speedLevel}
+        autoScrollRemainingSeconds={autoScroll.remainingSeconds}
         onOpenIndex={() => {
           setMobileSettingsOpen(false);
           setHeaderVisible(true);
+          setIndexOpenedByBack(false);
           if (sidebarOpen && sidebarTab === 'surahs') {
             setSidebarOpen(false);
           } else {
