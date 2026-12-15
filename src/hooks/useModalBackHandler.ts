@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useBodyScrollLock } from './useBodyScrollLock';
 
-type QuranHistoryRole = 'exitSlot' | 'exitGuard' | 'modal';
+type QuranHistoryRole = 'exitSlot' | 'exitGuard' | 'readerGuard' | 'modal';
 
 interface ModalStackEntry {
   id: number;
@@ -16,20 +16,27 @@ let reconcileScheduled = false;
 let listenerAttached = false;
 let gestureListenersAttached = false;
 
-// Root Exit Guard & Exit Modal slot state
+// Root Exit Guard, Mobile Reader-to-Index Guard & Exit Modal slot state
 let exitGuardEnabled = false;
 let exitConfirming = false;
 let exitConfirmed = false;
+let readerBackEnabled = false;
 let lastKnownRole: QuranHistoryRole | null = null;
 let lastGestureAt = 0;
 let rootBackCallback: (() => void) | null = null;
+let readerBackCallback: (() => void) | null = null;
 let dismissByBackCallback: (() => void) | null = null;
 
 function getCurrentHistoryRole(): QuranHistoryRole | null {
   if (typeof window === 'undefined') return null;
   const st = window.history.state as { quranHistoryRole?: unknown } | null;
   const role = st?.quranHistoryRole;
-  if (role === 'exitSlot' || role === 'exitGuard' || role === 'modal') {
+  if (
+    role === 'exitSlot' ||
+    role === 'exitGuard' ||
+    role === 'readerGuard' ||
+    role === 'modal'
+  ) {
     return role;
   }
   return null;
@@ -115,18 +122,36 @@ function ensureRootCushion(allowWithOpenModals = false): boolean {
     return false;
   }
 
+  const needReaderGuard = readerBackEnabled;
   const currentRole = getCurrentHistoryRole();
+  if (currentRole === 'readerGuard') {
+    lastKnownRole = 'readerGuard';
+    return true;
+  }
   if (currentRole === 'exitGuard') {
+    if (needReaderGuard) {
+      return pushRoleState('readerGuard', 0);
+    }
     lastKnownRole = 'exitGuard';
     return true;
   }
   if (currentRole === 'exitSlot') {
-    return pushRoleState('exitGuard', 0);
+    const guardOk = pushRoleState('exitGuard', 0);
+    if (!guardOk) return false;
+    if (needReaderGuard) {
+      return pushRoleState('readerGuard', 0);
+    }
+    return true;
   }
   if (currentRole === null) {
     const slotOk = pushRoleState('exitSlot', 0);
     if (!slotOk) return false;
-    return pushRoleState('exitGuard', 0);
+    const guardOk = pushRoleState('exitGuard', 0);
+    if (!guardOk) return false;
+    if (needReaderGuard) {
+      return pushRoleState('readerGuard', 0);
+    }
+    return true;
   }
   return true;
 }
@@ -181,6 +206,8 @@ function reconcileHistory() {
     } catch {
       pendingProgrammaticBacks = Math.max(0, pendingProgrammaticBacks - 1);
     }
+  } else if (targetDepth === 0) {
+    ensureRootCushion(false);
   }
 }
 
@@ -211,6 +238,23 @@ function handleGlobalPopState() {
     pushedDepth = Math.max(0, pushedDepth - 1);
     top.onClose();
     scheduleReconcile();
+    return;
+  }
+
+  // Pressing Back Button or Back Gesture while reading a Surah on mobile
+  // (`readerGuard -> exitGuard`): opens the mobile index drawer.
+  if (
+    exitGuardEnabled &&
+    !exitConfirmed &&
+    prevRole === 'readerGuard' &&
+    nextRole === 'exitGuard'
+  ) {
+    if (readerBackEnabled && readerBackCallback) {
+      readerBackCallback();
+    } else {
+      exitConfirming = true;
+      rootBackCallback?.();
+    }
     return;
   }
 
@@ -251,6 +295,9 @@ function handlePageShow(e: PageTransitionEvent) {
 
 function ensureGlobalListeners() {
   if (typeof window === 'undefined') return;
+  if ('scrollRestoration' in window.history) {
+    window.history.scrollRestoration = 'manual';
+  }
   if (!listenerAttached) {
     window.addEventListener('popstate', handleGlobalPopState);
     window.addEventListener('pageshow', handlePageShow);
@@ -326,10 +373,16 @@ export function useModalBackHandler(
  * - Clicking Stay / × / backdrop closes the modal and re-arms `exitGuard`.
  * - Clicking Confirm Exit exits cleanly past the base entry.
  */
+export interface ReaderBackOptions {
+  enabled: boolean;
+  onReaderBack: () => void;
+}
+
 export function useExitConfirmationGuard(
   isConfirmOpen: boolean,
   onExitAttempt: () => void,
-  onDismissByBack?: () => void
+  onDismissByBack?: () => void,
+  readerBackOptions?: ReaderBackOptions
 ): {
   confirmExit: (closeModalImmediate: () => void) => void;
   markStayInApp: () => void;
@@ -339,6 +392,9 @@ export function useExitConfirmationGuard(
 
   const onDismissByBackRef = useRef(onDismissByBack);
   onDismissByBackRef.current = onDismissByBack;
+
+  const onReaderBackRef = useRef(readerBackOptions?.onReaderBack);
+  onReaderBackRef.current = readerBackOptions?.onReaderBack;
 
   useEffect(() => {
     exitGuardEnabled = true;
@@ -354,6 +410,21 @@ export function useExitConfirmationGuard(
     };
   }, []);
 
+  const readerBackIsEnabled = Boolean(readerBackOptions?.enabled);
+  useEffect(() => {
+    readerBackEnabled = readerBackIsEnabled;
+    readerBackCallback = readerBackIsEnabled
+      ? () => onReaderBackRef.current?.()
+      : null;
+    if (readerBackIsEnabled) {
+      ensureRootCushion(false);
+    }
+    return () => {
+      readerBackEnabled = false;
+      readerBackCallback = null;
+    };
+  }, [readerBackIsEnabled]);
+
   useBodyScrollLock(isConfirmOpen);
 
   useEffect(() => {
@@ -368,6 +439,15 @@ export function useExitConfirmationGuard(
     const currentRole = getCurrentHistoryRole();
     if (currentRole === 'exitSlot') {
       pushRoleState('exitGuard', 0);
+      if (readerBackEnabled) {
+        pushRoleState('readerGuard', 0);
+      }
+    } else if (currentRole === 'exitGuard') {
+      if (readerBackEnabled) {
+        pushRoleState('readerGuard', 0);
+      } else {
+        lastKnownRole = currentRole;
+      }
     } else if (currentRole === null) {
       ensureRootCushion(false);
     } else {
@@ -390,8 +470,10 @@ export function useExitConfirmationGuard(
       stepsBack = 2;
     } else if (currentRole === 'exitGuard') {
       stepsBack = 3;
+    } else if (currentRole === 'readerGuard') {
+      stepsBack = 4;
     } else if (currentRole === 'modal') {
-      stepsBack = currentPushed + 3;
+      stepsBack = currentPushed + (readerBackEnabled ? 4 : 3);
     }
 
     pendingProgrammaticBacks += 1;

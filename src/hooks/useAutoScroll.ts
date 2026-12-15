@@ -13,6 +13,20 @@ interface UseAutoScrollOptions {
   onReachEnd?: () => void;
 }
 
+function computeRemainingSeconds(speedLevelVal: number): number {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return 0;
+  const maxScrollTop = Math.max(
+    0,
+    document.documentElement.scrollHeight - window.innerHeight
+  );
+  const currentY = window.scrollY || window.pageYOffset || 0;
+  const remainingPx = Math.max(0, maxScrollTop - currentY);
+  if (remainingPx <= 2) return 0;
+  const pxPerSec =
+    SPEED_LEVEL_PX_PER_SEC[speedLevelVal - 1] ?? SPEED_LEVEL_PX_PER_SEC[2];
+  return Math.max(1, Math.ceil(remainingPx / pxPerSec));
+}
+
 export function useAutoScroll({
   pausedByOverlay,
   onReachEnd,
@@ -34,6 +48,7 @@ export function useAutoScroll({
     }
     return 3;
   });
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
 
   const isTouchingRef = useRef(false);
   const touchResumeTimerRef = useRef<number | null>(null);
@@ -50,6 +65,29 @@ export function useAutoScroll({
       // Ignore storage write errors
     }
   }, [speedLevel]);
+
+  // Keep remaining time estimate synced whenever auto-scroll bar is open
+  useEffect(() => {
+    if (!isOpen) {
+      setRemainingSeconds(null);
+      return;
+    }
+
+    const updateRemaining = () => {
+      setRemainingSeconds(computeRemainingSeconds(speedRef.current));
+    };
+
+    updateRemaining();
+    const timer = window.setInterval(updateRemaining, 450);
+    window.addEventListener('scroll', updateRemaining, { passive: true });
+    window.addEventListener('resize', updateRemaining, { passive: true });
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('scroll', updateRemaining);
+      window.removeEventListener('resize', updateRemaining);
+    };
+  }, [isOpen, speedLevel]);
 
   // Automatically close auto-scroll when viewport grows past mobile (< 640px)
   useEffect(() => {
@@ -144,6 +182,7 @@ export function useAutoScroll({
         );
         const currentY = window.scrollY || window.pageYOffset || 0;
         if (currentY >= maxScrollTop - 2) {
+          setRemainingSeconds(0);
           setIsPlaying(false);
           onReachEndRef.current?.();
           return;
@@ -173,6 +212,7 @@ export function useAutoScroll({
     }
     setIsOpen(true);
     setIsPlaying(true);
+    setRemainingSeconds(computeRemainingSeconds(speedRef.current));
   }, []);
 
   const togglePlayPause = useCallback(() => {
@@ -200,6 +240,7 @@ export function useAutoScroll({
     isOpen,
     isPlaying,
     speedLevel,
+    remainingSeconds,
     startAutoScroll,
     togglePlayPause,
     decreaseSpeed,
