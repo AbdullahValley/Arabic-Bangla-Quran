@@ -30,6 +30,9 @@
     --scrollbar-thumb: rgba(133, 94, 34, 0.3);
     --scrollbar-thumb-hover: rgba(133, 94, 34, 0.5);
     --scrollbar-thumb-active: rgba(20, 83, 45, 0.55);
+    --dropdown-scroll-track: rgba(215, 200, 172, 0.35);
+    --dropdown-scroll-thumb: rgba(133, 94, 34, 0.38);
+    --dropdown-scroll-thumb-hover: rgba(20, 83, 45, 0.6);
     color-scheme: light;
   }
 
@@ -38,6 +41,9 @@
     --scrollbar-thumb: rgba(115, 115, 115, 0.34);
     --scrollbar-thumb-hover: rgba(82, 82, 82, 0.54);
     --scrollbar-thumb-active: rgba(20, 83, 45, 0.58);
+    --dropdown-scroll-track: rgba(229, 229, 229, 0.55);
+    --dropdown-scroll-thumb: rgba(115, 115, 115, 0.38);
+    --dropdown-scroll-thumb-hover: rgba(20, 83, 45, 0.6);
     color-scheme: light;
   }
 
@@ -47,6 +53,9 @@
     --scrollbar-thumb: rgba(163, 154, 140, 0.3);
     --scrollbar-thumb-hover: rgba(163, 154, 140, 0.48);
     --scrollbar-thumb-active: rgba(52, 211, 153, 0.5);
+    --dropdown-scroll-track: rgba(45, 40, 35, 0.55);
+    --dropdown-scroll-thumb: rgba(163, 154, 140, 0.36);
+    --dropdown-scroll-thumb-hover: rgba(52, 211, 153, 0.55);
     color-scheme: dark;
   }
 
@@ -175,6 +184,31 @@ html::-webkit-scrollbar-corner {
   background-color: var(--scrollbar-thumb-hover);
 }
 
+.surah-dropdown-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.surah-dropdown-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.surah-dropdown-scroll::-webkit-scrollbar-track {
+  background: var(--dropdown-scroll-track);
+  border-radius: 9999px;
+  margin-block: 6px;
+}
+
+.surah-dropdown-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--dropdown-scroll-thumb);
+  border-radius: 9999px;
+}
+
+.surah-dropdown-scroll::-webkit-scrollbar-thumb:hover,
+.surah-dropdown-scroll::-webkit-scrollbar-thumb:active {
+  background-color: var(--dropdown-scroll-thumb-hover);
+}
+
 @supports not selector(::-webkit-scrollbar) {
   html {
     scrollbar-width: thin;
@@ -183,6 +217,10 @@ html::-webkit-scrollbar-corner {
   .toc-scroll {
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+  .surah-dropdown-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--dropdown-scroll-thumb) var(--dropdown-scroll-track);
   }
 }
 
