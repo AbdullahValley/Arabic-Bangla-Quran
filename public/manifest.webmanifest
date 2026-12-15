@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "Al Quran",
+  "short_name": "Al Quran",
+  "description": "তাদাব্বুর কুরআনুল কারীম — সূরা বাই সূরা আরবি কুরআন, বাংলা অনুবাদ, শব্দ বিশ্লেষণ ও তিলাওয়াত।",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#14532D",
+  "background_color": "#FBF8F1",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
