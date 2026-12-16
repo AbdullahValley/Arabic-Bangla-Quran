@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUpToLine } from 'lucide-react';
 import { AudioControllerModal } from './components/AudioControllerModal';
 import { AudioMiniPlayer } from './components/AudioMiniPlayer';
 import { BookPage } from './components/BookPage';
@@ -931,8 +931,9 @@ export default function App() {
             setJumpToTopVisible(false);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          aria-label="উপরে ফিরে যান (Jump to top)"
-          className={`no-print fixed right-4 z-30 min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold shadow-lg backdrop-blur-md transition-[opacity,transform] duration-200 ${
+          title="উপরে ফিরে যান"
+          aria-label="উপরে ফিরে যান"
+          className={`no-print fixed right-4 z-30 h-11 w-11 items-center justify-center rounded-full border shadow-lg backdrop-blur-md transition-[opacity,transform] duration-200 ${
             sidebarOpen ? 'hidden lg:inline-flex' : 'inline-flex'
           } ${
             audio.isMiniPlayerVisible
@@ -950,8 +951,7 @@ export default function App() {
                 : 'border-[#332E29] bg-[#1F1C19]/95 text-emerald-400 hover:bg-[#2A2521]'
           }`}
         >
-          <ArrowUp className="h-3.5 w-3.5 shrink-0" />
-          <span>Jump to top</span>
+          <ArrowUpToLine className="h-5 w-5" />
         </button>
       )}
 
