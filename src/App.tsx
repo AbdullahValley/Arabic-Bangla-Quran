@@ -12,7 +12,6 @@ import { PdfExportModal } from './components/PdfExportModal';
 import { SurahIndex } from './components/SurahIndex';
 import { SurahSidebar } from './components/SurahSidebar';
 import { TopBar } from './components/TopBar';
-import { WelcomeSplash } from './components/WelcomeSplash';
 import { useAutoScroll } from './hooks/useAutoScroll';
 import {
   useExitConfirmationGuard,
@@ -146,7 +145,6 @@ export default function App() {
   grammarTargetRef.current = grammarTarget;
   const [headerVisible, setHeaderVisible] = useState(true);
   const [jumpToTopVisible, setJumpToTopVisible] = useState(false);
-  const [splashDone, setSplashDone] = useState(false);
   const lastScrollYRef = useRef(0);
   const navScrollTimerRef = useRef<number | null>(null);
   const currentSurahIdRef = useRef(1);
@@ -416,7 +414,7 @@ export default function App() {
     });
   }, [surahs]);
 
-  // Sync Tailwind dark class, theme attribute, and browser theme-color on <html>
+  // Sync Tailwind dark class, theme attribute, and browser status-bar theme-color on <html>
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute('data-theme', theme);
@@ -425,14 +423,22 @@ export default function App() {
     } else {
       root.classList.remove('dark');
     }
-    if (splashDone) {
-      const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-      if (meta) {
-        meta.content =
-          theme === 'paper' ? '#F3EDE0' : theme === 'white' ? '#F5F5F5' : '#0F0E0D';
-      }
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta) {
+      meta.content =
+        theme === 'paper'
+          ? headerVisible
+            ? '#FBF8F1'
+            : '#F3EDE0'
+          : theme === 'white'
+            ? headerVisible
+              ? '#FFFFFF'
+              : '#F5F5F5'
+            : headerVisible
+              ? '#181614'
+              : '#0F0E0D';
     }
-  }, [theme, splashDone]);
+  }, [theme, headerVisible]);
 
   const handleChangeTheme = useCallback((nextTheme: ThemeMode) => {
     setTheme(nextTheme);
@@ -851,10 +857,6 @@ export default function App() {
         ? 'bg-neutral-100 text-neutral-950'
         : 'bg-[#0F0E0D] text-[#EAE4D7]';
 
-  const handleSplashDone = useCallback(() => {
-    setSplashDone(true);
-  }, []);
-
   const showJumpToTop =
     activeView === 'reader' &&
     !loading &&
@@ -869,7 +871,6 @@ export default function App() {
 
   return (
     <div className={`min-h-screen transition-colors ${deskClass}`}>
-      {!splashDone && <WelcomeSplash onDone={handleSplashDone} />}
       <TopBar
         surahs={surahs}
         onSelectSurah={handleSelectSurah}
