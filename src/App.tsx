@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUp } from 'lucide-react';
 import { AudioControllerModal } from './components/AudioControllerModal';
 import { AudioMiniPlayer } from './components/AudioMiniPlayer';
 import { BookPage } from './components/BookPage';
@@ -11,6 +12,7 @@ import { PdfExportModal } from './components/PdfExportModal';
 import { SurahIndex } from './components/SurahIndex';
 import { SurahSidebar } from './components/SurahSidebar';
 import { TopBar } from './components/TopBar';
+import { WelcomeSplash } from './components/WelcomeSplash';
 import { useAutoScroll } from './hooks/useAutoScroll';
 import {
   useExitConfirmationGuard,
@@ -143,6 +145,8 @@ export default function App() {
   const grammarTargetRef = useRef<ArabicWordTarget | null>(null);
   grammarTargetRef.current = grammarTarget;
   const [headerVisible, setHeaderVisible] = useState(true);
+  const [jumpToTopVisible, setJumpToTopVisible] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
   const lastScrollYRef = useRef(0);
   const navScrollTimerRef = useRef<number | null>(null);
   const currentSurahIdRef = useRef(1);
@@ -412,7 +416,7 @@ export default function App() {
     });
   }, [surahs]);
 
-  // Sync Tailwind dark class and theme attribute on <html>
+  // Sync Tailwind dark class, theme attribute, and browser theme-color on <html>
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute('data-theme', theme);
@@ -421,7 +425,14 @@ export default function App() {
     } else {
       root.classList.remove('dark');
     }
-  }, [theme]);
+    if (splashDone) {
+      const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      if (meta) {
+        meta.content =
+          theme === 'paper' ? '#F3EDE0' : theme === 'white' ? '#F5F5F5' : '#0F0E0D';
+      }
+    }
+  }, [theme, splashDone]);
 
   const handleChangeTheme = useCallback((nextTheme: ThemeMode) => {
     setTheme(nextTheme);
@@ -498,7 +509,7 @@ export default function App() {
     return matched?.ayahNumber ?? 1;
   }, [highlightedAyah, lastReadAyahs, currentSurahId]);
 
-  // Auto-hide header when scrolling down, show when scrolling up (mobile & desktop)
+  // Auto-hide header & Jump-to-top visibility based on scroll direction
   useEffect(() => {
     lastScrollYRef.current = window.scrollY;
     const handleScroll = () => {
@@ -512,21 +523,32 @@ export default function App() {
       const y = window.scrollY;
       if (y <= 32) {
         setHeaderVisible(true);
+        setJumpToTopVisible(false);
         lastScrollYRef.current = y;
         return;
       }
       const delta = y - lastScrollYRef.current;
-      if (delta > 10) {
+      if (delta > 8) {
         setHeaderVisible(false);
+        setJumpToTopVisible(false);
         lastScrollYRef.current = y;
-      } else if (delta < -8) {
+      } else if (delta < -6) {
         setHeaderVisible(true);
+        if (y > 180) {
+          setJumpToTopVisible(true);
+        } else {
+          setJumpToTopVisible(false);
+        }
         lastScrollYRef.current = y;
       }
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  useEffect(() => {
+    setJumpToTopVisible(false);
+  }, [activeView, currentSurahId]);
 
   const clearDeepLinkParams = useCallback(() => {
     try {
@@ -829,8 +851,25 @@ export default function App() {
         ? 'bg-neutral-100 text-neutral-950'
         : 'bg-[#0F0E0D] text-[#EAE4D7]';
 
+  const handleSplashDone = useCallback(() => {
+    setSplashDone(true);
+  }, []);
+
+  const showJumpToTop =
+    activeView === 'reader' &&
+    !loading &&
+    Boolean(currentSurah) &&
+    jumpToTopVisible &&
+    !mobileSettingsOpen &&
+    !audioModalOpen &&
+    !pdfCouponModalOpen &&
+    !pdfModalOpen &&
+    !exitConfirmOpen &&
+    !grammarTarget;
+
   return (
     <div className={`min-h-screen transition-colors ${deskClass}`}>
+      {!splashDone && <WelcomeSplash onDone={handleSplashDone} />}
       <TopBar
         surahs={surahs}
         onSelectSurah={handleSelectSurah}
@@ -883,6 +922,38 @@ export default function App() {
           }
         }}
       />
+
+      {showJumpToTop && (
+        <button
+          type="button"
+          onClick={() => {
+            setHeaderVisible(true);
+            setJumpToTopVisible(false);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          aria-label="উপরে ফিরে যান (Jump to top)"
+          className={`no-print fixed right-4 z-30 min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold shadow-lg backdrop-blur-md transition-[opacity,transform] duration-200 ${
+            sidebarOpen ? 'hidden lg:inline-flex' : 'inline-flex'
+          } ${
+            audio.isMiniPlayerVisible
+              ? headerVisible || mobileSettingsOpen || audioModalOpen || autoScroll.isOpen
+                ? 'bottom-36 sm:bottom-20'
+                : 'bottom-20 sm:bottom-20'
+              : headerVisible || mobileSettingsOpen || audioModalOpen || autoScroll.isOpen
+                ? 'bottom-[72px] sm:bottom-5'
+                : 'bottom-5'
+          } ${
+            theme === 'paper'
+              ? 'border-[#D4C8B4] bg-[#FBF8F1]/95 text-[#14532D] hover:bg-[#EFE8D8]'
+              : theme === 'white'
+                ? 'border-neutral-200 bg-white/95 text-[#14532D] hover:bg-neutral-100'
+                : 'border-[#332E29] bg-[#1F1C19]/95 text-emerald-400 hover:bg-[#2A2521]'
+          }`}
+        >
+          <ArrowUp className="h-3.5 w-3.5 shrink-0" />
+          <span>Jump to top</span>
+        </button>
+      )}
 
       {notice && (
         <div
