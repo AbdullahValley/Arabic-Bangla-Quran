@@ -278,7 +278,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             }`}
           >
             <Download className="h-3.5 w-3.5" />
-            <span>পছন্দমতো কুরআন PDF সংগ্রহ করুন</span>
+            <span>কাস্টমাইজড কুরআন নিন</span>
           </button>
         </div>
 
