@@ -148,6 +148,72 @@ html::-webkit-scrollbar-corner {
   color: inherit;
 }
 
+/*
+ * Madina QCF V4 fonts have tall ascent/descent metrics that exceed line-height.
+ * Painting inline highlights via a vertically bounded gradient band with
+ * box-decoration-break: clone prevents adjacent lines from overlapping.
+ */
+.madina-band {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  background-repeat: no-repeat;
+  background-position: center 54%;
+  background-size: 100% 64%;
+  border-radius: 6px;
+}
+
+.madina-hover-light:hover {
+  background-image: linear-gradient(rgba(20, 83, 45, 0.08), rgba(20, 83, 45, 0.08));
+}
+
+.madina-hover-neutral:hover {
+  background-image: linear-gradient(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.05));
+}
+
+.madina-hover-dark:hover {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.08));
+}
+
+.madina-audio-paper {
+  background-image: linear-gradient(rgba(234, 242, 236, 0.9), rgba(234, 242, 236, 0.9));
+}
+
+.madina-audio-white {
+  background-image: linear-gradient(rgba(236, 253, 245, 0.92), rgba(236, 253, 245, 0.92));
+}
+
+.madina-audio-dark {
+  background-image: linear-gradient(rgba(6, 78, 59, 0.4), rgba(6, 78, 59, 0.4));
+}
+
+.madina-jump-paper {
+  background-image: linear-gradient(rgba(245, 234, 208, 0.8), rgba(245, 234, 208, 0.8));
+}
+
+.madina-jump-white {
+  background-image: linear-gradient(rgba(255, 251, 235, 0.95), rgba(255, 251, 235, 0.95));
+}
+
+.madina-jump-dark {
+  background-image: linear-gradient(rgba(41, 35, 24, 0.9), rgba(41, 35, 24, 0.9));
+}
+
+.madina-word-hover-light:hover {
+  background-image: linear-gradient(rgba(20, 83, 45, 0.1), rgba(20, 83, 45, 0.1));
+}
+
+.madina-word-hover-dark:hover {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.1));
+}
+
+.madina-word-selected-light {
+  background-image: linear-gradient(rgba(20, 83, 45, 0.16), rgba(20, 83, 45, 0.16));
+}
+
+.madina-word-selected-dark {
+  background-image: linear-gradient(rgba(6, 78, 59, 0.65), rgba(6, 78, 59, 0.65));
+}
+
 /* Subtle custom scrollbar & scroll-chaining containment for modals, drawers & lists */
 .toc-scroll {
   overscroll-behavior: contain;
