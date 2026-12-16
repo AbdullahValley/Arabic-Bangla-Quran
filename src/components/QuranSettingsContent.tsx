@@ -607,7 +607,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <img
-                src="/pwa-192x192.png"
+                src="/pwa-192x192.png?v=2"
                 alt="Al Quran"
                 className="h-8 w-8 shrink-0 rounded-lg border border-black/10 bg-white object-cover shadow-xs"
               />
@@ -649,7 +649,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <img
-                    src="/pwa-192x192.png"
+                    src="/pwa-192x192.png?v=2"
                     alt="Al Quran"
                     className="h-12 w-12 shrink-0 rounded-xl border border-black/10 bg-white object-cover shadow-xs"
                   />
