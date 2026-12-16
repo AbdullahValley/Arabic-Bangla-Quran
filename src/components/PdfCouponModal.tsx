@@ -138,7 +138,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
                 id="pdf-coupon-modal-title"
                 className="font-book-serif text-base font-bold sm:text-lg"
               >
-                আমার পছন্দের PDF তৈরি ও ডাউনলোড
+                কাস্টমাইজ কুরআন সংগ্রহ করুন
               </h2>
               <p className={`text-xs ${mutedClass}`}>
                 ডাউনলোডের আগে ৬ সংখ্যার গোপন কুপন কোড দিন
@@ -168,13 +168,13 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
                 className={`flex flex-wrap items-center justify-between gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed ${borderClass}`}
               >
                 <span className={`min-w-0 flex-1 ${mutedClass}`}>
-                  নমুনা পাতা একটু পড়ে দেখতে কিংবা নতুন কুপন কোড ও সহায়তার জন্য WhatsApp করুন
+                  নমুনা পাতা একটু পড়ে দেখতে কিংবা কুপন কোড নিতে WhatsApp করুন।
                 </span>
                 <a
                   href={waLink.href}
                   target={waLink.openInNewTab ? '_blank' : undefined}
                   rel={waLink.openInNewTab ? 'noopener noreferrer' : undefined}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-2xl border px-4 py-2 text-xs font-semibold transition-colors sm:text-[13px] ${
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors sm:text-[13px] ${
                     theme === 'dark'
                       ? 'border-emerald-700/60 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/70'
                       : 'border-[#B8C9BF] bg-[#E4ECE7] text-[#14532D] hover:bg-[#D7E4DC]'
@@ -216,59 +216,68 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
 
           {/* Scannable Note Card */}
           <div
-            className={`rounded-lg border px-3.5 py-3 text-xs leading-relaxed ${noteBoxClass}`}
+            className={`rounded-lg border px-3.5 py-3.5 text-xs leading-relaxed ${noteBoxClass}`}
           >
-            <div className={`flex items-start gap-1.5 font-semibold ${accentTextClass}`}>
+            <div className={`flex items-start gap-2 font-medium leading-relaxed ${accentTextClass}`}>
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>আপনি পাবেন সম্পূর্ণ আপনার পছন্দমতো কাস্টম কুরআন</span>
+              <span>
+                আপনার নিজের পছন্দমতো কুরআন সাজিয়ে নিন। এতে পেজ নম্বরসহ গোছানো সূচিপত্র থাকছে। B5 সাইজের এই প্রিন্ট-রেডি PDF যেকোনো জায়গা থেকে প্রিন্ট করে অনায়াসেই বইয়ের মতো পড়তে পারবেন।
+              </span>
             </div>
-
-            <p className={`mt-1.5 ${mutedClass}`}>
-              নিচের মূল আরবির ধরন ও অনুবাদগুলো থেকে পছন্দমতো মিলিয়ে PDF সাজাতে পারবেন:
-            </p>
 
             {/* Arabic Font & Tajweed Options */}
-            <div className="mt-2 space-y-1.5">
-              <div className={`text-[11px] font-semibold ${mutedClass}`}>
-                মূল আরবি (ফন্ট ও তাজউইদ বিকল্প):
+            <div
+              className={`mt-3 rounded-md border p-2.5 ${
+                theme === 'dark'
+                  ? 'border-[#332E29] bg-[#161411]'
+                  : theme === 'white'
+                    ? 'border-neutral-200 bg-white'
+                    : 'border-[#E2D8C5] bg-[#FBF8F1]'
+              }`}
+            >
+              <div className={`text-[11px] font-bold tracking-wide ${accentTextClass}`}>
+                মূল আরবি (ফন্ট ও তাজউইদ বিকল্প)
               </div>
-              <ul className="space-y-1.5 font-medium">
-                <li className="flex items-start gap-1.5">
-                  <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
-                  <span>মূল আরবি - ক্যালিগ্রাফিক নাস্তালিক ফন্ট</span>
-                </li>
-                <li className="flex items-start gap-1.5">
-                  <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
-                  <span>মূল আরবি - ক্যালিগ্রাফিক নাস্তালিক ফন্ট (তাজউইদ রং সহ)</span>
-                </li>
-                <li className="flex items-start gap-1.5">
-                  <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
-                  <span>মূল আরবি - মাদানী উসমানি ফন্ট</span>
-                </li>
-                <li className="flex items-start gap-1.5">
-                  <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
-                  <span>মূল আরবি - মাদানী উসমানি ফন্ট (তাজউইদ রং সহ)</span>
-                </li>
-              </ul>
+              <p className="mt-1 font-medium leading-relaxed">
+                বাংলাদেশী নাস্তালিক ও আরব দেশীয় মাদানী উসমানি—এই দুই ফন্টেই সাধারণ এবং রঙিন তাজউইদসহ কুরআন বেছে নেওয়ার সুবিধা রয়েছে।
+              </p>
+              <div className={`mt-2 grid grid-cols-2 gap-2 border-t pt-2 text-[11px] ${borderClass}`}>
+                <div>
+                  <div className="font-semibold">বাংলাদেশী নাস্তালিক</div>
+                  <div className={mutedClass}>সাধারণ · রঙিন তাজউইদ</div>
+                </div>
+                <div>
+                  <div className="font-semibold">মাদানী উসমানি</div>
+                  <div className={mutedClass}>সাধারণ · রঙিন তাজউইদ</div>
+                </div>
+              </div>
             </div>
 
-            {/* Translation Options */}
-            <div className={`mt-2.5 border-t pt-2 ${borderClass}`}>
-              <div className={`text-[11px] font-semibold ${mutedClass}`}>
-                ঐচ্ছিক অনুবাদ (এক বা একাধিক):
+            {/* Mukhtasar Translation Options */}
+            <div
+              className={`mt-2.5 rounded-md border p-2.5 ${
+                theme === 'dark'
+                  ? 'border-[#332E29] bg-[#161411]'
+                  : theme === 'white'
+                    ? 'border-neutral-200 bg-white'
+                    : 'border-[#E2D8C5] bg-[#FBF8F1]'
+              }`}
+            >
+              <div className={`text-[11px] font-bold tracking-wide ${accentTextClass}`}>
+                মুখতাসার অনুবাদ (বাংলা, ইংরেজি, আরবি)
               </div>
               <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-medium">
                 <li className="flex items-center gap-1.5">
                   <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
-                  <span>বাংলা অনুবাদ</span>
+                  <span>মুখতাসার বাংলা</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
-                  <span>ইংরেজি অনুবাদ</span>
+                  <span>মুখতাসার ইংরেজি</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
-                  <span>আরবি অনুবাদ</span>
+                  <span>মুখতাসার আরবি</span>
                 </li>
               </ul>
             </div>
