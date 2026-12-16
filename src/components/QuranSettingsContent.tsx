@@ -218,7 +218,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
               }`}
             >
               <Download className="h-3.5 w-3.5" />
-              <span>পছন্দমতো কুরআন PDF সংগ্রহ করুন</span>
+              <span>কাস্টমাইজড কুরআন নিন</span>
             </button>
           )}
         </div>
@@ -607,9 +607,9 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <img
-                src="/favicon.svg"
+                src="/pwa-192x192.png"
                 alt="Al Quran"
-                className="h-7 w-7 shrink-0 rounded-md object-contain p-0.5"
+                className="h-8 w-8 shrink-0 rounded-lg border border-black/10 bg-white object-cover shadow-xs"
               />
               <div className="min-w-0">
                 <div className="font-book-serif truncate text-xs font-semibold">
@@ -649,9 +649,9 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <img
-                    src="/favicon.svg"
+                    src="/pwa-192x192.png"
                     alt="Al Quran"
-                    className="h-12 w-12 shrink-0 rounded-xl object-contain p-1.5"
+                    className="h-12 w-12 shrink-0 rounded-xl border border-black/10 bg-white object-cover shadow-xs"
                   />
                   <div>
                     <h3
