@@ -5,11 +5,10 @@
   "description": "তাদাব্বুর কুরআনুল কারীম — সূরা বাই সূরা আরবি কুরআন, বাংলা অনুবাদ, শব্দ বিশ্লেষণ ও তিলাওয়াত।",
   "start_url": "/",
   "scope": "/",
-  "display": "fullscreen",
-  "display_override": ["fullscreen", "standalone"],
+  "display": "standalone",
   "orientation": "any",
-  "theme_color": "#D1E3D7",
-  "background_color": "#D1E3D7",
+  "theme_color": "#F3EDE0",
+  "background_color": "#F3EDE0",
   "icons": [
     {
       "src": "/pwa-192x192.png",
