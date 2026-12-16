@@ -499,16 +499,16 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
           bottomNavVisible ? 'pb-20' : 'pb-6'
         } ${pageBgClass}`}
       >
-        {/* Top Mobile Index Header Sections: Last Read (5) & My Favorites (10) */}
+        {/* Compact Quick Access Band: Last Read & Favorites */}
         <div className={`border-b ${sectionBandClass}`}>
-          {/* Section 1: Last Read (Up to 5 ayahs) */}
-          <div className={`border-b px-3.5 py-3 ${borderClass}`}>
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <h2 className="font-book-serif text-xs font-semibold">
+          {/* Last Read (up to 5) */}
+          <div className={`border-b px-3 py-2 ${borderClass}`}>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <h2 className={`font-book-serif text-[11px] font-semibold ${mutedClass}`}>
                 আমার সর্বশেষ পঠিত
               </h2>
             </div>
-            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
               {lastReadAyahs.slice(0, 5).map((item) => {
                 const label = formatSurahAyahLabel(
                   surahs,
@@ -523,7 +523,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                       onSelectSurah(item.surahId, item.ayahNumber);
                       onClose();
                     }}
-                    className={`font-book-serif inline-flex min-h-[36px] shrink-0 items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${chipClass}`}
+                    className={`font-book-serif inline-flex h-7 shrink-0 items-center rounded-md border px-2.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${chipClass}`}
                   >
                     {label}
                   </button>
@@ -532,14 +532,14 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
             </div>
           </div>
 
-          {/* Section 2: My Favorites (Up to 10 ayahs, default 10, drag & drop + changeable) */}
-          <div className="px-3.5 py-3">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-baseline gap-1.5">
-                <h2 className="font-book-serif text-xs font-semibold">
+          {/* Favorites (up to 10, drag-reorderable) */}
+          <div className="px-3 py-2">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <div className="flex items-baseline gap-1">
+                <h2 className={`font-book-serif text-[11px] font-semibold ${mutedClass}`}>
                   আমার প্রিয় আয়াত
                 </h2>
-                <span className={`font-book-serif text-xs ${mutedClass}`}>
+                <span className={`font-book-serif text-[11px] tabular-nums ${mutedClass}`}>
                   ({toBengaliDigits(favoriteAyahs.length)}/{toBengaliDigits(MAX_FAVORITE_AYAHS)})
                 </span>
               </div>
@@ -550,11 +550,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                   setEditingIdx(null);
                   setManageOpen(true);
                 }}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                  theme === 'dark'
-                    ? 'border-[#332E29] bg-[#221E1A] text-emerald-300'
-                    : 'border-[#D7CCB8] bg-[#FBF8F1] text-[#14532D]'
-                }`}
+                className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold transition-colors ${accentTextClass}`}
               >
                 <Edit2 className="h-3 w-3" />
                 <span>পরিবর্তন</span>
@@ -565,12 +561,12 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
               <button
                 type="button"
                 onClick={() => setManageOpen(true)}
-                className={`w-full rounded-md border border-dashed py-2.5 text-center text-xs ${borderClass} ${mutedClass}`}
+                className={`w-full rounded-md border border-dashed py-1.5 text-center text-[11px] ${borderClass} ${mutedClass}`}
               >
-                + প্রিয় আয়াত যোগ করুন (সর্বোচ্চ ১০টি)
+                + প্রিয় আয়াত যোগ করুন
               </button>
             ) : (
-              <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
                 {favoriteAyahs.map((item, idx) => {
                   const isDragging = stripDraggingIdx === idx;
                   const label = formatSurahAyahLabel(
@@ -584,11 +580,11 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                       ref={(el) => {
                         stripChipRefs.current[idx] = el;
                       }}
-                      className={`inline-flex min-h-[36px] shrink-0 items-center rounded-full border transition-[transform,box-shadow] ${chipClass} ${
+                      className={`inline-flex h-7 shrink-0 items-center rounded-md border transition-[transform,box-shadow] ${chipClass} ${
                         isDragging
                           ? theme === 'dark'
-                            ? 'z-10 scale-[1.05] ring-2 ring-emerald-400/75 shadow-md'
-                            : 'z-10 scale-[1.05] ring-2 ring-[#14532D]/50 shadow-md'
+                            ? 'z-10 scale-[1.04] ring-2 ring-emerald-400/75 shadow-md'
+                            : 'z-10 scale-[1.04] ring-2 ring-[#14532D]/50 shadow-md'
                           : ''
                       }`}
                     >
@@ -597,11 +593,11 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                         aria-label={`${label} টেনে ক্রম পরিবর্তন করুন`}
                         title="টেনে আগে-পরে সাজান"
                         onPointerDown={(e) => startStripDrag(e, idx)}
-                        className={`flex touch-none items-center justify-center py-1.5 pl-2.5 pr-1 opacity-55 ${
+                        className={`flex touch-none items-center justify-center py-1 pl-1.5 pr-0.5 opacity-50 ${
                           isDragging ? 'cursor-grabbing opacity-100' : 'cursor-grab'
                         }`}
                       >
-                        <GripVertical className="h-3.5 w-3.5" />
+                        <GripVertical className="h-3 w-3" />
                       </span>
                       <button
                         type="button"
@@ -609,7 +605,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                           onSelectSurah(item.surahId, item.ayahNumber);
                           onClose();
                         }}
-                        className="font-book-serif py-1.5 pr-3.5 pl-0.5 text-xs font-semibold whitespace-nowrap"
+                        className="font-book-serif py-1 pr-2.5 pl-0.5 text-[11px] font-semibold whitespace-nowrap"
                       >
                         {label}
                       </button>
@@ -621,74 +617,79 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
           </div>
         </div>
 
-        {/* Section 3: Index (Surah / Juz / Page) / Bookmarks Switcher & List */}
-        <div
-          className={`flex items-center justify-between gap-2 border-b px-3.5 py-2.5 ${borderClass}`}
-        >
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onChangeTab('surahs')}
-              className={`font-book-serif rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                activeTab === 'surahs'
-                  ? theme === 'dark'
-                    ? 'bg-emerald-950/70 text-emerald-200 ring-1 ring-emerald-500/60'
-                    : 'bg-[#14532D]/10 text-[#14532D] ring-1 ring-[#14532D]/30'
-                  : mutedClass
-              }`}
-            >
-              সূচিপত্র ({toBengaliDigits(surahs.length)})
-            </button>
+        {/* Sticky Compact Navigation & Controls Header */}
+        <div className={`sticky top-0 z-10 border-b backdrop-blur-md ${borderClass} ${
+          theme === 'paper'
+            ? 'bg-[#FBF8F1]/95'
+            : theme === 'white'
+              ? 'bg-white/95'
+              : 'bg-[#141210]/95'
+        }`}>
+          {/* Primary Tab Underline Bar + Inline Filter */}
+          <div className={`flex items-center justify-between gap-2 border-b px-3 ${borderClass}`}>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => onChangeTab('surahs')}
+                className={`font-book-serif relative py-2 text-xs font-semibold transition-colors ${
+                  activeTab === 'surahs'
+                    ? `${accentTextClass} after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 ${
+                        theme === 'dark' ? 'after:bg-emerald-400' : 'after:bg-[#14532D]'
+                      }`
+                    : mutedClass
+                }`}
+              >
+                সূচিপত্র ({toBengaliDigits(surahs.length)})
+              </button>
 
-            <button
-              type="button"
-              onClick={() => onChangeTab('bookmarks')}
-              className={`font-book-serif rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                activeTab === 'bookmarks'
-                  ? theme === 'dark'
-                    ? 'bg-emerald-950/70 text-emerald-200 ring-1 ring-emerald-500/60'
-                    : 'bg-[#14532D]/10 text-[#14532D] ring-1 ring-[#14532D]/30'
-                  : mutedClass
-              }`}
-            >
-              সংরক্ষিত ({toBengaliDigits(bookmarks.length)})
-            </button>
+              <button
+                type="button"
+                onClick={() => onChangeTab('bookmarks')}
+                className={`font-book-serif relative py-2 text-xs font-semibold transition-colors ${
+                  activeTab === 'bookmarks'
+                    ? `${accentTextClass} after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 ${
+                        theme === 'dark' ? 'after:bg-emerald-400' : 'after:bg-[#14532D]'
+                      }`
+                    : mutedClass
+                }`}
+              >
+                সংরক্ষিত ({toBengaliDigits(bookmarks.length)})
+              </button>
+            </div>
+
+            {activeTab === 'surahs' && browseMode === 'surah' && (
+              <div className="flex items-center gap-0.5 text-[11px]">
+                {(['all', 'মাক্কী', 'মাদানী'] as const).map((type) => {
+                  const label = type === 'all' ? 'সব' : type;
+                  const active = filterType === type;
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setFilterType(type)}
+                      className={`rounded px-2 py-0.5 font-medium transition-colors ${
+                        active
+                          ? theme === 'dark'
+                            ? 'bg-[#26221D] text-emerald-300'
+                            : 'bg-[#EFE8D8] text-[#14532D]'
+                          : mutedClass
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {activeTab === 'surahs' && browseMode === 'surah' && (
-            <div className="flex items-center gap-1 text-[11px]">
-              {(['all', 'মাক্কী', 'মাদানী'] as const).map((type) => {
-                const label = type === 'all' ? 'সব' : type;
-                const active = filterType === type;
-                return (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => setFilterType(type)}
-                    className={`rounded px-2 py-1 font-medium transition-colors ${
-                      active
-                        ? theme === 'dark'
-                          ? 'bg-[#26221D] text-emerald-300'
-                          : 'bg-[#EFE8D8] text-[#14532D]'
-                        : mutedClass
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {activeTab === 'surahs' ? (
-          <>
-            {/* Browse Mode Switcher: Surah | Juz | Page */}
-            <div className={`border-b px-3.5 py-2 ${borderClass}`}>
+          {activeTab === 'surahs' && (
+            <div className="space-y-1.5 px-3 py-2">
+              {/* Browse Mode Switcher: Surah | Juz | Page */}
               <div
                 role="tablist"
                 aria-label="সূচিপত্রের ধরন"
-                className={`font-book-serif grid grid-cols-3 gap-1 rounded-md border p-0.5 text-xs font-semibold ${borderClass} ${
+                className={`font-book-serif grid grid-cols-3 gap-0.5 rounded-md border p-0.5 text-[11px] font-semibold ${borderClass} ${
                   theme === 'paper'
                     ? 'bg-[#EFE8D8]'
                     : theme === 'white'
@@ -709,7 +710,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                     role="tab"
                     aria-selected={browseMode === m.id}
                     onClick={() => setBrowseMode(m.id)}
-                    className={`min-h-[34px] rounded px-2 py-1.5 text-center transition-colors ${
+                    className={`rounded py-1 text-center transition-colors ${
                       browseMode === m.id
                         ? theme === 'dark'
                           ? 'bg-[#2A2520] text-emerald-300 shadow-xs'
@@ -721,11 +722,50 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                   </button>
                 ))}
               </div>
-            </div>
 
-            {browseMode === 'juz' && (
-              <>
-                <div className={`space-y-2 border-b px-3.5 py-2.5 ${borderClass}`}>
+              {/* Compact Mode Action Bar */}
+              {browseMode === 'surah' && (
+                <SurahAyahJumpBar
+                  surahs={surahs}
+                  defaultSurahId={currentSurahId}
+                  theme={theme}
+                  compact
+                  onJump={(surahId, ayahNumber) => {
+                    onSelectSurah(surahId, ayahNumber);
+                    onClose();
+                  }}
+                />
+              )}
+
+              {browseMode === 'juz' && (
+                <div className="flex items-center gap-1.5">
+                  <div className="relative min-w-0 flex-1">
+                    <Search
+                      className={`pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 ${mutedClass}`}
+                    />
+                    <input
+                      type="search"
+                      value={juzQuery}
+                      onChange={(e) => setJuzQuery(e.target.value)}
+                      placeholder="জুয বা সূরা খুঁজুন..."
+                      className={`w-full rounded-md border py-1.5 pr-7 pl-7 text-xs outline-none focus:ring-1 ${
+                        theme === 'dark'
+                          ? 'focus:ring-emerald-500'
+                          : 'focus:ring-[#14532D]'
+                      } ${selectClass}`}
+                    />
+                    {juzQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setJuzQuery('')}
+                        aria-label="অনুসন্ধান মুছুন"
+                        className={`absolute top-1.5 right-1.5 rounded p-0.5 ${mutedClass}`}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -737,7 +777,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                         setJuzJumpInput('');
                       }
                     }}
-                    className="font-book-serif flex items-center gap-2"
+                    className="font-book-serif flex shrink-0 items-center gap-1"
                   >
                     <input
                       type="text"
@@ -747,9 +787,9 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                       onChange={(e) =>
                         setJuzJumpInput(e.target.value.replace(/[^0-9০-৯]/g, ''))
                       }
-                      placeholder={`সরাসরি জুয/পারা (১–${toBengaliDigits(TOTAL_JUZ_COUNT)})`}
+                      placeholder={`পারা ১–${toBengaliDigits(TOTAL_JUZ_COUNT)}`}
                       aria-label="সরাসরি জুয নম্বর"
-                      className={`min-w-0 flex-1 rounded-md border px-2.5 py-1.5 text-xs tabular-nums outline-none focus:ring-1 ${
+                      className={`w-[74px] rounded-md border px-2 py-1.5 text-center text-xs tabular-nums outline-none focus:ring-1 ${
                         theme === 'dark'
                           ? 'focus:ring-emerald-500'
                           : 'focus:ring-[#14532D]'
@@ -757,7 +797,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                     />
                     <button
                       type="submit"
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-md px-3.5 py-1.5 text-xs font-semibold text-white ${
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold text-white ${
                         theme === 'dark' ? 'bg-emerald-600' : 'bg-[#14532D]'
                       }`}
                     >
@@ -765,158 +805,12 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                       <span>যান</span>
                     </button>
                   </form>
-
-                  <div className="relative">
-                    <Search
-                      className={`pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 ${mutedClass}`}
-                    />
-                    <input
-                      type="search"
-                      value={juzQuery}
-                      onChange={(e) => setJuzQuery(e.target.value)}
-                      placeholder="জুয, পারা বা সূরার নাম খুঁজুন..."
-                      className={`w-full rounded-md border py-1.5 pr-8 pl-8 text-xs outline-none focus:ring-1 ${
-                        theme === 'dark'
-                          ? 'focus:ring-emerald-500'
-                          : 'focus:ring-[#14532D]'
-                      } ${selectClass}`}
-                    />
-                    {juzQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setJuzQuery('')}
-                        aria-label="অনুসন্ধান মুছুন"
-                        className={`absolute top-2 right-2 rounded p-0.5 ${mutedClass}`}
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
                 </div>
+              )}
 
-                {filteredJuzs.length === 0 ? (
-                  <div className={`px-4 py-12 text-center text-xs ${mutedClass}`}>
-                    কোনো জুয/পারা পাওয়া যায়নি।
-                  </div>
-                ) : (
-                  <div className={`divide-y ${rowDivideClass}`}>
-                    {filteredJuzs.map((juz) => {
-                      const isActive =
-                        activeView === 'reader' &&
-                        juz.juzNumber === activeLocation.juzNumber;
-                      return (
-                        <button
-                          key={juz.juzNumber}
-                          type="button"
-                          onClick={() => jumpToVerse(juz.startSurah, juz.startAyah)}
-                          className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors ${rowHoverClass} ${
-                            isActive
-                              ? theme === 'dark'
-                                ? 'bg-[#221E1A]'
-                                : theme === 'paper'
-                                  ? 'bg-[#F2E9D5]/75'
-                                  : 'bg-neutral-100'
-                              : ''
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-center gap-3.5">
-                            <span
-                              className={`font-book-serif w-7 shrink-0 text-center text-sm font-semibold tabular-nums ${
-                                isActive ? accentTextClass : mutedClass
-                              }`}
-                            >
-                              {toBengaliDigits(juz.juzNumber)}
-                            </span>
-                            <div className="min-w-0">
-                              <div
-                                className={`font-book-serif truncate text-[15px] font-semibold ${
-                                  isActive ? accentTextClass : ''
-                                }`}
-                              >
-                                পারা {toBengaliDigits(juz.juzNumber)} · {juz.nameBn}
-                              </div>
-                              <div className={`mt-0.5 truncate text-xs ${mutedClass}`}>
-                                {formatVerseRangeLabel(
-                                  surahsById,
-                                  juz.startSurah,
-                                  juz.startAyah,
-                                  juz.endSurah,
-                                  juz.endAyah
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="shrink-0 text-right">
-                            <div
-                              dir="rtl"
-                              lang="ar"
-                              className={`font-qpc-nastaleeq quran-text text-lg leading-none ${accentTextClass}`}
-                            >
-                              {juz.nameAr}
-                            </div>
-                            <div
-                              className={`font-book-serif mt-1 text-[11px] tabular-nums ${mutedClass}`}
-                            >
-                              পৃষ্ঠা {toBengaliDigits(juz.startPage)}–
-                              {toBengaliDigits(juz.endPage)}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            )}
-
-            {browseMode === 'page' && (
-              <>
-                <div className={`space-y-2 border-b px-3.5 py-2.5 ${borderClass}`}>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const parsed = parsePositiveIntInput(pageJumpInput) ?? 1;
-                      const clamped = Math.max(
-                        1,
-                        Math.min(TOTAL_MUSHAF_PAGES, parsed)
-                      );
-                      const page = MUSHAF_PAGES[clamped - 1];
-                      if (page) {
-                        jumpToVerse(page.startSurah, page.startAyah);
-                        setPageJumpInput('');
-                      }
-                    }}
-                    className="font-book-serif flex items-center gap-2"
-                  >
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      enterKeyHint="go"
-                      value={pageJumpInput}
-                      onChange={(e) =>
-                        setPageJumpInput(e.target.value.replace(/[^0-9০-৯]/g, ''))
-                      }
-                      placeholder={`সরাসরি পৃষ্ঠা (১–${toBengaliDigits(TOTAL_MUSHAF_PAGES)})`}
-                      aria-label="সরাসরি পৃষ্ঠা নম্বর"
-                      className={`min-w-0 flex-1 rounded-md border px-2.5 py-1.5 text-xs tabular-nums outline-none focus:ring-1 ${
-                        theme === 'dark'
-                          ? 'focus:ring-emerald-500'
-                          : 'focus:ring-[#14532D]'
-                      } ${selectClass}`}
-                    />
-                    <button
-                      type="submit"
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-md px-3.5 py-1.5 text-xs font-semibold text-white ${
-                        theme === 'dark' ? 'bg-emerald-600' : 'bg-[#14532D]'
-                      }`}
-                    >
-                      <CornerDownRight className="h-3.5 w-3.5" />
-                      <span>যান</span>
-                    </button>
-                  </form>
-
-                  <div className="flex items-center gap-2">
+              {browseMode === 'page' && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5">
                     <ThemedDropdownSelect
                       ariaLabel="জুয অনুযায়ী পৃষ্ঠা ফিল্টার"
                       listAriaLabel="সব জুয (৩০) তালিকা"
@@ -931,7 +825,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                       }
                       theme={theme}
                       menuMinWidth={248}
-                      buttonClassName={`w-[116px] shrink-0 px-2 py-1.5 text-xs ${selectClass}`}
+                      buttonClassName={`min-w-0 flex-1 px-2.5 py-1.5 text-xs ${selectClass}`}
                       options={[
                         {
                           value: 'all',
@@ -946,296 +840,405 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                       ]}
                     />
 
-                    <div className="relative min-w-0 flex-1">
-                      <Search
-                        className={`pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 ${mutedClass}`}
-                      />
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const parsed = parsePositiveIntInput(pageJumpInput) ?? 1;
+                        const clamped = Math.max(
+                          1,
+                          Math.min(TOTAL_MUSHAF_PAGES, parsed)
+                        );
+                        const page = MUSHAF_PAGES[clamped - 1];
+                        if (page) {
+                          jumpToVerse(page.startSurah, page.startAyah);
+                          setPageJumpInput('');
+                        }
+                      }}
+                      className="font-book-serif flex shrink-0 items-center gap-1"
+                    >
                       <input
-                        type="search"
-                        value={pageQuery}
-                        onChange={(e) => setPageQuery(e.target.value)}
-                        placeholder="পৃষ্ঠা বা সূরা..."
-                        className={`w-full rounded-md border py-1.5 pr-7 pl-8 text-xs outline-none focus:ring-1 ${
+                        type="text"
+                        inputMode="numeric"
+                        enterKeyHint="go"
+                        value={pageJumpInput}
+                        onChange={(e) =>
+                          setPageJumpInput(e.target.value.replace(/[^0-9০-৯]/g, ''))
+                        }
+                        placeholder={`পৃ. ১–${toBengaliDigits(TOTAL_MUSHAF_PAGES)}`}
+                        aria-label="সরাসরি পৃষ্ঠা নম্বর"
+                        className={`w-[78px] rounded-md border px-2 py-1.5 text-center text-xs tabular-nums outline-none focus:ring-1 ${
                           theme === 'dark'
                             ? 'focus:ring-emerald-500'
                             : 'focus:ring-[#14532D]'
                         } ${selectClass}`}
                       />
-                      {pageQuery && (
-                        <button
-                          type="button"
-                          onClick={() => setPageQuery('')}
-                          aria-label="অনুসন্ধান মুছুন"
-                          className={`absolute top-2 right-2 rounded p-0.5 ${mutedClass}`}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
+                      <button
+                        type="submit"
+                        aria-label="নির্দিষ্ট পৃষ্ঠায় যান"
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold text-white ${
+                          theme === 'dark' ? 'bg-emerald-600' : 'bg-[#14532D]'
+                        }`}
+                      >
+                        <CornerDownRight className="h-3.5 w-3.5" />
+                        <span>যান</span>
+                      </button>
+                    </form>
                   </div>
-                </div>
 
-                {filteredPages.length === 0 ? (
-                  <div className={`px-4 py-12 text-center text-xs ${mutedClass}`}>
-                    কোনো পৃষ্ঠা পাওয়া যায়নি।
-                  </div>
-                ) : (
-                  <div className={`divide-y ${rowDivideClass}`}>
-                    {filteredPages.map((page) => {
-                      const isActive =
-                        activeView === 'reader' &&
-                        page.pageNumber === activeLocation.pageNumber;
-                      return (
-                        <button
-                          key={page.pageNumber}
-                          type="button"
-                          onClick={() =>
-                            jumpToVerse(page.startSurah, page.startAyah)
-                          }
-                          className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors ${rowHoverClass} ${
-                            isActive
-                              ? theme === 'dark'
-                                ? 'bg-[#221E1A]'
-                                : theme === 'paper'
-                                  ? 'bg-[#F2E9D5]/75'
-                                  : 'bg-neutral-100'
-                              : ''
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-center gap-3.5">
-                            <span
-                              className={`font-book-serif w-8 shrink-0 text-center text-sm font-semibold tabular-nums ${
-                                isActive ? accentTextClass : mutedClass
-                              }`}
-                            >
-                              {toBengaliDigits(page.pageNumber)}
-                            </span>
-                            <div className="min-w-0">
-                              <div
-                                className={`font-book-serif text-[15px] font-semibold ${
-                                  isActive ? accentTextClass : ''
-                                }`}
-                              >
-                                পৃষ্ঠা {toBengaliDigits(page.pageNumber)}
-                              </div>
-                              <div className={`mt-0.5 truncate text-xs ${mutedClass}`}>
-                                {formatVerseRangeLabel(
-                                  surahsById,
-                                  page.startSurah,
-                                  page.startAyah,
-                                  page.endSurah,
-                                  page.endAyah
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          <span
-                            className={`font-book-serif shrink-0 rounded-md border px-2 py-1 text-[11px] font-medium ${borderClass} ${accentTextClass}`}
-                          >
-                            পারা {toBengaliDigits(page.juzNumber)}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            )}
-
-            {browseMode === 'surah' && (
-              <>
-                <div className={`border-b px-3.5 py-2.5 ${borderClass}`}>
-                  <SurahAyahJumpBar
-                    surahs={surahs}
-                    defaultSurahId={currentSurahId}
-                    theme={theme}
-                    compact
-                    onJump={(surahId, ayahNumber) => {
-                      onSelectSurah(surahId, ayahNumber);
-                      onClose();
-                    }}
-                  />
-                </div>
-
-                <div className={`divide-y ${rowDivideClass}`}>
-              {filteredSurahs.map((surah) => {
-                const isActive =
-                  activeView === 'reader' && surah.id === currentSurahId;
-                const extra = getSurahExtraInfo(surah.id);
-                const isJumpOpen = jumpSurahId === surah.id;
-                const maxAyah = surah.ayahCount || surah.ayahs.length || 1;
-
-                return (
-                  <div
-                    key={surah.id}
-                    className={
-                      isActive
-                        ? theme === 'dark'
-                          ? 'bg-[#221E1A]'
-                          : theme === 'paper'
-                            ? 'bg-[#F2E9D5]/75'
-                            : 'bg-neutral-100'
-                        : ''
-                    }
-                  >
-                    <div className="flex items-center justify-between gap-2 px-4 py-3">
+                  <div className="relative">
+                    <Search
+                      className={`pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 ${mutedClass}`}
+                    />
+                    <input
+                      type="search"
+                      value={pageQuery}
+                      onChange={(e) => setPageQuery(e.target.value)}
+                      placeholder="পৃষ্ঠা বা সূরার নাম খুঁজুন..."
+                      className={`w-full rounded-md border py-1.5 pr-7 pl-7 text-xs outline-none focus:ring-1 ${
+                        theme === 'dark'
+                          ? 'focus:ring-emerald-500'
+                          : 'focus:ring-[#14532D]'
+                      } ${selectClass}`}
+                    />
+                    {pageQuery && (
                       <button
                         type="button"
-                        onClick={() => {
-                          onSelectSurah(surah.id);
-                          onClose();
-                        }}
-                        className={`flex min-w-0 flex-1 items-center justify-between gap-3 rounded-md text-left transition-colors ${rowHoverClass}`}
+                        onClick={() => setPageQuery('')}
+                        aria-label="অনুসন্ধান মুছুন"
+                        className={`absolute top-1.5 right-1.5 rounded p-0.5 ${mutedClass}`}
                       >
-                        <div className="flex min-w-0 items-center gap-3.5">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {activeTab === 'surahs' ? (
+          <>
+            {browseMode === 'juz' && (
+              filteredJuzs.length === 0 ? (
+                <div className={`px-4 py-10 text-center text-xs ${mutedClass}`}>
+                  কোনো জুয/পারা পাওয়া যায়নি।
+                </div>
+              ) : (
+                <div className={`divide-y ${rowDivideClass}`}>
+                  {filteredJuzs.map((juz) => {
+                    const isActive =
+                      activeView === 'reader' &&
+                      juz.juzNumber === activeLocation.juzNumber;
+                    return (
+                      <button
+                        key={juz.juzNumber}
+                        type="button"
+                        onClick={() => jumpToVerse(juz.startSurah, juz.startAyah)}
+                        className={`flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors ${rowHoverClass} ${
+                          isActive
+                            ? theme === 'dark'
+                              ? 'bg-[#221E1A]'
+                              : theme === 'paper'
+                                ? 'bg-[#F2E9D5]/75'
+                                : 'bg-neutral-100'
+                            : ''
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
                           <span
-                            className={`font-book-serif w-7 shrink-0 text-center text-sm font-semibold tabular-nums ${
+                            className={`font-book-serif w-6 shrink-0 text-center text-xs font-semibold tabular-nums ${
                               isActive ? accentTextClass : mutedClass
                             }`}
                           >
-                            {surah.serialBn}
+                            {toBengaliDigits(juz.juzNumber)}
                           </span>
-
                           <div className="min-w-0">
                             <div
-                              className={`font-book-serif truncate text-[15px] font-semibold ${
+                              className={`font-book-serif truncate text-sm font-semibold ${
                                 isActive ? accentTextClass : ''
                               }`}
                             >
-                              {surah.name}
+                              পারা {toBengaliDigits(juz.juzNumber)} · {juz.nameBn}
                             </div>
-                            <div
-                              className={`mt-0.5 flex items-center gap-1.5 truncate text-xs ${mutedClass}`}
-                            >
-                              <span className="truncate">{surah.nameMeaning}</span>
-                              <span aria-hidden="true">·</span>
-                              <RevelationIcon
-                                type={surah.revelationType}
-                                theme={theme}
-                                className="h-3.5 w-3.5 shrink-0"
-                              />
-                              <span className="shrink-0">{surah.revelationType}</span>
+                            <div className={`mt-0.5 truncate text-[11px] ${mutedClass}`}>
+                              {formatVerseRangeLabel(
+                                surahsById,
+                                juz.startSurah,
+                                juz.startAyah,
+                                juz.endSurah,
+                                juz.endAyah
+                              )}
                             </div>
                           </div>
                         </div>
 
                         <div className="shrink-0 text-right">
-                          {extra?.ar && (
-                            <div
-                              dir="rtl"
-                              lang="ar"
-                              className={`font-qpc-nastaleeq quran-text text-lg leading-none ${accentTextClass}`}
-                            >
-                              {extra.ar}
-                            </div>
-                          )}
                           <div
-                            className={`font-book-serif mt-1 text-[11px] tabular-nums ${mutedClass}`}
+                            dir="rtl"
+                            lang="ar"
+                            className={`font-qpc-nastaleeq quran-text text-base leading-none ${accentTextClass}`}
                           >
-                            {surah.ayahCountBn} আয়াত
+                            {juz.nameAr}
+                          </div>
+                          <div
+                            className={`font-book-serif mt-1 text-[10px] tabular-nums ${mutedClass}`}
+                          >
+                            পৃ. {toBengaliDigits(juz.startPage)}–
+                            {toBengaliDigits(juz.endPage)}
                           </div>
                         </div>
                       </button>
+                    );
+                  })}
+                </div>
+              )
+            )}
 
+            {browseMode === 'page' && (
+              filteredPages.length === 0 ? (
+                <div className={`px-4 py-10 text-center text-xs ${mutedClass}`}>
+                  কোনো পৃষ্ঠা পাওয়া যায়নি।
+                </div>
+              ) : (
+                <div className={`divide-y ${rowDivideClass}`}>
+                  {filteredPages.map((page) => {
+                    const isActive =
+                      activeView === 'reader' &&
+                      page.pageNumber === activeLocation.pageNumber;
+                    return (
                       <button
+                        key={page.pageNumber}
                         type="button"
-                        onClick={() => {
-                          if (isJumpOpen) {
-                            setJumpSurahId(null);
-                          } else {
-                            setJumpSurahId(surah.id);
-                            setJumpAyahInput('');
-                          }
-                        }}
-                        aria-label={`সূরা ${surah.name}-এর নির্দিষ্ট আয়াতে যান`}
-                        aria-expanded={isJumpOpen}
-                        className={`flex min-h-[34px] shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
-                          isJumpOpen
+                        onClick={() =>
+                          jumpToVerse(page.startSurah, page.startAyah)
+                        }
+                        className={`flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors ${rowHoverClass} ${
+                          isActive
                             ? theme === 'dark'
-                              ? 'border-emerald-500 bg-emerald-950/60 text-emerald-300'
-                              : 'border-[#14532D] bg-[#14532D] text-white'
-                            : `${borderClass} ${mutedClass}`
+                              ? 'bg-[#221E1A]'
+                              : theme === 'paper'
+                                ? 'bg-[#F2E9D5]/75'
+                                : 'bg-neutral-100'
+                            : ''
                         }`}
                       >
-                        <CornerDownRight className="h-3 w-3" />
-                        <span>আয়াত</span>
-                      </button>
-                    </div>
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            className={`font-book-serif w-7 shrink-0 text-center text-xs font-semibold tabular-nums ${
+                              isActive ? accentTextClass : mutedClass
+                            }`}
+                          >
+                            {toBengaliDigits(page.pageNumber)}
+                          </span>
+                          <div className="min-w-0">
+                            <div
+                              className={`font-book-serif text-sm font-semibold ${
+                                isActive ? accentTextClass : ''
+                              }`}
+                            >
+                              পৃষ্ঠা {toBengaliDigits(page.pageNumber)}
+                            </div>
+                            <div className={`mt-0.5 truncate text-[11px] ${mutedClass}`}>
+                              {formatVerseRangeLabel(
+                                surahsById,
+                                page.startSurah,
+                                page.startAyah,
+                                page.endSurah,
+                                page.endAyah
+                              )}
+                            </div>
+                          </div>
+                        </div>
 
-                    {isJumpOpen && (
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const parsed = parseAyahInputNumber(jumpAyahInput) ?? 1;
-                          const targetAyah = resolveAyahTargetNumber(surah, parsed);
-                          setJumpSurahId(null);
-                          setJumpAyahInput('');
-                          onSelectSurah(surah.id, targetAyah);
-                          onClose();
-                        }}
-                        className={`flex items-center gap-2 border-t px-4 py-2.5 ${borderClass} ${sectionBandClass}`}
-                      >
-                        <span className={`font-book-serif shrink-0 text-xs ${mutedClass}`}>
-                          আয়াত নং:
-                        </span>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          enterKeyHint="go"
-                          autoFocus
-                          value={jumpAyahInput}
-                          onChange={(e) =>
-                            setJumpAyahInput(e.target.value.replace(/[^0-9০-৯]/g, ''))
-                          }
-                          placeholder={`১–${toBengaliDigits(maxAyah)}`}
-                          aria-label={`${surah.name} আয়াত নম্বর`}
-                          className={`font-book-serif min-w-0 flex-1 rounded-md border px-2.5 py-1.5 text-xs tabular-nums outline-none focus:ring-1 ${
-                            theme === 'dark'
-                              ? 'focus:ring-emerald-500'
-                              : 'focus:ring-[#14532D]'
-                          } ${selectClass}`}
-                        />
-                        <button
-                          type="submit"
-                          className={`font-book-serif shrink-0 rounded-md px-3.5 py-1.5 text-xs font-semibold text-white ${
-                            theme === 'dark'
-                              ? 'bg-emerald-600'
-                              : 'bg-[#14532D]'
-                          }`}
+                        <span
+                          className={`font-book-serif shrink-0 text-[11px] font-medium ${accentTextClass}`}
                         >
-                          যান
-                        </button>
+                          পারা {toBengaliDigits(page.juzNumber)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )
+            )}
+
+            {browseMode === 'surah' && (
+              <div className={`divide-y ${rowDivideClass}`}>
+                {filteredSurahs.map((surah) => {
+                  const isActive =
+                    activeView === 'reader' && surah.id === currentSurahId;
+                  const extra = getSurahExtraInfo(surah.id);
+                  const isJumpOpen = jumpSurahId === surah.id;
+                  const maxAyah = surah.ayahCount || surah.ayahs.length || 1;
+
+                  return (
+                    <div
+                      key={surah.id}
+                      className={
+                        isActive
+                          ? theme === 'dark'
+                            ? 'bg-[#221E1A]'
+                            : theme === 'paper'
+                              ? 'bg-[#F2E9D5]/75'
+                              : 'bg-neutral-100'
+                          : ''
+                      }
+                    >
+                      <div className="flex items-center gap-1.5 px-3.5 py-2">
                         <button
                           type="button"
-                          onClick={() => setJumpSurahId(null)}
-                          aria-label="বন্ধ করুন"
-                          className={`rounded-md p-1.5 ${mutedClass}`}
+                          onClick={() => {
+                            onSelectSurah(surah.id);
+                            onClose();
+                          }}
+                          className={`flex min-w-0 flex-1 items-center justify-between gap-2.5 rounded-md py-0.5 text-left transition-colors ${rowHoverClass}`}
                         >
-                          <X className="h-4 w-4" />
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              className={`font-book-serif w-6 shrink-0 text-center text-xs font-semibold tabular-nums ${
+                                isActive ? accentTextClass : mutedClass
+                              }`}
+                            >
+                              {surah.serialBn}
+                            </span>
+
+                            <div className="min-w-0">
+                              <div
+                                className={`font-book-serif truncate text-sm font-semibold ${
+                                  isActive ? accentTextClass : ''
+                                }`}
+                              >
+                                {surah.name}
+                              </div>
+                              <div
+                                className={`mt-0.5 flex items-center gap-1 truncate text-[11px] ${mutedClass}`}
+                              >
+                                <span className="truncate">{surah.nameMeaning}</span>
+                                <span aria-hidden="true">·</span>
+                                <RevelationIcon
+                                  type={surah.revelationType}
+                                  theme={theme}
+                                  className="h-3 w-3 shrink-0"
+                                />
+                                <span className="shrink-0">{surah.revelationType}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 text-right">
+                            {extra?.ar && (
+                              <div
+                                dir="rtl"
+                                lang="ar"
+                                className={`font-qpc-nastaleeq quran-text text-base leading-none ${accentTextClass}`}
+                              >
+                                {extra.ar}
+                              </div>
+                            )}
+                            <div
+                              className={`font-book-serif mt-0.5 text-[10px] tabular-nums ${mutedClass}`}
+                            >
+                              {surah.ayahCountBn} আয়াত
+                            </div>
+                          </div>
                         </button>
-                      </form>
-                    )}
-                  </div>
-                );
-              })}
-                </div>
-              </>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isJumpOpen) {
+                              setJumpSurahId(null);
+                            } else {
+                              setJumpSurahId(surah.id);
+                              setJumpAyahInput('');
+                            }
+                          }}
+                          title={`সূরা ${surah.name}-এর নির্দিষ্ট আয়াতে যান`}
+                          aria-label={`সূরা ${surah.name}-এর নির্দিষ্ট আয়াতে যান`}
+                          aria-expanded={isJumpOpen}
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors ${
+                            isJumpOpen
+                              ? theme === 'dark'
+                                ? 'bg-emerald-950/70 text-emerald-300'
+                                : 'bg-[#14532D] text-white'
+                              : `${mutedClass} ${rowHoverClass}`
+                          }`}
+                        >
+                          <CornerDownRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      {isJumpOpen && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const parsed = parseAyahInputNumber(jumpAyahInput) ?? 1;
+                            const targetAyah = resolveAyahTargetNumber(surah, parsed);
+                            setJumpSurahId(null);
+                            setJumpAyahInput('');
+                            onSelectSurah(surah.id, targetAyah);
+                            onClose();
+                          }}
+                          className={`flex items-center gap-2 border-t px-3.5 py-2 ${borderClass} ${sectionBandClass}`}
+                        >
+                          <span className={`font-book-serif shrink-0 text-xs ${mutedClass}`}>
+                            আয়াত নং:
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            enterKeyHint="go"
+                            autoFocus
+                            value={jumpAyahInput}
+                            onChange={(e) =>
+                              setJumpAyahInput(e.target.value.replace(/[^0-9০-৯]/g, ''))
+                            }
+                            placeholder={`১–${toBengaliDigits(maxAyah)}`}
+                            aria-label={`${surah.name} আয়াত নম্বর`}
+                            className={`font-book-serif min-w-0 flex-1 rounded-md border px-2.5 py-1 text-xs tabular-nums outline-none focus:ring-1 ${
+                              theme === 'dark'
+                                ? 'focus:ring-emerald-500'
+                                : 'focus:ring-[#14532D]'
+                            } ${selectClass}`}
+                          />
+                          <button
+                            type="submit"
+                            className={`font-book-serif shrink-0 rounded-md px-3 py-1 text-xs font-semibold text-white ${
+                              theme === 'dark' ? 'bg-emerald-600' : 'bg-[#14532D]'
+                            }`}
+                          >
+                            যান
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setJumpSurahId(null)}
+                            aria-label="বন্ধ করুন"
+                            className={`rounded-md p-1 ${mutedClass}`}
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </>
         ) : (
-          <div className="p-3.5">
+          <div>
             {bookmarks.length === 0 ? (
-              <div className={`py-14 text-center text-xs ${mutedClass}`}>
+              <div className={`px-4 py-12 text-center text-xs ${mutedClass}`}>
                 <Bookmark className="mx-auto mb-2 h-6 w-6 opacity-50" />
                 কোনো আয়াত এখনো সংরক্ষণ করা হয়নি। পড়ার সময় যেকোনো আয়াতের পাশে থাকা বুকমার্ক চিহ্নে ক্লিক করুন।
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className={`divide-y ${rowDivideClass}`}>
                 {bookmarks.map((bm) => (
                   <div
                     key={`${bm.suraId}-${bm.ayah}`}
-                    className={`rounded-md border p-3 ${borderClass}`}
+                    className={`px-3.5 py-2.5 ${rowHoverClass}`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <button
@@ -1252,9 +1255,9 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                         type="button"
                         onClick={() => onRemoveBookmark(bm.suraId, bm.ayah)}
                         aria-label="বুকমার্ক সরান"
-                        className={`rounded p-1.5 ${mutedClass}`}
+                        className={`rounded p-1 ${mutedClass}`}
                       >
-                        <X className="h-4 w-4" />
+                        <X className="h-3.5 w-3.5" />
                       </button>
                     </div>
                     <p
@@ -1262,7 +1265,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                         onSelectSurah(bm.suraId, bm.ayah);
                         onClose();
                       }}
-                      className={`mt-1 line-clamp-2 cursor-pointer text-xs ${mutedClass}`}
+                      className={`mt-0.5 line-clamp-2 cursor-pointer text-xs ${mutedClass}`}
                     >
                       {bm.snippet}
                     </p>
