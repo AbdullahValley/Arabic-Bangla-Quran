@@ -56,6 +56,7 @@ import {
   type QcfV4PaletteMode,
   type QcfV4SurahMap,
 } from '../utils/qcfV4Font';
+import { toBengaliDigits } from '../utils/quranMerge';
 import { ArabicGrammarModal } from './ArabicGrammarModal';
 import { ArabicTafsirText } from './ArabicTafsirText';
 import { AyahMeaningModal, type AyahMeaningTarget } from './AyahMeaningModal';
@@ -685,11 +686,24 @@ export const BookPage: React.FC<BookPageProps> = ({
   };
 
   const audioAyahShadowClass =
+    arabicFont === 'madina'
+      ? theme === 'paper'
+        ? 'madina-band madina-audio-paper'
+        : theme === 'white'
+          ? 'madina-band madina-audio-white'
+          : 'madina-band madina-audio-dark'
+      : theme === 'paper'
+        ? 'bg-[#EAF2EC]/85'
+        : theme === 'white'
+          ? 'bg-emerald-50/85'
+          : 'bg-emerald-950/35';
+
+  const madinaJumpHighlightClass =
     theme === 'paper'
-      ? 'bg-[#EAF2EC]/85'
+      ? 'madina-band madina-jump-paper'
       : theme === 'white'
-        ? 'bg-emerald-50/85'
-        : 'bg-emerald-950/35';
+        ? 'madina-band madina-jump-white'
+        : 'madina-band madina-jump-dark';
 
   const audioWordHighlightClass =
     theme === 'dark' ? 'text-emerald-400' : 'text-[#357A4A]';
@@ -943,22 +957,40 @@ export const BookPage: React.FC<BookPageProps> = ({
                         ? 'grammar'
                         : 'plain';
                     const wrapperClassName = arabicOnlyTilawatFlow
-                      ? `cursor-pointer rounded transition-colors ${
-                          isPartAudioActive
-                            ? audioAyahShadowClass
-                            : isHighlighted
-                              ? highlightBg
-                              : theme === 'dark'
-                                ? 'hover:bg-white/[0.07]'
-                                : 'hover:bg-[#14532D]/[0.07]'
-                        }`
-                      : `rounded transition-colors ${
-                          isPartAudioActive
-                            ? audioAyahShadowClass
-                            : isHighlighted
-                              ? highlightBg
-                              : ''
-                        }`;
+                      ? arabicFont === 'madina'
+                        ? `cursor-pointer transition-opacity ${
+                            isPartAudioActive
+                              ? audioAyahShadowClass
+                              : isHighlighted
+                                ? madinaJumpHighlightClass
+                                : theme === 'dark'
+                                  ? 'madina-band madina-hover-dark'
+                                  : 'madina-band madina-hover-light'
+                          }`
+                        : `cursor-pointer rounded transition-colors ${
+                            isPartAudioActive
+                              ? audioAyahShadowClass
+                              : isHighlighted
+                                ? highlightBg
+                                : theme === 'dark'
+                                  ? 'hover:bg-white/[0.07]'
+                                  : 'hover:bg-[#14532D]/[0.07]'
+                          }`
+                      : arabicFont === 'madina'
+                        ? `transition-opacity ${
+                            isPartAudioActive
+                              ? audioAyahShadowClass
+                              : isHighlighted
+                                ? madinaJumpHighlightClass
+                                : ''
+                          }`
+                        : `rounded transition-colors ${
+                            isPartAudioActive
+                              ? audioAyahShadowClass
+                              : isHighlighted
+                                ? highlightBg
+                                : ''
+                          }`;
                     const selectedWordIndex =
                       arabicOnlyBookFlow &&
                       grammarTarget?.surahId === surah.id &&
@@ -996,6 +1028,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                         qcfAyah={qcfAyah}
                         qcfAyahReady={qcfAyahReady}
                         theme={theme}
+                        tafsirLanguage={tafsirLanguage}
                         interactionMode={interactionMode}
                         wrapperClassName={wrapperClassName}
                         isPartAudioActive={isPartAudioActive}
@@ -1160,10 +1193,11 @@ export const BookPage: React.FC<BookPageProps> = ({
                               qcfAyah={qcfAyah}
                               qcfAyahReady={qcfAyahReady}
                               theme={theme}
+                              tafsirLanguage={tafsirLanguage}
                               interactionMode={interactionMode}
-                              wrapperClassName={`rounded transition-colors ${
-                                isPartAudioActive ? audioAyahShadowClass : ''
-                              }`}
+                              wrapperClassName={`${
+                                arabicFont === 'madina' ? '' : 'rounded transition-colors '
+                              }${isPartAudioActive ? audioAyahShadowClass : ''}`}
                               isPartAudioActive={isPartAudioActive}
                               activeWordIndex={
                                 isPartAudioActive ? activeAudioWordIndex : null
@@ -1225,12 +1259,23 @@ export const BookPage: React.FC<BookPageProps> = ({
                               qcfAyah={qcfAyah}
                               qcfAyahReady={qcfAyahReady}
                               theme={theme}
+                              tafsirLanguage={tafsirLanguage}
                               interactionMode="tilawat"
-                              wrapperClassName={`cursor-pointer rounded transition-colors ${
-                                isPartAudioActive
-                                  ? audioAyahShadowClass
-                                  : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
-                              }`}
+                              wrapperClassName={
+                                arabicFont === 'madina'
+                                  ? `cursor-pointer ${
+                                      isPartAudioActive
+                                        ? audioAyahShadowClass
+                                        : theme === 'dark'
+                                          ? 'madina-band madina-hover-dark'
+                                          : 'madina-band madina-hover-neutral'
+                                    }`
+                                  : `cursor-pointer rounded transition-colors ${
+                                      isPartAudioActive
+                                        ? audioAyahShadowClass
+                                        : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                                    }`
+                              }
                               isPartAudioActive={isPartAudioActive}
                               activeWordIndex={
                                 isPartAudioActive ? activeAudioWordIndex : null
@@ -1502,6 +1547,7 @@ interface MemoizedArabicPartProps {
   qcfAyah?: QcfV4Ayah;
   qcfAyahReady: boolean;
   theme: ThemeMode;
+  tafsirLanguage: TafsirLanguage;
   interactionMode: 'tilawat' | 'grammar' | 'plain';
   wrapperClassName: string;
   isPartAudioActive: boolean;
@@ -1537,6 +1583,7 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
     qcfAyah,
     qcfAyahReady,
     theme,
+    tafsirLanguage,
     interactionMode,
     wrapperClassName,
     isPartAudioActive,
@@ -1621,20 +1668,20 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
             const wordStateClass = isAudioWordActive
               ? isSelected
                 ? theme === 'dark'
-                  ? 'bg-emerald-900/65 text-emerald-400 shadow-[0_0_0_2px_rgba(6,78,59,0.65)]'
-                  : 'bg-[#14532D]/15 text-[#357A4A] shadow-[0_0_0_2px_rgba(20,83,45,0.15)]'
+                  ? 'madina-band madina-word-selected-dark text-emerald-400'
+                  : 'madina-band madina-word-selected-light text-[#357A4A]'
                 : audioWordHighlightClass
               : isSelected
                 ? theme === 'dark'
-                  ? 'bg-emerald-900/65 text-emerald-300 shadow-[0_0_0_2px_rgba(6,78,59,0.65)]'
-                  : 'bg-[#14532D]/15 text-[#14532D] shadow-[0_0_0_2px_rgba(20,83,45,0.15)]'
+                  ? 'madina-band madina-word-selected-dark text-emerald-300'
+                  : 'madina-band madina-word-selected-light text-[#14532D]'
                 : theme === 'dark'
                   ? tajweedEnabled
-                    ? 'hover:bg-white/[0.08] hover:shadow-[0_0_0_2px_rgba(255,255,255,0.08)]'
-                    : 'qcf-grammar-plain-dark hover:bg-white/[0.08] hover:text-emerald-300 hover:shadow-[0_0_0_2px_rgba(255,255,255,0.08)]'
+                    ? 'madina-band madina-word-hover-dark'
+                    : 'qcf-grammar-plain-dark madina-band madina-word-hover-dark hover:text-emerald-300'
                   : tajweedEnabled
-                    ? 'hover:bg-[#14532D]/[0.09] hover:shadow-[0_0_0_2px_rgba(20,83,45,0.09)]'
-                    : 'qcf-grammar-plain-light hover:bg-[#14532D]/[0.09] hover:text-[#14532D] hover:shadow-[0_0_0_2px_rgba(20,83,45,0.09)]';
+                    ? 'madina-band madina-word-hover-light'
+                    : 'qcf-grammar-plain-light madina-band madina-word-hover-light hover:text-[#14532D]';
 
             const handlePick = () => {
               const mappedLocalIdx = mapQcfWordIndexToLocal(
@@ -1892,6 +1939,29 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
           } as React.CSSProperties)
         : undefined;
 
+    const medallionNumeral =
+      tafsirLanguage === 'bn'
+        ? toBengaliDigits(part.ayah)
+        : tafsirLanguage === 'en'
+          ? String(part.ayah)
+          : part.ayahAr;
+
+    const medallionFontClass =
+      tafsirLanguage === 'bn'
+        ? 'font-book-serif'
+        : tafsirLanguage === 'en'
+          ? 'font-english-serif'
+          : 'font-arabic';
+
+    const medallionSizeClass =
+      tafsirLanguage === 'ar'
+        ? medallionNumeral.length >= 3
+          ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
+          : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
+        : medallionNumeral.length >= 3
+          ? 'h-[1.52em] min-w-[1.52em] px-[0.28em] text-[0.45em]'
+          : 'h-[1.36em] min-w-[1.36em] px-[0.2em] text-[0.52em]';
+
     return (
       <>
         {hasLeadingSpace ? ' ' : ''}
@@ -1929,23 +1999,20 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
         <span className="select-none">{' '}</span>
         <button
           type="button"
+          dir={tafsirLanguage === 'ar' ? 'rtl' : 'ltr'}
           onClick={(e) => {
             e.stopPropagation();
             onOpenMeaningModal(ayah, part.ayah);
           }}
-          aria-label={`আয়াত ${part.ayahAr} এর ${tafsirLabelBn} দেখুন`}
+          aria-label={`আয়াত ${medallionNumeral} এর ${tafsirLabelBn} দেখুন`}
           title={`ক্লিক করে ${tafsirLabelBn} দেখুন`}
-          className={`font-arabic inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal transition-transform hover:scale-105 ${
+          className={`${medallionFontClass} inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal tabular-nums transition-transform hover:scale-105 ${
             theme === 'dark'
               ? 'hover:bg-white/[0.13]'
               : 'hover:bg-neutral-200/80'
-          } print:border-black print:bg-transparent print:text-black print:shadow-none ${
-            part.ayahAr.length >= 3
-              ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
-              : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
-          } ${medallionClass}`}
+          } print:border-black print:bg-transparent print:text-black print:shadow-none ${medallionSizeClass} ${medallionClass}`}
         >
-          {part.ayahAr}
+          {medallionNumeral}
         </button>
         {hasTrailingSpace ? ' ' : null}
       </>
