@@ -617,14 +617,8 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
           </div>
         </div>
 
-        {/* Sticky Compact Navigation & Controls Header */}
-        <div className={`sticky top-0 z-10 border-b backdrop-blur-md ${borderClass} ${
-          theme === 'paper'
-            ? 'bg-[#FBF8F1]/95'
-            : theme === 'white'
-              ? 'bg-white/95'
-              : 'bg-[#141210]/95'
-        }`}>
+        {/* Compact Navigation & Controls Header */}
+        <div className={`border-b ${borderClass}`}>
           {/* Primary Tab Underline Bar + Inline Filter */}
           <div className={`flex items-center justify-between gap-2 border-b px-3 ${borderClass}`}>
             <div className="flex items-center gap-4">
