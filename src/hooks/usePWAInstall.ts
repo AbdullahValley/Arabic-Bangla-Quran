@@ -13,6 +13,7 @@ const subscribers = new Set<() => void>();
 function detectStandaloneMode(): boolean {
   if (typeof window === 'undefined') return false;
   return (
+    window.matchMedia('(display-mode: fullscreen)').matches ||
     window.matchMedia('(display-mode: standalone)').matches ||
     (window.navigator as unknown as { standalone?: boolean }).standalone === true
   );
@@ -47,14 +48,15 @@ function ensureGlobalPWAListeners() {
     notifySubscribers();
   });
 
-  const mq = window.matchMedia('(display-mode: standalone)');
-  mq.addEventListener('change', (e) => {
+  const handleDisplayChange = (e: MediaQueryListEvent) => {
     if (e.matches) {
       globalIsInstalled = true;
       globalDeferredPrompt = null;
       notifySubscribers();
     }
-  });
+  };
+  window.matchMedia('(display-mode: standalone)').addEventListener('change', handleDisplayChange);
+  window.matchMedia('(display-mode: fullscreen)').addEventListener('change', handleDisplayChange);
 }
 
 if (typeof window !== 'undefined') {
