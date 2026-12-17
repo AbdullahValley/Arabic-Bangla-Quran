@@ -156,6 +156,7 @@ const STORAGE_SELECTED_TRANSLATIONS = 'quran_book_selected_translations_v1';
 const STORAGE_TRANSLATION_ORDER = 'quran_book_translation_order_v1';
 const STORAGE_LAYOUT = 'quran_book_layout_v4';
 const STORAGE_TAFSIR_LANG = 'quran_book_tafsir_lang_v1';
+const STORAGE_AYAH_TAFSIR_LANG = 'quran_book_ayah_tafsir_lang_v1';
 const STORAGE_TAJWEED = 'quran_book_tajweed_v1';
 const STORAGE_BOOKMARKS = 'quran_book_bookmarks_v1';
 
@@ -393,7 +394,7 @@ export default function App() {
     return 'book';
   });
 
-  const [tafsirLanguage, setTafsirLanguage] = useState<TafsirLanguage>(() => {
+  const [appLanguage, setAppLanguage] = useState<TafsirLanguage>(() => {
     if (initialUrlIntentRef.current.lang) {
       return initialUrlIntentRef.current.lang;
     }
@@ -403,11 +404,48 @@ export default function App() {
     }
     return detectBrowserPreferredLang();
   });
-  const copy = useMemo(() => getAppCopy(tafsirLanguage), [tafsirLanguage]);
+  const [ayahTafsirLanguage, setAyahTafsirLanguage] = useState<TafsirLanguage>(() => {
+    const savedAyah = readStorageItem(STORAGE_AYAH_TAFSIR_LANG);
+    if (
+      savedAyah === 'ar' ||
+      savedAyah === 'en' ||
+      savedAyah === 'bn' ||
+      savedAyah === 'zh'
+    ) {
+      return savedAyah;
+    }
+    if (initialUrlIntentRef.current.lang) {
+      return initialUrlIntentRef.current.lang;
+    }
+    const savedApp = readStorageItem(STORAGE_TAFSIR_LANG);
+    if (
+      savedApp === 'ar' ||
+      savedApp === 'en' ||
+      savedApp === 'bn' ||
+      savedApp === 'zh'
+    ) {
+      return savedApp;
+    }
+    return detectBrowserPreferredLang();
+  });
+  const handleChangeAppLanguage = useCallback((nextLang: TafsirLanguage) => {
+    setAppLanguage(nextLang);
+    if (!readStorageItem(STORAGE_AYAH_TAFSIR_LANG)) {
+      setAyahTafsirLanguage(nextLang);
+    }
+  }, []);
+  const handleChangeAyahTafsirLanguage = useCallback(
+    (nextLang: TafsirLanguage) => {
+      setAyahTafsirLanguage(nextLang);
+      writeStorageItem(STORAGE_AYAH_TAFSIR_LANG, nextLang);
+    },
+    []
+  );
+  const copy = useMemo(() => getAppCopy(appLanguage), [appLanguage]);
   const copyRef = useRef(copy);
   copyRef.current = copy;
-  const tafsirLanguageRef = useRef(tafsirLanguage);
-  tafsirLanguageRef.current = tafsirLanguage;
+  const appLanguageRef = useRef(appLanguage);
+  appLanguageRef.current = appLanguage;
 
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => {
     try {
@@ -595,11 +633,11 @@ export default function App() {
   }, [readingLayout]);
 
   useEffect(() => {
-    writeStorageItem(STORAGE_TAFSIR_LANG, tafsirLanguage);
+    writeStorageItem(STORAGE_TAFSIR_LANG, appLanguage);
     const root = document.documentElement;
-    root.lang = tafsirLanguage;
-    root.dir = tafsirLanguage === 'ar' ? 'rtl' : 'ltr';
-  }, [tafsirLanguage]);
+    root.lang = appLanguage;
+    root.dir = appLanguage === 'ar' ? 'rtl' : 'ltr';
+  }, [appLanguage]);
 
   useEffect(() => {
     writeStorageItem(STORAGE_SURAH, String(currentSurahId));
@@ -624,7 +662,7 @@ export default function App() {
 
   useEffect(() => {
     syncDocumentSeo({
-      lang: tafsirLanguage,
+      lang: appLanguage,
       surah:
         activeView === 'reader' && currentSurah
           ? {
@@ -634,7 +672,7 @@ export default function App() {
             }
           : null,
     });
-  }, [tafsirLanguage, activeView, currentSurah]);
+  }, [appLanguage, activeView, currentSurah]);
 
   const currentAyahNumber = useMemo(() => {
     if (highlightedAyah != null) return highlightedAyah;
@@ -839,7 +877,7 @@ export default function App() {
     currentSurahId,
     onNavigateForAudio: handleNavigateForAudio,
     onErrorNotice: (code) => {
-      setNotice(getAudioErrorNotice(code, tafsirLanguageRef.current));
+      setNotice(getAudioErrorNotice(code, appLanguageRef.current));
       setTimeout(() => setNotice(null), 4000);
     },
   });
@@ -924,7 +962,7 @@ export default function App() {
       ) {
         return;
       }
-      const isRtl = tafsirLanguageRef.current === 'ar';
+      const isRtl = appLanguageRef.current === 'ar';
       const nextKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
       const prevKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
       if (e.key === nextKey && currentSurahId < surahs.length) {
@@ -1000,19 +1038,19 @@ export default function App() {
     !grammarTarget;
 
   const uiFontClass =
-    tafsirLanguage === 'en'
+    appLanguage === 'en'
       ? 'font-sans'
-      : tafsirLanguage === 'ar'
+      : appLanguage === 'ar'
         ? 'font-arabic-ui'
-        : tafsirLanguage === 'zh'
+        : appLanguage === 'zh'
           ? 'font-chinese-serif'
           : '';
 
   return (
-    <AppLanguageProvider language={tafsirLanguage}>
+    <AppLanguageProvider language={appLanguage}>
       <div
-        dir={tafsirLanguage === 'ar' ? 'rtl' : 'ltr'}
-        lang={tafsirLanguage}
+        dir={appLanguage === 'ar' ? 'rtl' : 'ltr'}
+        lang={appLanguage}
         className={`min-h-screen transition-colors ${deskClass} ${uiFontClass}`}
       >
       <TopBar
@@ -1047,8 +1085,10 @@ export default function App() {
         onChangeReciter={audio.changeReciter}
         arabicFont={arabicFont}
         onChangeArabicFont={setArabicFont}
-        tafsirLanguage={tafsirLanguage}
-        onChangeTafsirLanguage={setTafsirLanguage}
+        appLanguage={appLanguage}
+        onChangeAppLanguage={handleChangeAppLanguage}
+        tafsirLanguage={ayahTafsirLanguage}
+        onChangeTafsirLanguage={handleChangeAyahTafsirLanguage}
         onOpenPdfModal={() => {
           setVerifiedPdfCoupon(null);
           setPdfModalOpen(false);
@@ -1192,7 +1232,7 @@ export default function App() {
               tajweedEnabled={tajweedEnabled}
               selectedTranslations={selectedTranslations}
               translationOrder={translationOrder}
-              tafsirLanguage={tafsirLanguage}
+              tafsirLanguage={ayahTafsirLanguage}
               theme={theme}
               bookmarks={bookmarks}
               highlightedAyah={highlightedAyah}
@@ -1216,7 +1256,7 @@ export default function App() {
                 setActiveView('index');
               }}
               onEnableArabic={() => setShowArabic(true)}
-              onEnableTranslation={() => setSelectedTranslations([tafsirLanguage])}
+              onEnableTranslation={() => setSelectedTranslations([appLanguage])}
               grammarTarget={grammarTarget}
               onSelectGrammarTarget={setGrammarTarget}
               onCloseGrammarTarget={handleCloseGrammarTarget}
@@ -1398,8 +1438,8 @@ export default function App() {
         onChangeReciter={audio.changeReciter}
         arabicFont={arabicFont}
         onChangeArabicFont={setArabicFont}
-        tafsirLanguage={tafsirLanguage}
-        onChangeTafsirLanguage={setTafsirLanguage}
+        tafsirLanguage={ayahTafsirLanguage}
+        onChangeTafsirLanguage={handleChangeAyahTafsirLanguage}
         bookmarkCount={bookmarks.length}
         onOpenBookmarks={() => {
           setMobileSettingsOpen(false);
