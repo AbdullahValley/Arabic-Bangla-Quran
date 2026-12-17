@@ -106,14 +106,6 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
   const [jumpSurahId, setJumpSurahId] = useState<number | null>(null);
   const [jumpAyahInput, setJumpAyahInput] = useState('');
 
-  // Drag state for horizontal favorite strip
-  const [stripDraggingIdx, setStripDraggingIdx] = useState<number | null>(null);
-  const stripDragSessionRef = useRef<{
-    pointerId: number;
-    currentIdx: number;
-  } | null>(null);
-  const stripChipRefs = useRef<(HTMLDivElement | null)[]>([]);
-
   // Drag state for vertical favorite list inside manager
   const [editorDraggingIdx, setEditorDraggingIdx] = useState<number | null>(null);
   const editorDragSessionRef = useRef<{
@@ -180,59 +172,6 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
       setPageJumpInput('');
     }
   }, [open, onScrollVisibilityChange]);
-
-  // Horizontal strip pointer drag-and-drop
-  useEffect(() => {
-    if (stripDraggingIdx === null) return;
-
-    const handlePointerMove = (e: PointerEvent) => {
-      const session = stripDragSessionRef.current;
-      if (!session || e.pointerId !== session.pointerId) return;
-
-      const list = favoriteAyahsRef.current;
-      if (list.length < 2) return;
-
-      let targetIdx = session.currentIdx;
-      let bestDist = Infinity;
-      for (let i = 0; i < list.length; i++) {
-        const el = stripChipRefs.current[i];
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        const midX = rect.left + rect.width / 2;
-        const dist = Math.abs(e.clientX - midX);
-        if (dist < bestDist) {
-          bestDist = dist;
-          targetIdx = i;
-        }
-      }
-
-      if (targetIdx !== session.currentIdx) {
-        const next = [...list];
-        const [moved] = next.splice(session.currentIdx, 1);
-        next.splice(targetIdx, 0, moved);
-        session.currentIdx = targetIdx;
-        setStripDraggingIdx(targetIdx);
-        onUpdateFavoriteRef.current(next);
-      }
-    };
-
-    const handlePointerEnd = (e: PointerEvent) => {
-      const session = stripDragSessionRef.current;
-      if (!session || e.pointerId !== session.pointerId) return;
-      stripDragSessionRef.current = null;
-      setStripDraggingIdx(null);
-    };
-
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerEnd);
-    window.addEventListener('pointercancel', handlePointerEnd);
-
-    return () => {
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerEnd);
-      window.removeEventListener('pointercancel', handlePointerEnd);
-    };
-  }, [stripDraggingIdx]);
 
   // Vertical editor pointer drag-and-drop
   useEffect(() => {
@@ -411,19 +350,6 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
     }
   };
 
-  const startStripDrag = (
-    e: React.PointerEvent<HTMLSpanElement>,
-    idx: number
-  ) => {
-    e.preventDefault();
-    e.stopPropagation();
-    stripDragSessionRef.current = {
-      pointerId: e.pointerId,
-      currentIdx: idx,
-    };
-    setStripDraggingIdx(idx);
-  };
-
   const startEditorDrag = (
     e: React.PointerEvent<HTMLSpanElement>,
     idx: number
@@ -536,7 +462,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
             </div>
           </div>
 
-          {/* Favorites (up to 10, drag-reorderable) */}
+          {/* Favorites (up to 10; reorderable inside Manage sheet) */}
           <div className="px-3 py-2">
             <div className="mb-1 flex items-center justify-between gap-2">
               <div className="flex items-baseline gap-1">
@@ -570,9 +496,8 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                 + {copy.addFavoriteLabel}
               </button>
             ) : (
-              <div dir="ltr" className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
-                {favoriteAyahs.map((item, idx) => {
-                  const isDragging = stripDraggingIdx === idx;
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                {favoriteAyahs.map((item) => {
                   const label = formatSurahAyahLabel(
                     surahs,
                     item.surahId,
@@ -580,41 +505,17 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                     lang
                   );
                   return (
-                    <div
+                    <button
                       key={`${item.surahId}:${item.ayahNumber}`}
-                      ref={(el) => {
-                        stripChipRefs.current[idx] = el;
+                      type="button"
+                      onClick={() => {
+                        onSelectSurah(item.surahId, item.ayahNumber);
+                        onClose();
                       }}
-                      className={`inline-flex h-7 shrink-0 items-center rounded-md border transition-[transform,box-shadow] ${chipClass} ${
-                        isDragging
-                          ? theme === 'dark'
-                            ? 'z-10 scale-[1.04] ring-2 ring-emerald-400/75 shadow-md'
-                            : 'z-10 scale-[1.04] ring-2 ring-[#14532D]/50 shadow-md'
-                          : ''
-                      }`}
+                      className={`font-book-serif inline-flex h-7 shrink-0 items-center rounded-md border px-2.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${chipClass}`}
                     >
-                      <span
-                        role="button"
-                        aria-label={copy.reorderDragAria(label)}
-                        title={copy.favoriteStripHint}
-                        onPointerDown={(e) => startStripDrag(e, idx)}
-                        className={`flex touch-none items-center justify-center py-1 pl-1.5 pr-0.5 opacity-50 ${
-                          isDragging ? 'cursor-grabbing opacity-100' : 'cursor-grab'
-                        }`}
-                      >
-                        <GripVertical className="h-3 w-3" />
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectSurah(item.surahId, item.ayahNumber);
-                          onClose();
-                        }}
-                        className="font-book-serif py-1 pr-2.5 pl-0.5 text-[11px] font-semibold whitespace-nowrap"
-                      >
-                        {label}
-                      </button>
-                    </div>
+                      {label}
+                    </button>
                   );
                 })}
               </div>
