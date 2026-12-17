@@ -1,8 +1,11 @@
 {
   "id": "/",
-  "name": "তাদাব্বুর কুরআনুল কারীম",
+  "name": "তাদাব্বুর কুরআনুল কারীম — Tadabbur Al Quran",
   "short_name": "Al Quran",
-  "description": "তাদাব্বুর কুরআনুল কারীম — সূরা বাই সূরা আরবি কুরআন, বাংলা অনুবাদ, শব্দ বিশ্লেষণ ও তিলাওয়াত।",
+  "description": "Multilingual Holy Quran reader, 4-language Mukhtasar Tafsir (Bengali, English, Arabic, Chinese), word-by-word Arabic grammar (I'rab), audio recitation, and custom B5/A5/A4 PDF book builder.",
+  "lang": "bn",
+  "dir": "auto",
+  "categories": ["books", "education", "reference"],
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
