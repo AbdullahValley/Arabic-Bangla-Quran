@@ -21,6 +21,7 @@ import {
   normalizeQuranArabicForDisplay,
   toBengaliDigits,
 } from './quranMerge';
+import { resolveClientAppBaseUrl } from './seo';
 import {
   getLocalizedRevelationType,
   getLocalizedSurahMeaning,
@@ -3685,7 +3686,7 @@ function downloadPrintableBookHtml(
   const fileName = `Tadabbur-Al-Quran-${spec.id}-Print.html`;
   const origin =
     typeof window !== 'undefined' && window.location
-      ? new URL('./', window.location.href).href.replace(/\/+$/, '')
+      ? resolveClientAppBaseUrl()
       : '';
   const uiFontCss = getPdfUiFontFamily(uiLanguage);
   const bookCopy = getPdfBookCopy(uiLanguage);
