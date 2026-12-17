@@ -633,11 +633,7 @@ async function startServer() {
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(__dirname, 'dist');
     const prodHtmlPath = path.join(distDir, 'index.html');
-    app.use(express.static(distDir, { index: false }));
-    app.use(['/assets', '/data', '/fonts'], (_req: Request, res: Response) => {
-      res.status(404).json({ error: 'স্ট্যাটিক ফাইল পাওয়া যায়নি।' });
-    });
-    app.get('*', (req: Request, res: Response) => {
+    const sendProdSeoHtml = (req: Request, res: Response) => {
       if (!fs.existsSync(prodHtmlPath)) {
         res.status(404).send('Not Found');
         return;
@@ -649,8 +645,16 @@ async function startServer() {
         .status(200)
         .set('Content-Type', 'text/html; charset=utf-8')
         .set('Content-Language', meta.lang)
+        .set('Link', `<${meta.canonicalUrl}>; rel="canonical"`)
         .send(html);
+    };
+
+    app.get(['/', '/index.html', '/surah/:id'], sendProdSeoHtml);
+    app.use(express.static(distDir, { index: false }));
+    app.use(['/assets', '/data', '/fonts'], (_req: Request, res: Response) => {
+      res.status(404).json({ error: 'স্ট্যাটিক ফাইল পাওয়া যায়নি।' });
     });
+    app.get('*', sendProdSeoHtml);
   } else {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -667,9 +671,14 @@ async function startServer() {
       appType: 'spa',
     });
 
-    app.get(['/', '/surah/:id'], async (req: Request, res: Response, next: NextFunction) => {
+    app.get(['/', '/index.html', '/surah/:id'], async (req: Request, res: Response, next: NextFunction) => {
       const accept = String(req.headers.accept || '');
-      if (!accept.includes('text/html')) {
+      const isExplicitNonHtml =
+        accept.length > 0 &&
+        !accept.includes('text/html') &&
+        !accept.includes('application/xhtml+xml') &&
+        !accept.includes('*/*');
+      if (isExplicitNonHtml || 'import' in req.query || 'html-proxy' in req.query) {
         next();
         return;
       }
@@ -683,6 +692,7 @@ async function startServer() {
           .status(200)
           .set('Content-Type', 'text/html; charset=utf-8')
           .set('Content-Language', meta.lang)
+          .set('Link', `<${meta.canonicalUrl}>; rel="canonical"`)
           .send(html);
       } catch (err) {
         next(err);
