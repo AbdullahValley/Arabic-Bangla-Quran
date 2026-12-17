@@ -21,6 +21,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { useAppLanguage } from '../contexts/AppLanguageContext';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { RECITERS, type ReciterId } from '../types/audio';
@@ -34,6 +35,13 @@ import {
   type ThemeMode,
   type TranslationLanguage,
 } from '../types/quran';
+import {
+  getArabicFontOptionCopy,
+  getReciterLabel,
+  getTafsirNativeLabel,
+  getThemeLabel,
+  getTranslationOptionLabel,
+} from '../utils/i18n';
 import { DraggableTranslationCheckboxes } from './DraggableTranslationCheckboxes';
 import { TajweedIcon } from './TajweedIcon';
 
@@ -72,18 +80,32 @@ export interface QuranSettingsContentProps {
 
 function getTranslationButtonLabel(
   selected: TranslationLanguage[],
-  translationOrder: TranslationLanguage[]
+  translationOrder: TranslationLanguage[],
+  uiLang: TafsirLanguage
 ): string {
   const ordered = translationOrder
     .filter((id) => selected.includes(id))
     .map((id) => INLINE_TRANSLATION_OPTIONS.find((o) => o.id === id))
     .filter((o): o is (typeof INLINE_TRANSLATION_OPTIONS)[number] => Boolean(o));
-  if (ordered.length === 0) return 'সব অনুবাদ বন্ধ';
-  if (ordered.length === 1) return `${ordered[0].labelBn} অনুবাদ চালু`;
-  if (ordered.length === 2) {
-    return `${ordered[0].labelBn}, ${ordered[1].labelBn} চালু`;
+  if (ordered.length === 0) {
+    if (uiLang === 'en') return 'Translations Off';
+    if (uiLang === 'ar') return 'إيقاف الترجمة';
+    if (uiLang === 'zh') return '译文已关闭';
+    return 'সব অনুবাদ বন্ধ';
   }
-  return ordered.map((o) => o.labelBn).join(', ');
+  const labels = ordered.map((o) => getTranslationOptionLabel(o.id, uiLang));
+  if (labels.length === 1) {
+    if (uiLang === 'en') return `${labels[0]} On`;
+    if (uiLang === 'ar') return `${labels[0]} مفعّلة`;
+    if (uiLang === 'zh') return `${labels[0]}译文已开启`;
+    return `${labels[0]} অনুবাদ চালু`;
+  }
+  if (labels.length === 2) {
+    if (uiLang === 'bn') return `${labels[0]}, ${labels[1]} চালু`;
+    if (uiLang === 'zh') return labels.join('、');
+    return labels.join(', ');
+  }
+  return uiLang === 'zh' ? labels.join('、') : labels.join(', ');
 }
 
 export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
@@ -118,6 +140,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
   onAfterAction,
   compactButtons = false,
 }) => {
+  const { lang, copy, n } = useAppLanguage();
   const [translationMenuOpen, setTranslationMenuOpen] = useState(false);
   const [tafsirMenuOpen, setTafsirMenuOpen] = useState(false);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
@@ -155,11 +178,36 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
 
   const translationButtonLabel = getTranslationButtonLabel(
     selectedTranslations,
-    translationOrder
+    translationOrder,
+    lang
   );
   const isTranslationEnabled = selectedTranslations.length > 0;
-  const activeTafsirLabel =
-    TAFSIR_LANGUAGES.find((opt) => opt.id === tafsirLanguage)?.labelBn ?? 'বাংলা';
+  const activeTafsirNativeLabel = getTafsirNativeLabel(tafsirLanguage);
+
+  const showArabicOffLabel =
+    lang === 'en'
+      ? 'Arabic Script Off'
+      : lang === 'ar'
+        ? 'إخفاء النص القرآني'
+        : lang === 'zh'
+          ? '隐藏阿文原文'
+          : 'মূল আরবি বন্ধ';
+  const tajweedOffLabel =
+    lang === 'en'
+      ? 'Tajweed Colors Off'
+      : lang === 'ar'
+        ? 'تعطيل ألوان التجويد'
+        : lang === 'zh'
+          ? '关闭泰吉威德配色'
+          : 'তাজউইদ রং বন্ধ';
+  const recitationOffLabel =
+    lang === 'en'
+      ? 'Recitation Off'
+      : lang === 'ar'
+        ? 'إيقاف التلاوة'
+        : lang === 'zh'
+          ? '关闭诵读'
+          : 'তিলাওয়াত বন্ধ';
 
   const mutedClass =
     theme === 'paper'
@@ -199,7 +247,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
               className={`font-book-serif flex w-full items-center justify-center gap-1.5 rounded border py-2 text-xs font-medium transition-colors ${btnBorderClass}`}
             >
               <Bookmark className="h-3.5 w-3.5" />
-              <span>সংরক্ষিত ({bookmarkCount})</span>
+              <span className="tabular-nums">{copy.savedBookmarksCount(bookmarkCount)}</span>
             </button>
           )}
 
@@ -218,13 +266,13 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
               }`}
             >
               <Download className="h-3.5 w-3.5" />
-              <span>কাস্টমাইজড কুরআন নিন</span>
+              <span>{copy.getCustomQuranCta}</span>
             </button>
           )}
         </div>
       )}
 
-      {/* Arabic / Translation & Tafsir Language Visibility */}
+      {/* Arabic / Translation & Tafsir/App Language Visibility */}
       <div className="mb-4">
         <div className="grid grid-cols-[0.82fr_1.18fr] gap-2">
           <button
@@ -244,7 +292,9 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
             ) : (
               <EyeOff className="h-3.5 w-3.5 shrink-0" />
             )}
-            <span>মূল আরবি {showArabic ? 'চালু' : 'বন্ধ'}</span>
+            <span className="truncate">
+              {showArabic ? copy.showOriginalArabic : showArabicOffLabel}
+            </span>
           </button>
           <button
             type="button"
@@ -298,7 +348,9 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
             }`}
           >
             <TajweedIcon active={tajweedEnabled} theme={theme} />
-            <span>{tajweedEnabled ? 'তাজউইদ রং চালু' : 'তাজউইদ রং বন্ধ'}</span>
+            <span className="truncate">
+              {tajweedEnabled ? copy.tajweedColors : tajweedOffLabel}
+            </span>
           </button>
           <button
             type="button"
@@ -309,7 +361,9 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
             aria-expanded={tafsirMenuOpen}
             className={`inline-flex min-w-0 items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
           >
-            <span className="truncate">আয়াত নম্বরে: {activeTafsirLabel}</span>
+            <span className="truncate">
+              {copy.languageSelectedLabel(activeTafsirNativeLabel)}
+            </span>
             <ChevronDown
               className={`h-3 w-3 shrink-0 transition-transform ${
                 tafsirMenuOpen ? 'rotate-180' : ''
@@ -320,7 +374,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
         {tafsirMenuOpen && (
           <div
             role="menu"
-            aria-label="আয়াত নম্বরে ক্লিকে অনুবাদ"
+            aria-label={copy.languageMenuHeading}
             className={`mt-2 rounded-md border p-1.5 ${
               theme === 'dark'
                 ? 'border-[#2D2823] bg-[#141210]'
@@ -338,9 +392,9 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
                     : 'border-[#DFD5C3]'
               }`}
             >
-              আয়াত নম্বরে ক্লিকে অনুবাদ
+              {copy.languageMenuHeading}
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               {TAFSIR_LANGUAGES.map((opt) => {
                 const active = tafsirLanguage === opt.id;
                 return (
@@ -366,7 +420,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
                     }`}
                   >
                     {active && <Check className="h-3 w-3 shrink-0" />}
-                    <span>{opt.labelBn}</span>
+                    <span>{getTafsirNativeLabel(opt.id)}</span>
                   </button>
                 );
               })}
@@ -378,7 +432,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
       {/* Reading Layout */}
       <div className="mb-4">
         <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
-          আমার পড়ার ধরন
+          {copy.readingModeHeading}
         </div>
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -400,7 +454,9 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
             ) : (
               <BookX className="h-3.5 w-3.5 shrink-0" />
             )}
-            <span>{readingLayout === 'book' ? 'গ্রামার চালু' : 'গ্রামার বন্ধ'}</span>
+            <span>
+              {readingLayout === 'book' ? copy.grammarOnLabel : copy.grammarOffLabel}
+            </span>
           </button>
           <button
             type="button"
@@ -421,15 +477,17 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
             ) : (
               <VolumeX className="h-3.5 w-3.5 shrink-0" />
             )}
-            <span>{readingLayout === 'verse' ? 'তিলাওয়াত চালু' : 'তিলাওয়াত বন্ধ'}</span>
+            <span>
+              {readingLayout === 'verse' ? copy.recitationSectionLabel : recitationOffLabel}
+            </span>
           </button>
         </div>
       </div>
 
-      {/* Default Reciter (আমার প্রিয় ক্বারী) */}
+      {/* Default Reciter */}
       <div className="mb-4">
         <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
-          আমার প্রিয় ক্বারী
+          {copy.reciterHeading}
         </div>
         <div className="grid grid-cols-2 gap-2">
           {RECITERS.map((r) => {
@@ -448,28 +506,29 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
                     : btnBorderClass
                 }`}
               >
-                <span>{r.shortNameBn}</span>
+                <span>{getReciterLabel(r, lang, 'short')}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Preferred Arabic Font (আমার প্রিয় আরবি ফন্ট) */}
+      {/* Preferred Arabic Font */}
       <div className="mb-4">
         <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
-          আমার প্রিয় আরবি ফন্ট
+          {copy.arabicFontHeading}
         </div>
         <div className="grid grid-cols-2 gap-2">
           {ARABIC_FONT_OPTIONS.map((opt) => {
             const active = arabicFont === opt.id;
+            const fontCopy = getArabicFontOptionCopy(opt.id, lang);
             return (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => onChangeArabicFont(opt.id)}
                 aria-pressed={active}
-                title={opt.descriptionBn}
+                title={fontCopy.description}
                 className={`inline-flex items-center justify-center rounded border text-center text-[11px] leading-snug font-medium transition-colors ${gridBtnPad} ${
                   active
                     ? theme === 'dark'
@@ -478,7 +537,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
                     : btnBorderClass
                 }`}
               >
-                <span>{opt.labelBn}</span>
+                <span>{fontCopy.label}</span>
               </button>
             );
           })}
@@ -489,10 +548,10 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
       <div className="mb-4">
         <div className="mb-2 flex items-center justify-between">
           <span className={`text-xs font-medium ${mutedClass}`}>
-            মূল আরবি লেখার আকার
+            {copy.arabicSizeHeading}
           </span>
           <span className="text-xs font-semibold tabular-nums">
-            {arabicFontSize}px
+            {n(arabicFontSize)}px
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -501,20 +560,20 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
             onClick={() =>
               onChangeArabicFontSize(Math.max(20, arabicFontSize - 2))
             }
-            aria-label="মূল আরবি লেখার আকার ছোট করুন"
+            aria-label={`${copy.arabicSizeHeading} -`}
             className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
           >
-            <Minus className="h-3.5 w-3.5" /> ছোট
+            <Minus className="h-3.5 w-3.5" /> {copy.smallLabel}
           </button>
           <button
             type="button"
             onClick={() =>
               onChangeArabicFontSize(Math.min(60, arabicFontSize + 2))
             }
-            aria-label="মূল আরবি লেখার আকার বড় করুন"
+            aria-label={`${copy.arabicSizeHeading} +`}
             className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
           >
-            <Plus className="h-3.5 w-3.5" /> বড়
+            <Plus className="h-3.5 w-3.5" /> {copy.largeLabel}
           </button>
         </div>
       </div>
@@ -523,26 +582,26 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
       <div className="mb-4">
         <div className="mb-2 flex items-center justify-between">
           <span className={`text-xs font-medium ${mutedClass}`}>
-            অনুবাদের ভাষা লেখার আকার
+            {copy.translationSizeHeading}
           </span>
-          <span className="text-xs font-semibold tabular-nums">{fontSize}px</span>
+          <span className="text-xs font-semibold tabular-nums">{n(fontSize)}px</span>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => onChangeFontSize(Math.max(15, fontSize - 1))}
-            aria-label="অনুবাদের ভাষা লেখার আকার ছোট করুন"
+            aria-label={`${copy.translationSizeHeading} -`}
             className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
           >
-            <Minus className="h-3.5 w-3.5" /> ছোট
+            <Minus className="h-3.5 w-3.5" /> {copy.smallLabel}
           </button>
           <button
             type="button"
             onClick={() => onChangeFontSize(Math.min(40, fontSize + 1))}
-            aria-label="অনুবাদের ভাষা লেখার আকার বড় করুন"
+            aria-label={`${copy.translationSizeHeading} +`}
             className={`flex flex-1 items-center justify-center gap-1 rounded border py-1.5 text-xs ${btnBorderClass}`}
           >
-            <Plus className="h-3.5 w-3.5" /> বড়
+            <Plus className="h-3.5 w-3.5" /> {copy.largeLabel}
           </button>
         </div>
       </div>
@@ -550,7 +609,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
       {/* Theme */}
       <div className={!isInstalled ? 'mb-4' : showPdfDownload ? 'mb-4' : 'mb-1'}>
         <div className={`mb-2 text-xs font-medium ${mutedClass}`}>
-          আমার পৃষ্ঠার রঙ
+          {copy.pageThemeHeading}
         </div>
         <div className="grid grid-cols-3 gap-2">
           <button
@@ -562,7 +621,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
                 : btnBorderClass
             }`}
           >
-            <FileText className="h-3 w-3" /> কাগজ
+            <FileText className="h-3 w-3" /> {getThemeLabel('paper', lang)}
           </button>
           <button
             type="button"
@@ -573,7 +632,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
                 : btnBorderClass
             }`}
           >
-            <Sun className="h-3 w-3" /> সাদা
+            <Sun className="h-3 w-3" /> {getThemeLabel('white', lang)}
           </button>
           <button
             type="button"
@@ -584,7 +643,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
                 : btnBorderClass
             }`}
           >
-            <Moon className="h-3 w-3" /> রাত
+            <Moon className="h-3 w-3" /> {getThemeLabel('dark', lang)}
           </button>
         </div>
       </div>
@@ -603,7 +662,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
           <button
             type="button"
             onClick={() => void handleInstallShortcutClick()}
-            className={`flex w-full items-center justify-between gap-2.5 rounded-md border px-3 py-2 text-left transition-colors ${btnBorderClass}`}
+            className={`flex w-full items-center justify-between gap-2.5 rounded-md border px-3 py-2 text-start transition-colors ${btnBorderClass}`}
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <img
@@ -613,10 +672,10 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
               />
               <div className="min-w-0">
                 <div className="font-book-serif truncate text-xs font-semibold">
-                  হোমস্ক্রিনে যোগ করুন
+                  {copy.installAppBtn}
                 </div>
                 <div className={`truncate text-[11px] ${mutedClass}`}>
-                  Al Quran অ্যাপ আইকন
+                  {copy.installAppSub}
                 </div>
               </div>
             </div>
@@ -658,17 +717,17 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
                       id="pwa-install-guide-title"
                       className="text-base font-bold tracking-tight"
                     >
-                      Al Quran
+                      {copy.installModalTitle}
                     </h3>
                     <p className={`text-xs ${mutedClass}`}>
-                      হোমস্ক্রিনে ওয়েব অ্যাপ আইকন যোগ করুন
+                      {copy.installModalDesc}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setInstallGuideOpen(false)}
-                  aria-label="বন্ধ করুন"
+                  aria-label={copy.closeLabel}
                   className={`rounded-md p-1.5 transition-colors ${btnBorderClass}`}
                 >
                   <X className="h-4 w-4" />
@@ -698,12 +757,12 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
                     {copiedLink ? (
                       <>
                         <Check className="h-3 w-3 text-emerald-600" />
-                        <span>কপি হয়েছে</span>
+                        <span>{copy.grammarLinkCopied}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="h-3 w-3" />
-                        <span>কপি</span>
+                        <span>{copy.copyLabel}</span>
                       </>
                     )}
                   </button>
@@ -712,33 +771,24 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
 
               <div className="font-book-serif mt-4 space-y-2 text-xs leading-relaxed">
                 {isIOS ? (
-                  <ol className="list-decimal space-y-1.5 pl-4">
-                    <li>
-                      Safari ব্রাউজারের নিচের{' '}
-                      <span className="inline-flex items-center gap-1 font-semibold">
-                        <Share className="h-3.5 w-3.5" /> Share
-                      </span>{' '}
-                      বাটনে ট্যাপ করুন।
-                    </li>
-                    <li>
-                      নিচে স্ক্রল করে <strong>Add to Home Screen</strong> সিলেক্ট করুন।
-                    </li>
-                    <li>
-                      আইকনের নাম <strong>Al Quran</strong> রেখে <strong>Add</strong> চাপুন।
-                    </li>
-                  </ol>
+                  <>
+                    <div className="font-semibold">{copy.installModalIosTitle}</div>
+                    <ol className="list-decimal space-y-1.5 ps-4">
+                      <li className="flex items-start gap-1">
+                        <Share className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{copy.installModalIosStep1}</span>
+                      </li>
+                      <li>{copy.installModalIosStep2}</li>
+                    </ol>
+                  </>
                 ) : (
-                  <ol className="list-decimal space-y-1.5 pl-4">
-                    <li>
-                      ব্রাউজারের উপরের ডানের মেনু (<strong>⋮</strong>) আইকনে ট্যাপ করুন।
-                    </li>
-                    <li>
-                      <strong>Add to Home screen</strong> অথবা <strong>Install app</strong> বাছাই করুন।
-                    </li>
-                    <li>
-                      নাম <strong>Al Quran</strong> নিশ্চিত করে <strong>Add / Install</strong> চাপুন।
-                    </li>
-                  </ol>
+                  <>
+                    <div className="font-semibold">{copy.installModalAndroidTitle}</div>
+                    <ol className="list-decimal space-y-1.5 ps-4">
+                      <li>{copy.installModalAndroidStep1}</li>
+                      <li>{copy.installModalAndroidStep2}</li>
+                    </ol>
+                  </>
                 )}
               </div>
 
@@ -751,7 +801,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
                     : 'bg-[#14532D] text-white hover:bg-[#166534]'
                 }`}
               >
-                ঠিক আছে
+                {copy.understoodBtn}
               </button>
             </div>
           </div>,

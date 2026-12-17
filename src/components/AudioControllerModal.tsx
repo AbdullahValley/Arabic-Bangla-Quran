@@ -11,10 +11,11 @@ import {
   SkipForward,
   X,
 } from 'lucide-react';
+import { useAppLanguage } from '../contexts/AppLanguageContext';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { RECITERS, type AudioConfig } from '../types/audio';
 import type { MergedSurah, ThemeMode } from '../types/quran';
-import { toBengaliDigits } from '../utils/quranMerge';
+import { getReciterLabel } from '../utils/i18n';
 
 interface AudioControllerModalProps {
   open: boolean;
@@ -25,33 +26,6 @@ interface AudioControllerModalProps {
   theme: ThemeMode;
   onStartPlayback: (nextConfig: AudioConfig) => void;
 }
-
-const SPEED_OPTIONS = [
-  { value: 0.5, label: '0.5x (ধীরে)' },
-  { value: 0.75, label: '0.75x' },
-  { value: 1, label: 'Normal' },
-  { value: 1.25, label: '1.25x' },
-  { value: 1.5, label: '1.5x' },
-  { value: 1.75, label: '1.75x' },
-  { value: 2, label: '2.0x (দ্রুত)' },
-];
-
-const RANGE_REPEAT_OPTIONS = [
-  { value: 1, label: '1 time' },
-  { value: 2, label: '2 times' },
-  { value: 3, label: '3 times' },
-  { value: 5, label: '5 times' },
-  { value: 10, label: '10 times' },
-  { value: 0, label: 'Loop (অবিরাম)' },
-];
-
-const AYAH_REPEAT_OPTIONS = [
-  { value: 1, label: '1 time' },
-  { value: 2, label: '2 times' },
-  { value: 3, label: '3 times' },
-  { value: 5, label: '5 times' },
-  { value: 10, label: '10 times' },
-];
 
 interface SelectOption {
   value: number;
@@ -85,6 +59,7 @@ const ThemedSelect: React.FC<ThemedSelectProps> = ({
   menuMinWidth = 140,
   tabularNums = false,
 }) => {
+  const { isRtl, uiFontClass } = useAppLanguage();
   const isOpen = openMenuId === id;
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -92,7 +67,8 @@ const ThemedSelect: React.FC<ThemedSelectProps> = ({
   const [coords, setCoords] = useState<{
     top?: number;
     bottom?: number;
-    right: number;
+    left?: number;
+    right?: number;
     minWidth: number;
     maxWidth: number;
     maxHeight: number;
@@ -116,26 +92,25 @@ const ThemedSelect: React.FC<ThemedSelectProps> = ({
       140,
       Math.min(280, openUp ? spaceAbove - 6 : spaceBelow - 6)
     );
-    const right = Math.max(8, Math.min(vw - rect.right, vw - 140));
-    const maxWidth = Math.max(120, Math.min(270, vw - right - 12));
-    const minWidth = Math.min(maxWidth, Math.max(rect.width, menuMinWidth));
 
-    if (openUp) {
-      setCoords({
-        bottom: vh - rect.top + 6,
-        right,
-        minWidth,
-        maxWidth,
-        maxHeight,
-      });
+    if (isRtl) {
+      const left = Math.max(8, Math.min(rect.left, vw - 140));
+      const maxWidth = Math.max(120, Math.min(270, vw - left - 12));
+      const minWidth = Math.min(maxWidth, Math.max(rect.width, menuMinWidth));
+      setCoords(
+        openUp
+          ? { bottom: vh - rect.top + 6, left, minWidth, maxWidth, maxHeight }
+          : { top: rect.bottom + 6, left, minWidth, maxWidth, maxHeight }
+      );
     } else {
-      setCoords({
-        top: rect.bottom + 6,
-        right,
-        minWidth,
-        maxWidth,
-        maxHeight,
-      });
+      const right = Math.max(8, Math.min(vw - rect.right, vw - 140));
+      const maxWidth = Math.max(120, Math.min(270, vw - right - 12));
+      const minWidth = Math.min(maxWidth, Math.max(rect.width, menuMinWidth));
+      setCoords(
+        openUp
+          ? { bottom: vh - rect.top + 6, right, minWidth, maxWidth, maxHeight }
+          : { top: rect.bottom + 6, right, minWidth, maxWidth, maxHeight }
+      );
     }
   };
 
@@ -153,7 +128,7 @@ const ThemedSelect: React.FC<ThemedSelectProps> = ({
       window.removeEventListener('resize', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
     };
-  }, [isOpen]);
+  }, [isOpen, isRtl]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -225,7 +200,7 @@ const ThemedSelect: React.FC<ThemedSelectProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         onClick={() => setOpenMenuId((prev) => (prev === id ? null : id))}
-        className={`font-book-serif inline-flex cursor-pointer items-center justify-between gap-1.5 rounded-md border py-1.5 pr-2 pl-2.5 text-[13px] font-medium outline-none transition-colors ${
+        className={`${uiFontClass} inline-flex cursor-pointer items-center justify-between gap-1.5 rounded-md border py-1.5 pe-2 ps-2.5 text-[13px] font-medium outline-none transition-colors ${
           tabularNums ? 'font-semibold tabular-nums' : ''
         } ${triggerBg} ${isOpen ? (theme === 'dark' ? 'ring-1 ring-emerald-500/50' : 'ring-1 ring-[#14532D]/35') : ''} ${buttonClassName}`}
       >
@@ -242,10 +217,11 @@ const ThemedSelect: React.FC<ThemedSelectProps> = ({
           ref={menuRef}
           role="listbox"
           aria-label={ariaLabel}
-          className={`toc-scroll font-book-serif fixed z-[70] overflow-y-auto rounded-xl border p-1.5 ${menuSurface}`}
+          className={`toc-scroll ${uiFontClass} fixed z-[70] overflow-y-auto rounded-xl border p-1.5 ${menuSurface}`}
           style={{
             top: coords.top,
             bottom: coords.bottom,
+            left: coords.left,
             right: coords.right,
             minWidth: coords.minWidth,
             maxWidth: coords.maxWidth,
@@ -266,7 +242,7 @@ const ThemedSelect: React.FC<ThemedSelectProps> = ({
                     onChange(opt.value);
                     setOpenMenuId(null);
                   }}
-                  className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors ${
+                  className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-start text-[13px] transition-colors ${
                     tabularNums ? 'tabular-nums' : ''
                   } ${selected ? itemActive : itemHover}`}
                 >
@@ -291,8 +267,68 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
   theme,
   onStartPlayback,
 }) => {
+  const { lang, uiFontClass, copy, n, surahName } = useAppLanguage();
   const [draft, setDraft] = useState<AudioConfig>(config);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+
+  const speedOptions = useMemo<SelectOption[]>(() => {
+    const slow =
+      lang === 'en'
+        ? 'Slow'
+        : lang === 'ar'
+          ? 'بطيء'
+          : lang === 'zh'
+            ? '慢速'
+            : 'ধীরে';
+    const normal =
+      lang === 'en'
+        ? 'Normal'
+        : lang === 'ar'
+          ? 'عادي'
+          : lang === 'zh'
+            ? '正常'
+            : 'স্বাভাবিক';
+    const fast =
+      lang === 'en'
+        ? 'Fast'
+        : lang === 'ar'
+          ? 'سريع'
+          : lang === 'zh'
+            ? '快速'
+            : 'দ্রুত';
+    return [
+      { value: 0.5, label: `${n('0.5')}x (${slow})` },
+      { value: 0.75, label: `${n('0.75')}x` },
+      { value: 1, label: normal },
+      { value: 1.25, label: `${n('1.25')}x` },
+      { value: 1.5, label: `${n('1.5')}x` },
+      { value: 1.75, label: `${n('1.75')}x` },
+      { value: 2, label: `${n('2.0')}x (${fast})` },
+    ];
+  }, [lang, n]);
+
+  const rangeRepeatOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: 1, label: copy.audioRepeatOnce },
+      { value: 2, label: copy.audioRepeatTimes(2) },
+      { value: 3, label: copy.audioRepeatTimes(3) },
+      { value: 5, label: copy.audioRepeatTimes(5) },
+      { value: 10, label: copy.audioRepeatTimes(10) },
+      { value: 0, label: copy.audioRepeatLoop },
+    ],
+    [copy]
+  );
+
+  const ayahRepeatOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: 1, label: copy.audioRepeatOnce },
+      { value: 2, label: copy.audioRepeatTimes(2) },
+      { value: 3, label: copy.audioRepeatTimes(3) },
+      { value: 5, label: copy.audioRepeatTimes(5) },
+      { value: 10, label: copy.audioRepeatTimes(10) },
+    ],
+    [copy]
+  );
 
   useEffect(() => {
     if (!open) {
@@ -323,25 +359,25 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
   const endAyahCount = endSurah.ayahCount || endSurah.ayahs.length || 1;
 
   const startSurahOptions = useMemo<SelectOption[]>(
-    () => surahs.map((s) => ({ value: s.id, label: `${s.serialBn}. ${s.name}` })),
-    [surahs]
+    () => surahs.map((s) => ({ value: s.id, label: `${n(s.id)}. ${surahName(s)}` })),
+    [surahs, n, surahName]
   );
 
   const endSurahOptions = useMemo<SelectOption[]>(
     () =>
       surahs
         .filter((s) => s.id >= draft.startSurahId)
-        .map((s) => ({ value: s.id, label: `${s.serialBn}. ${s.name}` })),
-    [surahs, draft.startSurahId]
+        .map((s) => ({ value: s.id, label: `${n(s.id)}. ${surahName(s)}` })),
+    [surahs, draft.startSurahId, n, surahName]
   );
 
   const startAyahOptions = useMemo<SelectOption[]>(
     () =>
       Array.from({ length: startAyahCount }, (_, idx) => idx + 1).map((a) => ({
         value: a,
-        label: `${toBengaliDigits(draft.startSurahId)}:${toBengaliDigits(a)}`,
+        label: `${n(draft.startSurahId)}:${n(a)}`,
       })),
-    [startAyahCount, draft.startSurahId]
+    [startAyahCount, draft.startSurahId, n]
   );
 
   const endAyahOptions = useMemo<SelectOption[]>(
@@ -350,9 +386,9 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
         .filter((a) => draft.endSurahId > draft.startSurahId || a >= draft.startAyah)
         .map((a) => ({
           value: a,
-          label: `${toBengaliDigits(draft.endSurahId)}:${toBengaliDigits(a)}`,
+          label: `${n(draft.endSurahId)}:${n(a)}`,
         })),
-    [endAyahCount, draft.endSurahId, draft.startSurahId, draft.startAyah]
+    [endAyahCount, draft.endSurahId, draft.startSurahId, draft.startAyah, n]
   );
 
   useModalBackHandler(open, onClose);
@@ -452,7 +488,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
       }}
     >
       <div
-        className={`font-book-serif flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border shadow-2xl transition-all sm:rounded-2xl ${surface}`}
+        className={`${uiFontClass} flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border shadow-2xl transition-all sm:rounded-2xl ${surface}`}
       >
         {/* Top sheet drag pill + Title + Reciter Radio Options */}
         <div className={`relative flex shrink-0 flex-col items-center border-b px-5 pt-3 pb-3 ${borderCol}`}>
@@ -463,14 +499,14 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
           />
           <h2
             id="audio-controller-title"
-            className="font-book-serif text-lg font-bold tracking-tight"
+            className={`${uiFontClass} text-lg font-bold tracking-tight`}
           >
-            কুরআন তিলাওয়াত শুনুন
+            {copy.audioModalTitle}
           </h2>
 
           <div
             role="radiogroup"
-            aria-label="ক্বারী নির্বাচন করুন"
+            aria-label={copy.audioReciterLabel}
             className="mt-2.5 grid w-full grid-cols-2 gap-2"
           >
             {RECITERS.map((r) => {
@@ -484,7 +520,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
                   onClick={() =>
                     setDraft((prev) => ({ ...prev, reciterId: r.id }))
                   }
-                  className={`flex min-w-0 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-left text-[10.5px] font-medium transition-colors sm:gap-2 sm:px-2.5 sm:text-xs ${
+                  className={`flex min-w-0 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-start text-[10.5px] font-medium transition-colors sm:gap-2 sm:px-2.5 sm:text-xs ${
                     selected
                       ? theme === 'dark'
                         ? 'border-emerald-500/70 bg-emerald-950/45 text-emerald-200'
@@ -511,7 +547,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
                       />
                     )}
                   </span>
-                  <span className="truncate">{r.fullNameBn}</span>
+                  <span className="truncate">{getReciterLabel(r, lang, 'full')}</span>
                 </button>
               );
             })}
@@ -520,27 +556,27 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="বন্ধ করুন"
-            className={`absolute top-3.5 right-4 rounded-full p-1.5 transition-colors hover:bg-black/5 dark:hover:bg-white/10 ${muted}`}
+            aria-label={copy.closeLabel}
+            className={`absolute top-3.5 end-4 rounded-full p-1.5 transition-colors hover:bg-black/5 dark:hover:bg-white/10 ${muted}`}
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Options list matching reference image */}
+        {/* Options list */}
         <div className={`toc-scroll flex-1 divide-y overflow-y-auto px-5 text-sm ${divideCol}`}>
-          {/* 1. শুরু (Start Surah & Ayah) */}
+          {/* 1. Start Surah & Ayah */}
           <div className="flex items-center justify-between gap-3 py-3.5">
             <div className="flex items-center gap-3.5">
-              <SkipBack className={`h-4 w-4 shrink-0 ${muted}`} />
-              <span className="font-medium">শুরু</span>
+              <SkipBack className={`h-4 w-4 shrink-0 rtl:rotate-180 ${muted}`} />
+              <span className="font-medium">{copy.audioStartLabel}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <ThemedSelect
                 id="start-surah"
                 openMenuId={openMenuId}
                 setOpenMenuId={setOpenMenuId}
-                ariaLabel="শুরুর সূরা"
+                ariaLabel={copy.audioSelectStartSurahAria}
                 value={draft.startSurahId}
                 options={startSurahOptions}
                 onChange={handleStartSurahChange}
@@ -552,7 +588,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
                 id="start-ayah"
                 openMenuId={openMenuId}
                 setOpenMenuId={setOpenMenuId}
-                ariaLabel="শুরুর আয়াত"
+                ariaLabel={copy.audioSelectStartAyahAria}
                 value={draft.startAyah}
                 options={startAyahOptions}
                 onChange={handleStartAyahChange}
@@ -563,18 +599,18 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
             </div>
           </div>
 
-          {/* 2. শেষ (End Surah & Ayah) */}
+          {/* 2. End Surah & Ayah */}
           <div className="flex items-center justify-between gap-3 py-3.5">
             <div className="flex items-center gap-3.5">
-              <SkipForward className={`h-4 w-4 shrink-0 ${muted}`} />
-              <span className="font-medium">শেষ</span>
+              <SkipForward className={`h-4 w-4 shrink-0 rtl:rotate-180 ${muted}`} />
+              <span className="font-medium">{copy.audioEndLabel}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <ThemedSelect
                 id="end-surah"
                 openMenuId={openMenuId}
                 setOpenMenuId={setOpenMenuId}
-                ariaLabel="শেষ সূরা"
+                ariaLabel={copy.audioSelectEndSurahAria}
                 value={draft.endSurahId}
                 options={endSurahOptions}
                 onChange={handleEndSurahChange}
@@ -586,7 +622,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
                 id="end-ayah"
                 openMenuId={openMenuId}
                 setOpenMenuId={setOpenMenuId}
-                ariaLabel="শেষ আয়াত"
+                ariaLabel={copy.audioSelectEndAyahAria}
                 value={draft.endAyah}
                 options={endAyahOptions}
                 onChange={handleEndAyahChange}
@@ -597,19 +633,19 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
             </div>
           </div>
 
-          {/* 3. ধীরে/দ্রুত শুনুন (Playback Speed) */}
+          {/* 3. Playback Speed */}
           <div className="flex items-center justify-between gap-3 py-3.5">
             <div className="flex items-center gap-3.5">
               <PlayCircle className={`h-4 w-4 shrink-0 ${muted}`} />
-              <span className="font-medium">ধীরে/দ্রুত শুনুন</span>
+              <span className="font-medium">{copy.audioSpeedLabel}</span>
             </div>
             <ThemedSelect
               id="playback-speed"
               openMenuId={openMenuId}
               setOpenMenuId={setOpenMenuId}
-              ariaLabel="তিলাওয়াতের গতি"
+              ariaLabel={copy.audioSpeedLabel}
               value={draft.playbackRate}
-              options={SPEED_OPTIONS}
+              options={speedOptions}
               onChange={(val) =>
                 setDraft((prev) => ({ ...prev, playbackRate: val }))
               }
@@ -619,19 +655,19 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
             />
           </div>
 
-          {/* 4. Play selected range */}
+          {/* 4. Range Repeat */}
           <div className="flex items-center justify-between gap-3 py-3.5">
             <div className="flex items-center gap-3.5">
               <RotateCw className={`h-4 w-4 shrink-0 ${muted}`} />
-              <span className="font-medium">Play selected range</span>
+              <span className="font-medium">{copy.audioRangeRepeatLabel}</span>
             </div>
             <ThemedSelect
               id="range-repeat"
               openMenuId={openMenuId}
               setOpenMenuId={setOpenMenuId}
-              ariaLabel="Play selected range"
+              ariaLabel={copy.audioRangeRepeatLabel}
               value={draft.rangeRepeat}
-              options={RANGE_REPEAT_OPTIONS}
+              options={rangeRepeatOptions}
               onChange={(val) =>
                 setDraft((prev) => ({ ...prev, rangeRepeat: val }))
               }
@@ -641,19 +677,19 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
             />
           </div>
 
-          {/* 5. Play each ayah */}
+          {/* 5. Ayah Repeat */}
           <div className="flex items-center justify-between gap-3 py-3.5">
             <div className="flex items-center gap-3.5">
               <Repeat className={`h-4 w-4 shrink-0 ${muted}`} />
-              <span className="font-medium">Play each ayah</span>
+              <span className="font-medium">{copy.audioAyahRepeatLabel}</span>
             </div>
             <ThemedSelect
               id="ayah-repeat"
               openMenuId={openMenuId}
               setOpenMenuId={setOpenMenuId}
-              ariaLabel="Play each ayah"
+              ariaLabel={copy.audioAyahRepeatLabel}
               value={draft.ayahRepeat}
-              options={AYAH_REPEAT_OPTIONS}
+              options={ayahRepeatOptions}
               onChange={(val) =>
                 setDraft((prev) => ({ ...prev, ayahRepeat: val }))
               }
@@ -663,17 +699,18 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
             />
           </div>
 
-          {/* 6. ডাউনলোড না করেই স্ট্রিম করুন */}
+          {/* 6. Stream Without Download */}
           <div className="flex items-center justify-between gap-3 py-3.5">
             <div className="flex items-center gap-3.5">
               <Globe className={`h-4 w-4 shrink-0 ${muted}`} />
-              <span className="font-medium">ডাউনলোড না করেই স্ট্রিম করুন</span>
+              <span className="font-medium">{copy.audioStreamOnlyTitle}</span>
             </div>
             <button
+              dir="ltr"
               type="button"
               role="switch"
               aria-checked={draft.streamWithoutDownload}
-              aria-label="ডাউনলোড না করেই স্ট্রিম করুন"
+              aria-label={copy.audioStreamOnlyTitle}
               onClick={() =>
                 setDraft((prev) => ({
                   ...prev,
@@ -700,17 +737,18 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
             </button>
           </div>
 
-          {/* 7. তিলাওয়াতের সময় স্ক্রল করুন */}
+          {/* 7. Auto-Scroll While Playing */}
           <div className="flex items-center justify-between gap-3 py-3.5">
             <div className="flex items-center gap-3.5">
               <ChevronsDown className={`h-4 w-4 shrink-0 ${muted}`} />
-              <span className="font-medium">তিলাওয়াতের সময় স্ক্রল করুন</span>
+              <span className="font-medium">{copy.audioScrollWhilePlayingTitle}</span>
             </div>
             <button
+              dir="ltr"
               type="button"
               role="switch"
               aria-checked={draft.scrollWhilePlaying}
-              aria-label="তিলাওয়াতের সময় স্ক্রল করুন"
+              aria-label={copy.audioScrollWhilePlayingTitle}
               onClick={() =>
                 setDraft((prev) => ({
                   ...prev,
@@ -738,16 +776,16 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
           </div>
         </div>
 
-        {/* Bottom Actions: বাদ দিন | চালান */}
+        {/* Bottom Actions */}
         <div
           className={`flex shrink-0 items-center justify-between gap-3 border-t px-5 py-4 ${borderCol}`}
         >
           <button
             type="button"
             onClick={onClose}
-            className={`flex-1 rounded-full py-2.5 text-sm font-semibold transition-colors hover:bg-black/5 dark:hover:bg-white/10`}
+            className="flex-1 rounded-full py-2.5 text-sm font-semibold transition-colors hover:bg-black/5 dark:hover:bg-white/10"
           >
-            বাদ দিন
+            {copy.audioCancelBtn}
           </button>
           <button
             type="button"
@@ -761,7 +799,7 @@ export const AudioControllerModal: React.FC<AudioControllerModalProps> = ({
                 : 'bg-[#357A4A] hover:bg-[#29633B]'
             }`}
           >
-            চালান
+            {copy.audioPlayBtn}
           </button>
         </div>
       </div>

@@ -56,7 +56,13 @@ import {
   type QcfV4PaletteMode,
   type QcfV4SurahMap,
 } from '../utils/qcfV4Font';
-import { toBengaliDigits } from '../utils/quranMerge';
+import {
+  formatDigitsByLang,
+  toBengaliDigits,
+  toEnglishDigits,
+} from '../utils/quranMerge';
+import { getTafsirLanguageLabel } from '../utils/i18n';
+import { useAppLanguage } from '../contexts/AppLanguageContext';
 import { ArabicGrammarModal } from './ArabicGrammarModal';
 import { ArabicTafsirText } from './ArabicTafsirText';
 import { AyahMeaningModal, type AyahMeaningTarget } from './AyahMeaningModal';
@@ -107,7 +113,7 @@ interface InlineRemoteTranslationItem {
 
 function buildRemoteMapForSurah(
   surah: MergedSurah,
-  lang: 'en' | 'ar',
+  lang: 'en' | 'ar' | 'zh',
   map: RawMukhtasarMap | null
 ): Map<number, InlineRemoteTranslationItem[] | null> {
   const out = new Map<number, InlineRemoteTranslationItem[] | null>();
@@ -170,15 +176,27 @@ export const BookPage: React.FC<BookPageProps> = ({
   onSelectGrammarTarget,
   onCloseGrammarTarget,
 }) => {
+  const {
+    lang: uiLang,
+    isRtl,
+    uiFontClass,
+    copy,
+    n,
+    surahName: getLocSurahName,
+    surahMeaning: getLocSurahMeaning,
+    revelationLabel,
+  } = useAppLanguage();
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
   const [meaningModalTarget, setMeaningModalTarget] =
     useState<AyahMeaningTarget | null>(null);
   const [remoteMaps, setRemoteMaps] = useState<{
     en: RawMukhtasarMap | null;
     ar: RawMukhtasarMap | null;
+    zh: RawMukhtasarMap | null;
   }>(() => ({
     en: getCachedMukhtasarMap('en'),
     ar: getCachedMukhtasarMap('ar'),
+    zh: getCachedMukhtasarMap('zh'),
   }));
   const [remoteLoading, setRemoteLoading] = useState(false);
   const [remoteError, setRemoteError] = useState<string | null>(null);
@@ -240,6 +258,7 @@ export const BookPage: React.FC<BookPageProps> = ({
   const showBn = selectedTranslations.includes('bn');
   const showEn = selectedTranslations.includes('en');
   const showAr = selectedTranslations.includes('ar');
+  const showZh = selectedTranslations.includes('zh');
   const showTranslation = selectedTranslations.length > 0;
   const orderedTranslations = useMemo(
     () => translationOrder.filter((lang) => selectedTranslations.includes(lang)),
@@ -266,12 +285,7 @@ export const BookPage: React.FC<BookPageProps> = ({
     [tajweedEnabled, showArabic, surah.hasBismillah]
   );
 
-  const tafsirLabelBn =
-    tafsirLanguage === 'ar'
-      ? 'আরবি তাফসীর'
-      : tafsirLanguage === 'en'
-        ? 'ইংরেজি তাফসীর'
-        : 'বাংলা অর্থ ও তাফসীর';
+  const tafsirLabel = getTafsirLanguageLabel(tafsirLanguage, uiLang);
 
   useEffect(() => {
     setMeaningModalTarget(null);
@@ -348,13 +362,17 @@ export const BookPage: React.FC<BookPageProps> = ({
   );
 
   useEffect(() => {
-    const needed: Array<'en' | 'ar'> = [];
+    const needed: Array<'en' | 'ar' | 'zh'> = [];
     if (showEn && !getCachedMukhtasarMap('en')) needed.push('en');
     if (showAr && !getCachedMukhtasarMap('ar')) needed.push('ar');
+    if ((showZh || uiLang === 'zh') && !getCachedMukhtasarMap('zh')) {
+      needed.push('zh');
+    }
 
     setRemoteMaps({
       en: showEn ? getCachedMukhtasarMap('en') : null,
       ar: showAr ? getCachedMukhtasarMap('ar') : null,
+      zh: showZh ? getCachedMukhtasarMap('zh') : null,
     });
 
     if (needed.length === 0) {
@@ -367,21 +385,20 @@ export const BookPage: React.FC<BookPageProps> = ({
     setRemoteLoading(true);
     setRemoteError(null);
 
-    Promise.all(needed.map((lang) => loadMukhtasarMap(lang)))
+    Promise.all(needed.map((tLang) => loadMukhtasarMap(tLang, uiLang)))
       .then(() => {
         if (cancelled) return;
         setRemoteMaps({
           en: showEn ? getCachedMukhtasarMap('en') : null,
           ar: showAr ? getCachedMukhtasarMap('ar') : null,
+          zh: showZh ? getCachedMukhtasarMap('zh') : null,
         });
         setRemoteError(null);
       })
       .catch((err) => {
         if (cancelled) return;
         setRemoteError(
-          err instanceof Error
-            ? err.message
-            : 'অনুবাদ লোড করতে সমস্যা হয়েছে।'
+          err instanceof Error ? err.message : copy.languageLoadError
         );
       })
       .finally(() => {
@@ -393,7 +410,7 @@ export const BookPage: React.FC<BookPageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [showEn, showAr, remoteRetrySeq]);
+  }, [showEn, showAr, showZh, remoteRetrySeq, uiLang, copy.languageLoadError]);
 
   const enItemsByAyah = useMemo<Map<number, InlineRemoteTranslationItem[] | null>>(
     () =>
@@ -409,6 +426,14 @@ export const BookPage: React.FC<BookPageProps> = ({
         ? buildRemoteMapForSurah(surah, 'ar', remoteMaps.ar)
         : new Map<number, InlineRemoteTranslationItem[] | null>(),
     [surah, showAr, remoteMaps.ar]
+  );
+
+  const zhItemsByAyah = useMemo<Map<number, InlineRemoteTranslationItem[] | null>>(
+    () =>
+      showZh
+        ? buildRemoteMapForSurah(surah, 'zh', remoteMaps.zh)
+        : new Map<number, InlineRemoteTranslationItem[] | null>(),
+    [surah, showZh, remoteMaps.zh]
   );
 
   useEffect(() => {
@@ -564,12 +589,21 @@ export const BookPage: React.FC<BookPageProps> = ({
         if (arItems && arItems.length > 0) {
           parts.push(arItems.map((item) => item.text).join('\n'));
         }
+      } else if (lang === 'zh') {
+        const zhItems = zhItemsByAyah.get(ayah.ayah);
+        if (zhItems && zhItems.length > 0) {
+          parts.push(zhItems.map((item) => item.text).join('\n'));
+        }
       }
     }
     if (parts.length === 0) {
       parts.push(ayah.text || ayah.arabicText || '');
     }
-    const formatted = `${parts.join('\n')}\n— সূরা ${surah.name} (${surah.serialBn}:${ayah.displayNumber})`;
+    const ayahDisp = formatDigitsByLang(
+      toEnglishDigits(ayah.displayNumber),
+      uiLang
+    );
+    const formatted = `${parts.join('\n')}\n— ${copy.copyCitationSurahWord} ${getLocSurahName(surah)} (${n(surah.id)}:${ayahDisp})`;
     let copied = false;
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -678,7 +712,13 @@ export const BookPage: React.FC<BookPageProps> = ({
     if (elapsed > 650) return;
     if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
 
-    if (dx < -70 && surah.id < totalSurahs) {
+    if (isRtl) {
+      if (dx > 70 && surah.id < totalSurahs) {
+        onNavigateSurah(surah.id + 1);
+      } else if (dx < -70 && surah.id > 1) {
+        onNavigateSurah(surah.id - 1);
+      }
+    } else if (dx < -70 && surah.id < totalSurahs) {
       onNavigateSurah(surah.id + 1);
     } else if (dx > 70 && surah.id > 1) {
       onNavigateSurah(surah.id - 1);
@@ -733,15 +773,16 @@ export const BookPage: React.FC<BookPageProps> = ({
       <div className="px-5 py-7 sm:px-10 sm:py-10 lg:px-14">
         {/* Book Running Header */}
         <div
-          className={`font-book-serif flex items-center justify-between border-b pb-3 text-sm print:text-black ${borderClass} ${
+          className={`${uiFontClass} flex items-center justify-between border-b pb-3 text-sm print:text-black ${borderClass} ${
             theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
           }`}
         >
-          <span>সূরা {surah.serialBn} / ১১৪</span>
+          <span>{copy.surahIndexOfTotal(surah.id, totalSurahs)}</span>
           <span className="inline-flex items-center gap-1.5">
             <RevelationIcon type={surah.revelationType} theme={theme} />
             <span>
-              {surah.revelationType} · {surah.ayahCountBn} আয়াত
+              {revelationLabel(surah.revelationType)} ·{' '}
+              {copy.ayahsCountLabel(surah.ayahCount)}
             </span>
           </span>
         </div>
@@ -767,29 +808,31 @@ export const BookPage: React.FC<BookPageProps> = ({
           </svg>
 
           <div
-            className={`font-book-serif text-base font-bold tracking-wide print:text-black ${
+            className={`${uiFontClass} text-base font-bold tracking-wide print:text-black ${
               theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
             }`}
           >
-            সূরা {surah.serialBn}
+            {copy.surahBannerHeading(surah.id)}
           </div>
-          <h1 className="font-book-serif mt-1.5 text-3xl font-bold tracking-tight sm:text-4xl">
-            {surah.name}
+          <h1
+            className={`${uiFontClass} mt-1.5 text-3xl font-bold tracking-tight sm:text-4xl`}
+          >
+            {getLocSurahName(surah)}
           </h1>
           <p
-            className={`font-book-serif mt-2 flex flex-wrap items-center justify-center gap-1.5 text-sm sm:text-base print:text-black ${
+            className={`${uiFontClass} mt-2 flex flex-wrap items-center justify-center gap-1.5 text-sm sm:text-base print:text-black ${
               theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
             }`}
           >
-            <span>নামের অর্থ: {surah.nameMeaning} ·</span>
+            <span>{copy.meaningPrefix(getLocSurahMeaning(surah))} ·</span>
             <span className="inline-flex items-center gap-1">
               <RevelationIcon type={surah.revelationType} theme={theme} />
-              <span>{surah.revelationType}</span>
+              <span>{revelationLabel(surah.revelationType)}</span>
             </span>
-            <span>· {surah.ayahCountBn}টি আয়াত</span>
+            <span>· {copy.ayahsCountLabel(surah.ayahCount)}</span>
           </p>
 
-          {/* Surah Audio Controls (Sheikh Mahmoud Khalil Al-Husary) */}
+          {/* Surah Audio Controls */}
           <div className="no-print mt-4 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
@@ -800,7 +843,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                   onPlayFullSurah(surah);
                 }
               }}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors sm:text-sm ${
+              className={`${uiFontClass} inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors sm:text-sm ${
                 theme === 'dark'
                   ? 'bg-emerald-700 text-white hover:bg-emerald-600'
                   : 'bg-[#1F6B3B] text-white hover:bg-[#16532D]'
@@ -814,19 +857,20 @@ export const BookPage: React.FC<BookPageProps> = ({
               <span>
                 {isThisSurahRangeActive
                   ? isAudioPlaying
-                    ? 'সূরা তিলাওয়াত বিরতি'
-                    : 'তিলাওয়াত চালিয়ে যান'
-                  : 'সম্পূর্ণ সূরা শুনুন'}
+                    ? copy.pauseRecitation
+                    : copy.resumeRecitation
+                  : copy.listenFullSurah}
               </span>
             </button>
 
             <button
               type="button"
               onClick={onOpenAudioController}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:text-sm ${btnBorder}`}
+              aria-label={copy.audioSettingsAria}
+              className={`${uiFontClass} inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:text-sm ${btnBorder}`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>কুরআন তিলাওয়াত কন্ট্রোল</span>
+              <span>{copy.audioSettingsTitle}</span>
             </button>
           </div>
         </header>
@@ -906,13 +950,19 @@ export const BookPage: React.FC<BookPageProps> = ({
         {/* Both languages hidden notice */}
         {!showArabic && !showTranslation ? (
           <div
-            className={`my-10 rounded-md border p-6 text-center ${borderClass}`}
+            className={`${uiFontClass} my-10 rounded-md border p-6 text-center ${borderClass}`}
           >
-            <p className="font-book-serif text-base font-medium">
-              মূল আরবি ও অনুবাদ প্রদর্শন বর্তমানে বন্ধ রাখা হয়েছে।
+            <p className="text-base font-medium">
+              {copy.bothHiddenMessage}
             </p>
             <p className={`mt-1.5 text-xs sm:text-sm ${mutedClass}`}>
-              পড়া চালিয়ে যেতে নিচ থেকে অথবা হেডারের &ldquo;কুরআন সেটিংস&rdquo; থেকে যেকোনো একটি বা উভয় ভাষা চালু করুন।
+              {uiLang === 'en'
+                ? 'Enable Arabic text or a translation below, or open "Settings" in the top bar.'
+                : uiLang === 'ar'
+                  ? 'فعّل النص القرآني أو الترجمة من الأسفل، أو من «الإعدادات» في الشريط العلوي.'
+                  : uiLang === 'zh'
+                    ? '请在下方开启阿拉伯语原文或任一译文，或在顶部“设置”中调整。'
+                    : 'পড়া চালিয়ে যেতে নিচ থেকে অথবা হেডারের “কুরআন সেটিংস” থেকে যেকোনো একটি বা উভয় ভাষা চালু করুন।'}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
               <button
@@ -924,14 +974,14 @@ export const BookPage: React.FC<BookPageProps> = ({
                     : 'bg-[#14532D] text-white hover:bg-[#166534]'
                 }`}
               >
-                মূল আরবি দেখান
+                {copy.showArabicBtn}
               </button>
               <button
                 type="button"
                 onClick={onEnableTranslation}
                 className={`rounded-md border px-4 py-1.5 text-xs font-medium transition-colors sm:text-sm ${btnBorder}`}
               >
-                বাংলা অনুবাদ দেখান
+                {copy.showDefaultTranslationBtn}
               </button>
             </div>
           </div>
@@ -1036,7 +1086,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                           isPartAudioActive ? activeAudioWordIndex : null
                         }
                         selectedWordIndex={selectedWordIndex}
-                        tafsirLabelBn={tafsirLabelBn}
+                        tafsirLabel={tafsirLabel}
                         audioWordHighlightClass={audioWordHighlightClass}
                         medallionClass={medallionClass}
                         onPlayPart={handlePlayPart}
@@ -1052,13 +1102,13 @@ export const BookPage: React.FC<BookPageProps> = ({
         ) : (
           /* Verses Body: Arabic first, selected translation/tafsir right underneath */
           <div>
-            {(showEn || showAr) && remoteLoading && (
-              <div className={`mb-4 rounded-md border px-4 py-3 text-center text-xs sm:text-sm ${borderClass} ${mutedClass}`}>
-                অনুবাদ লোড হচ্ছে...
+            {(showEn || showAr || showZh) && remoteLoading && (
+              <div className={`${uiFontClass} mb-4 rounded-md border px-4 py-3 text-center text-xs sm:text-sm ${borderClass} ${mutedClass}`}>
+                {copy.loadingLanguageContent}
               </div>
             )}
-            {(showEn || showAr) && remoteError && (
-              <div className={`mb-4 rounded-md border px-4 py-3 text-center ${borderClass}`}>
+            {(showEn || showAr || showZh) && remoteError && (
+              <div className={`${uiFontClass} mb-4 rounded-md border px-4 py-3 text-center ${borderClass}`}>
                 <p className="text-xs font-medium text-red-700 dark:text-red-400 sm:text-sm">
                   {remoteError}
                 </p>
@@ -1067,7 +1117,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                   onClick={() => setRemoteRetrySeq((s) => s + 1)}
                   className={`mt-2 rounded-md border px-3 py-1 text-xs font-medium transition-colors ${btnBorder}`}
                 >
-                  আবার চেষ্টা করুন
+                  {copy.retryBtn}
                 </button>
               </div>
             )}
@@ -1089,9 +1139,9 @@ export const BookPage: React.FC<BookPageProps> = ({
                         ayah.text || ayah.arabicText || ''
                       )
                     }
-                    title={isBookmarked ? 'বুকমার্ক সরান' : 'আয়াত সংরক্ষণ করুন'}
+                    title={isBookmarked ? copy.removeBookmarkAria : copy.toggleBookmarkTitle}
                     aria-label={
-                      isBookmarked ? 'বুকমার্ক সরান' : 'আয়াত সংরক্ষণ করুন'
+                      isBookmarked ? copy.removeBookmarkAria : copy.toggleBookmarkTitle
                     }
                     className={`rounded p-1 transition-colors ${
                       isBookmarked ? goldClass : mutedClass
@@ -1105,8 +1155,8 @@ export const BookPage: React.FC<BookPageProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleCopyAyah(ayah)}
-                    title="আয়াত কপি করুন"
-                    aria-label="আয়াত কপি করুন"
+                    title={copy.copyAyahTitle}
+                    aria-label={copy.copyAyahTitle}
                     className={`rounded p-1 transition-colors ${mutedClass}`}
                   >
                     {copiedAyah === ayah.ayah ? (
@@ -1203,7 +1253,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                                 isPartAudioActive ? activeAudioWordIndex : null
                               }
                               selectedWordIndex={selectedWordIndex}
-                              tafsirLabelBn={tafsirLabelBn}
+                              tafsirLabel={tafsirLabel}
                               audioWordHighlightClass={audioWordHighlightClass}
                               medallionClass={medallionClass}
                               onPlayPart={handlePlayPart}
@@ -1281,7 +1331,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                                 isPartAudioActive ? activeAudioWordIndex : null
                               }
                               selectedWordIndex={null}
-                              tafsirLabelBn={tafsirLabelBn}
+                              tafsirLabel={tafsirLabel}
                               audioWordHighlightClass={audioWordHighlightClass}
                               medallionClass={medallionClass}
                               onPlayPart={handlePlayPart}
@@ -1300,19 +1350,25 @@ export const BookPage: React.FC<BookPageProps> = ({
                       const bnText = showBn && ayah.text ? ayah.text : null;
                       const enItems = showEn ? enItemsByAyah.get(ayah.ayah) ?? null : null;
                       const arItems = showAr ? arItemsByAyah.get(ayah.ayah) ?? null : null;
+                      const zhItems = showZh ? zhItemsByAyah.get(ayah.ayah) ?? null : null;
 
                       const activeLangs = orderedTranslations.filter((lang) => {
                         if (lang === 'bn') return Boolean(bnText);
                         if (lang === 'en') return Boolean(enItems && enItems.length > 0);
                         if (lang === 'ar') return Boolean(arItems && arItems.length > 0);
+                        if (lang === 'zh') return Boolean(zhItems && zhItems.length > 0);
                         return false;
                       });
 
                       if (activeLangs.length === 0) {
                         return showArabic ? (
                           <div className="no-print mt-1.5 flex items-center justify-between text-xs">
-                            <span className={`font-book-serif font-semibold ${mutedClass}`}>
-                              আয়াত {ayah.displayNumber}
+                            <span className={`${uiFontClass} font-semibold ${mutedClass}`}>
+                              {copy.ayahWord}{' '}
+                              {formatDigitsByLang(
+                                toEnglishDigits(ayah.displayNumber),
+                                uiLang
+                              )}
                             </span>
                             {actionButtons}
                           </div>
@@ -1336,6 +1392,8 @@ export const BookPage: React.FC<BookPageProps> = ({
                               return (
                                 <div
                                   key="bn"
+                                  dir="ltr"
+                                  lang="bn"
                                   className={`font-book-serif text-justify ${
                                     !isFirst ? multiLangBorder : ''
                                   }`}
@@ -1399,7 +1457,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                                   key="ar"
                                   dir="rtl"
                                   lang="ar"
-                                  className={`font-qpc-nastaleeq quran-text space-y-2 text-right font-normal ${
+                                  className={`font-qpc-nastaleeq space-y-2 text-right font-normal ${
                                     !isFirst ? multiLangBorder : ''
                                   }`}
                                   style={{
@@ -1428,6 +1486,41 @@ export const BookPage: React.FC<BookPageProps> = ({
                               );
                             }
 
+                            if (lang === 'zh' && zhItems) {
+                              return (
+                                <div
+                                  key="zh"
+                                  dir="ltr"
+                                  lang="zh"
+                                  className={`font-chinese-serif space-y-2 text-justify ${
+                                    !isFirst ? multiLangBorder : ''
+                                  }`}
+                                  style={{
+                                    fontSize: `${Math.max(15, fontSize - 1)}px`,
+                                    lineHeight: 1.88,
+                                  }}
+                                >
+                                  {zhItems.map((item, idx) => (
+                                    <p key={idx}>
+                                      <span
+                                        className={`font-chinese-serif mr-2 font-bold print:text-black ${
+                                          theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
+                                        }`}
+                                      >
+                                        {item.labelNumber}.
+                                      </span>
+                                      <span>{item.text}</span>
+                                      {isLast && idx === zhItems.length - 1 && (
+                                        <span className="ml-2 inline-flex align-middle">
+                                          {actionButtons}
+                                        </span>
+                                      )}
+                                    </p>
+                                  ))}
+                                </div>
+                              );
+                            }
+
                             return null;
                           })}
                         </div>
@@ -1435,8 +1528,12 @@ export const BookPage: React.FC<BookPageProps> = ({
                     })()
                   ) : (
                     <div className="no-print mt-1.5 flex items-center justify-between text-xs">
-                      <span className={`font-book-serif font-semibold ${mutedClass}`}>
-                        আয়াত {ayah.displayNumber}
+                      <span className={`${uiFontClass} font-semibold ${mutedClass}`}>
+                        {copy.ayahWord}{' '}
+                        {formatDigitsByLang(
+                          toEnglishDigits(ayah.displayNumber),
+                          uiLang
+                        )}
                       </span>
                       {actionButtons}
                     </div>
@@ -1449,7 +1546,7 @@ export const BookPage: React.FC<BookPageProps> = ({
 
         {/* Book Turn Navigation Footer */}
         <footer
-          className={`no-print mt-10 flex flex-wrap items-center justify-between gap-3 border-t pt-6 ${borderClass}`}
+          className={`${uiFontClass} no-print mt-10 flex flex-wrap items-center justify-between gap-3 border-t pt-6 ${borderClass}`}
         >
           {surah.id > 1 ? (
             <button
@@ -1457,8 +1554,8 @@ export const BookPage: React.FC<BookPageProps> = ({
               onClick={() => onNavigateSurah(surah.id - 1)}
               className={`inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${btnBorder}`}
             >
-              <ArrowLeft className="h-4 w-4" />
-              <span>পূর্ববর্তী সূরা</span>
+              <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
+              <span>{copy.prevSurahBtn}</span>
             </button>
           ) : (
             <span />
@@ -1470,7 +1567,7 @@ export const BookPage: React.FC<BookPageProps> = ({
             className={`inline-flex items-center gap-1.5 rounded-md border px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${btnBorder}`}
           >
             <List className="h-4 w-4" />
-            <span>সূচিপত্র</span>
+            <span>{copy.surahIndexBtn}</span>
           </button>
 
           {surah.id < totalSurahs ? (
@@ -1479,19 +1576,19 @@ export const BookPage: React.FC<BookPageProps> = ({
               onClick={() => onNavigateSurah(surah.id + 1)}
               className={`inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${btnBorder}`}
             >
-              <span>পরবর্তী সূরা</span>
-              <ArrowRight className="h-4 w-4" />
+              <span>{copy.nextSurahBtn}</span>
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </button>
           ) : (
             <span />
           )}
         </footer>
 
-        <p className={`no-print mt-4 hidden text-center text-xs lg:block ${mutedClass}`}>
-          কীবোর্ড শর্টকাট: ← / → চেপে সূরা পরিবর্তন করুন
+        <p className={`${uiFontClass} no-print mt-4 hidden text-center text-xs lg:block ${mutedClass}`}>
+          {copy.swipeHintDesktop}
         </p>
-        <p className={`no-print mt-4 text-center text-xs lg:hidden ${mutedClass}`}>
-          ডানে/বামে সোয়াইপ করে সূরা পরিবর্তন করুন
+        <p className={`${uiFontClass} no-print mt-4 text-center text-xs lg:hidden ${mutedClass}`}>
+          {copy.swipeHintMobile}
         </p>
       </div>
 
@@ -1553,7 +1650,7 @@ interface MemoizedArabicPartProps {
   isPartAudioActive: boolean;
   activeWordIndex: number | null;
   selectedWordIndex: number | null;
-  tafsirLabelBn: string;
+  tafsirLabel: string;
   audioWordHighlightClass: string;
   medallionClass: string;
   onPlayPart: (surahId: number, partAyah: number) => void;
@@ -1589,13 +1686,30 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
     isPartAudioActive,
     activeWordIndex,
     selectedWordIndex,
-    tafsirLabelBn,
+    tafsirLabel,
     audioWordHighlightClass,
     medallionClass,
     onPlayPart,
     onSelectGrammarWord,
     onOpenMeaningModal,
   }) => {
+    const { lang: uiLang, copy } = useAppLanguage();
+    const grammarWordTooltip =
+      uiLang === 'en'
+        ? "Click to inspect Arabic grammar (I'rab) for this word"
+        : uiLang === 'ar'
+          ? 'انقر لعرض الإعراب والتحليل الصرفي لهذه الكلمة'
+          : uiLang === 'zh'
+            ? "点击查看该词的阿拉伯语语法解析（I'rab）"
+            : "ক্লিক করে এই শব্দের আরবি গ্রামার (ই'রাব) দেখুন";
+    const tilawatAyahTooltip =
+      uiLang === 'en'
+        ? 'Click to listen to recitation of this Ayah'
+        : uiLang === 'ar'
+          ? 'انقر للاستماع إلى تلاوة هذه الآية'
+          : uiLang === 'zh'
+            ? '点击收听本节经文诵读'
+            : 'ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন';
     const tokens = useMemo(() => {
       if (interactionMode !== 'grammar' && !isPartAudioActive) {
         return null;
@@ -1708,7 +1822,7 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
                   tabIndex={0}
                   data-qcf-page={qWord.page}
                   data-audio-word={isAudioWordActive ? 'active' : undefined}
-                  title="ক্লিক করে এই শব্দের আরবি গ্রামার (ই'রাব) দেখুন"
+                  title={grammarWordTooltip}
                   onClick={(e) => {
                     e.stopPropagation();
                     handlePick();
@@ -1833,7 +1947,7 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
                 role="button"
                 tabIndex={0}
                 data-audio-word={isAudioWordActive ? 'active' : undefined}
-                title="ক্লিক করে এই শব্দের আরবি গ্রামার (ই'রাব) দেখুন"
+                title={grammarWordTooltip}
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectGrammarWord(
@@ -1944,23 +2058,31 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
         ? toBengaliDigits(part.ayah)
         : tafsirLanguage === 'en'
           ? String(part.ayah)
-          : part.ayahAr;
+          : tafsirLanguage === 'zh'
+            ? formatDigitsByLang(part.ayah, 'zh')
+            : part.ayahAr;
 
     const medallionFontClass =
       tafsirLanguage === 'bn'
         ? 'font-book-serif'
         : tafsirLanguage === 'en'
           ? 'font-english-serif'
-          : 'font-arabic';
+          : tafsirLanguage === 'zh'
+            ? 'font-chinese-serif'
+            : 'font-arabic';
 
     const medallionSizeClass =
       tafsirLanguage === 'ar'
         ? medallionNumeral.length >= 3
           ? 'h-[1.38em] min-w-[1.38em] px-[0.26em] text-[0.58em]'
           : 'h-[1.18em] min-w-[1.18em] px-[0.18em] text-[0.68em]'
-        : medallionNumeral.length >= 3
-          ? 'h-[1.52em] min-w-[1.52em] px-[0.28em] text-[0.45em]'
-          : 'h-[1.36em] min-w-[1.36em] px-[0.2em] text-[0.52em]';
+        : tafsirLanguage === 'zh'
+          ? medallionNumeral.length >= 3
+            ? 'h-[1.48em] w-auto min-w-[1.56em] whitespace-nowrap px-[0.3em] text-[0.36em]'
+            : 'h-[1.38em] min-w-[1.38em] px-[0.22em] text-[0.46em]'
+          : medallionNumeral.length >= 3
+            ? 'h-[1.52em] min-w-[1.52em] px-[0.28em] text-[0.45em]'
+            : 'h-[1.36em] min-w-[1.36em] px-[0.2em] text-[0.52em]';
 
     return (
       <>
@@ -1988,9 +2110,7 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
                 }
               : undefined
           }
-          title={
-            isTilawat ? 'ক্লিক করে এই আয়াতের তিলাওয়াত শুনুন' : undefined
-          }
+          title={isTilawat ? tilawatAyahTooltip : undefined}
           className={wrapperClassName}
           style={qcfWrapperStyle}
         >
@@ -2004,8 +2124,8 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
             e.stopPropagation();
             onOpenMeaningModal(ayah, part.ayah);
           }}
-          aria-label={`আয়াত ${medallionNumeral} এর ${tafsirLabelBn} দেখুন`}
-          title={`ক্লিক করে ${tafsirLabelBn} দেখুন`}
+          aria-label={copy.ayahNumberAria(medallionNumeral, tafsirLabel)}
+          title={copy.ayahNumberTooltip(tafsirLabel)}
           className={`${medallionFontClass} inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal tabular-nums transition-transform hover:scale-105 ${
             theme === 'dark'
               ? 'hover:bg-white/[0.13]'

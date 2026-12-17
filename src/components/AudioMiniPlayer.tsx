@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { SlidersHorizontal, SkipBack, SkipForward, X } from 'lucide-react';
+import { useAppLanguage } from '../contexts/AppLanguageContext';
 import {
   getReciterInfo,
   type AudioPlayMode,
@@ -7,7 +8,7 @@ import {
   type ReciterId,
 } from '../types/audio';
 import type { MergedSurah, ThemeMode } from '../types/quran';
-import { toBengaliDigits } from '../utils/quranMerge';
+import { getReciterLabel } from '../utils/i18n';
 import { AyahPlayButton } from './AyahPlayButton';
 
 interface AudioMiniPlayerProps {
@@ -57,6 +58,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
   bottomNavVisible = true,
   autoScrollOpen = false,
 }) => {
+  const { lang, uiFontClass, copy, n, surahName } = useAppLanguage();
   const [liveProgress, setLiveProgress] = useState(progress);
 
   useEffect(() => {
@@ -90,14 +92,15 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
 
   return (
     <div
-      className={`font-book-serif no-print fixed inset-x-0 z-40 border-t backdrop-blur-md transition-[bottom,transform] duration-300 ease-out sm:bottom-0 ${
+      className={`${uiFontClass} no-print fixed inset-x-0 z-40 border-t backdrop-blur-md transition-[bottom,transform] duration-300 ease-out sm:bottom-0 ${
         autoScrollOpen ? 'bottom-10' : bottomNavVisible ? 'bottom-14' : 'bottom-0'
       } ${surface}`}
     >
-      {/* Interactive scrubbable progress bar */}
+      {/* Interactive scrubbable progress bar (always LTR so pointer coordinates match fill) */}
       <div
+        dir="ltr"
         role="slider"
-        aria-label="অডিও অগ্রগতি"
+        aria-label={copy.audioSliderAria}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(liveProgress * 100)}
@@ -123,36 +126,38 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3 py-2 sm:px-5">
         {/* Surah & Ayah Info */}
         <div className="min-w-0 flex-1">
-          <div className="font-book-serif flex items-center gap-1.5 truncate text-xs font-semibold sm:text-sm">
+          <div className={`${uiFontClass} flex items-center gap-1.5 truncate text-xs font-semibold sm:text-sm`}>
             <span className="truncate">
-              {surah ? `${surah.serialBn}. ${surah.name}` : `সূরা ${toBengaliDigits(activeTarget.surahId)}`}
+              {surah
+                ? `${n(surah.id)}. ${surahName(surah)}`
+                : copy.surahLabel(activeTarget.surahId)}
             </span>
             <span>·</span>
             <span className="shrink-0">
-              আয়াত {toBengaliDigits(activeTarget.ayah)}
+              {copy.ayahWord} {n(activeTarget.ayah)}
             </span>
           </div>
           <div className={`flex items-center gap-1.5 truncate text-[11px] ${muted}`}>
-            <span className="truncate">{reciter.fullNameBn}</span>
+            <span className="truncate">{getReciterLabel(reciter, lang, 'full')}</span>
             {queuePosition.total > 0 && (
               <>
                 <span>·</span>
                 <span className="shrink-0 tabular-nums">
-                  {toBengaliDigits(queuePosition.index + 1)}/{toBengaliDigits(queuePosition.total)}
+                  {copy.audioQueuePosition(queuePosition.index + 1, queuePosition.total)}
                 </span>
               </>
             )}
             {playbackRate !== 1 && (
               <>
                 <span>·</span>
-                <span className="shrink-0">{playbackRate}x</span>
+                <span className="shrink-0">{n(playbackRate)}x</span>
               </>
             )}
             {prefetchProgress && (
               <>
                 <span>·</span>
                 <span className="shrink-0">
-                  সংরক্ষণ {toBengaliDigits(prefetchProgress.done)}/{toBengaliDigits(prefetchProgress.total)}
+                  {copy.audioCachedProgress(prefetchProgress.done, prefetchProgress.total)}
                 </span>
               </>
             )}
@@ -165,10 +170,10 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
             type="button"
             onClick={onPrevAyah}
             disabled={queuePosition.index <= 0}
-            aria-label="পূর্ববর্তী আয়াত"
+            aria-label={copy.audioPrevAria}
             className="rounded-full p-2 transition-colors hover:bg-black/5 disabled:opacity-35 dark:hover:bg-white/10"
           >
-            <SkipBack className="h-4 w-4" />
+            <SkipBack className="h-4 w-4 rtl:rotate-180" />
           </button>
 
           <AyahPlayButton
@@ -178,7 +183,7 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
             progress={liveProgress}
             theme={theme}
             onClick={onTogglePlayPause}
-            ariaLabel={isPlaying ? 'বিরতি দিন' : 'চালু করুন'}
+            ariaLabel={isPlaying ? copy.audioPauseAria : copy.audioPlayAria}
           />
 
           <button
@@ -189,17 +194,17 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
               queuePosition.total > 0 &&
               queuePosition.index >= queuePosition.total - 1
             }
-            aria-label="পরবর্তী আয়াত"
+            aria-label={copy.audioNextAria}
             className="rounded-full p-2 transition-colors hover:bg-black/5 disabled:opacity-35 dark:hover:bg-white/10"
           >
-            <SkipForward className="h-4 w-4" />
+            <SkipForward className="h-4 w-4 rtl:rotate-180" />
           </button>
 
           <button
             type="button"
             onClick={onOpenController}
-            aria-label="কুরআন তিলাওয়াত কন্ট্রোল"
-            title="কুরআন তিলাওয়াত কন্ট্রোল"
+            aria-label={copy.audioControlsBtnTitle}
+            title={copy.audioControlsBtnTitle}
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
               theme === 'dark'
                 ? 'border-[#332D27] hover:bg-[#24201B]'
@@ -209,14 +214,14 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">কুরআন তিলাওয়াত কন্ট্রোল</span>
+            <span className="hidden sm:inline">{copy.audioControlsBtnTitle}</span>
           </button>
 
           <button
             type="button"
             onClick={onStop}
-            aria-label="অডিও বন্ধ করুন"
-            title="অডিও বন্ধ করুন"
+            aria-label={copy.audioStopAria}
+            title={copy.audioStopAria}
             className={`rounded-full p-2 transition-colors hover:bg-black/5 dark:hover:bg-white/10 ${muted}`}
           >
             <X className="h-4 w-4" />

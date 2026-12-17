@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, GripVertical } from 'lucide-react';
-import {
-  INLINE_TRANSLATION_OPTIONS,
-  type ThemeMode,
-  type TranslationLanguage,
+import { useAppLanguage } from '../contexts/AppLanguageContext';
+import type {
+  ThemeMode,
+  TranslationLanguage,
 } from '../types/quran';
+import { getTranslationOptionLabel } from '../utils/i18n';
 
 interface DraggableTranslationCheckboxesProps {
   translationOrder: TranslationLanguage[];
@@ -13,15 +14,6 @@ interface DraggableTranslationCheckboxesProps {
   onReorderTranslations: (nextOrder: TranslationLanguage[]) => void;
   theme: ThemeMode;
 }
-
-const OPTION_LABEL_BY_ID: Record<TranslationLanguage, string> =
-  INLINE_TRANSLATION_OPTIONS.reduce(
-    (acc, item) => {
-      acc[item.id] = item.labelBn;
-      return acc;
-    },
-    {} as Record<TranslationLanguage, string>
-  );
 
 export const DraggableTranslationCheckboxes: React.FC<
   DraggableTranslationCheckboxesProps
@@ -32,6 +24,7 @@ export const DraggableTranslationCheckboxes: React.FC<
   onReorderTranslations,
   theme,
 }) => {
+  const { lang: uiLang, copy } = useAppLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const orderRef = useRef<TranslationLanguage[]>(translationOrder);
   orderRef.current = translationOrder;
@@ -43,6 +36,7 @@ export const DraggableTranslationCheckboxes: React.FC<
     pointerId: number;
     lang: TranslationLanguage;
     startX: number;
+    startY: number;
     active: boolean;
   } | null>(null);
   const suppressClickUntilRef = useRef<number>(0);
@@ -60,7 +54,9 @@ export const DraggableTranslationCheckboxes: React.FC<
       if (!session || e.pointerId !== session.pointerId) return;
 
       if (!session.active) {
-        if (Math.abs(e.clientX - session.startX) < 6) return;
+        if (Math.hypot(e.clientX - session.startX, e.clientY - session.startY) < 6) {
+          return;
+        }
         session.active = true;
         setDraggingLang(session.lang);
       }
@@ -68,15 +64,17 @@ export const DraggableTranslationCheckboxes: React.FC<
       const container = containerRef.current;
       if (!container) return;
       const rect = container.getBoundingClientRect();
-      if (rect.width <= 0) return;
+      if (rect.width <= 0 || rect.height <= 0) return;
 
       const currentOrder = orderRef.current;
       const count = currentOrder.length;
+      const cols = count <= 2 ? count : 2;
+      const rows = Math.max(1, Math.ceil(count / cols));
       const relX = Math.max(0, Math.min(rect.width - 1, e.clientX - rect.left));
-      const targetIdx = Math.max(
-        0,
-        Math.min(count - 1, Math.floor((relX / rect.width) * count))
-      );
+      const relY = Math.max(0, Math.min(rect.height - 1, e.clientY - rect.top));
+      const col = Math.min(cols - 1, Math.floor((relX / rect.width) * cols));
+      const row = Math.min(rows - 1, Math.floor((relY / rect.height) * rows));
+      const targetIdx = Math.max(0, Math.min(count - 1, row * cols + col));
       const currentIdx = currentOrder.indexOf(session.lang);
 
       if (currentIdx !== -1 && targetIdx !== currentIdx) {
@@ -119,6 +117,7 @@ export const DraggableTranslationCheckboxes: React.FC<
       pointerId: e.pointerId,
       lang,
       startX: e.clientX,
+      startY: e.clientY,
       active: false,
     };
     setTrackingPointer(true);
@@ -151,13 +150,15 @@ export const DraggableTranslationCheckboxes: React.FC<
     >
       <div
         ref={containerRef}
+        dir="ltr"
         role="group"
-        aria-label="অনুবাদের ভাষা চেকবক্স ও ক্রম নির্ধারণ"
-        className="grid touch-none grid-cols-3 gap-1.5 select-none"
+        aria-label={copy.translationOrderHeading}
+        className="grid touch-none grid-cols-2 gap-1.5 select-none"
       >
         {translationOrder.map((lang) => {
           const checked = selectedTranslations.includes(lang);
           const isDragging = draggingLang === lang;
+          const label = getTranslationOptionLabel(lang, uiLang);
           return (
             <label
               key={lang}
@@ -165,7 +166,7 @@ export const DraggableTranslationCheckboxes: React.FC<
               onDragStart={(e) => e.preventDefault()}
               onPointerDown={(e) => handlePointerDown(e, lang)}
               onClickCapture={handleClickCapture}
-              title="ক্লিক করে চালু/বন্ধ করুন বা টেনে এনে ক্রম বদলান"
+              title={copy.reorderDragAria(label)}
               className={`relative flex items-center justify-center gap-1 rounded border px-1 py-1.5 text-[11px] font-medium whitespace-nowrap transition-[transform,box-shadow,background-color,border-color] select-none sm:text-xs ${
                 isDragging ? 'z-10 scale-[1.04] cursor-grabbing shadow-md' : 'cursor-grab'
               } ${
@@ -210,13 +211,13 @@ export const DraggableTranslationCheckboxes: React.FC<
               >
                 {checked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
               </span>
-              <span>{OPTION_LABEL_BY_ID[lang]}</span>
+              <span>{label}</span>
             </label>
           );
         })}
       </div>
       <div className={`mt-1 text-center text-[10px] leading-tight ${mutedHintClass}`}>
-        টেনে এনে আগে-পরে সাজান
+        {copy.dragHintText}
       </div>
     </div>
   );

@@ -8,11 +8,11 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, CornerDownRight } from 'lucide-react';
+import { useAppLanguage } from '../contexts/AppLanguageContext';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import type { MergedSurah, ThemeMode } from '../types/quran';
 import {
   resolveAyahTargetNumber,
-  toBengaliDigits,
   toEnglishDigits,
 } from '../utils/quranMerge';
 
@@ -40,6 +40,7 @@ export const SurahAyahJumpBar: React.FC<SurahAyahJumpBarProps> = ({
   label,
   onJump,
 }) => {
+  const { copy, n, surahName } = useAppLanguage();
   const [selectedSurahId, setSelectedSurahId] = useState<number>(defaultSurahId);
   const [ayahInput, setAyahInput] = useState<string>('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -255,11 +256,11 @@ export const SurahAyahJumpBar: React.FC<SurahAyahJumpBarProps> = ({
       <button
         ref={triggerRef}
         type="button"
-        aria-label="জাম্প করার জন্য সূরা নির্বাচন করুন"
+        aria-label={copy.surahDropdownAria}
         aria-haspopup="listbox"
         aria-expanded={menuOpen}
         onClick={() => setMenuOpen((prev) => !prev)}
-        className={`flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1.5 rounded-md border text-left outline-none transition-colors focus:ring-1 ${
+        className={`flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1.5 rounded-md border text-start outline-none transition-colors focus:ring-1 ${
           compact ? 'px-2 py-1.5 text-xs' : 'px-2.5 py-2 text-xs sm:text-sm'
         } ${
           menuOpen
@@ -272,7 +273,7 @@ export const SurahAyahJumpBar: React.FC<SurahAyahJumpBarProps> = ({
         } ${borderClass} ${inputClass}`}
       >
         <span className="truncate">
-          {selectedSurah.serialBn}. {selectedSurah.name} ({selectedSurah.ayahCountBn})
+          {n(selectedSurah.id)}. {surahName(selectedSurah)} ({n(selectedSurah.ayahCount)})
         </span>
         <ChevronDown
           className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${mutedClass} ${
@@ -287,7 +288,7 @@ export const SurahAyahJumpBar: React.FC<SurahAyahJumpBarProps> = ({
           <div
             ref={menuRef}
             role="listbox"
-            aria-label="১১৪ সূরার তালিকা"
+            aria-label={copy.surahListDropdownAria}
             data-scroll-lock-container="true"
             className={`surah-dropdown-scroll font-book-serif no-print fixed z-[65] overflow-y-auto rounded-xl border p-1.5 ${menuSurfaceClass}`}
             style={{
@@ -312,7 +313,7 @@ export const SurahAyahJumpBar: React.FC<SurahAyahJumpBarProps> = ({
                       setSelectedSurahId(s.id);
                       setMenuOpen(false);
                     }}
-                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors sm:text-[13px] ${
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-xs transition-colors sm:text-[13px] ${
                       isSelected ? itemActiveClass : itemHoverClass
                     }`}
                   >
@@ -322,9 +323,9 @@ export const SurahAyahJumpBar: React.FC<SurahAyahJumpBarProps> = ({
                           isSelected ? '' : mutedClass
                         }`}
                       >
-                        {s.serialBn}.
+                        {n(s.id)}.
                       </span>
-                      <span className="truncate">{s.name}</span>
+                      <span className="truncate">{surahName(s)}</span>
                     </span>
                     <span className="flex shrink-0 items-center gap-1.5">
                       <span
@@ -332,7 +333,7 @@ export const SurahAyahJumpBar: React.FC<SurahAyahJumpBarProps> = ({
                           isSelected ? 'opacity-85' : mutedClass
                         }`}
                       >
-                        ({s.ayahCountBn})
+                        ({n(s.ayahCount)})
                       </span>
                       {isSelected && <Check className="h-3.5 w-3.5 shrink-0" />}
                     </span>
@@ -350,11 +351,14 @@ export const SurahAyahJumpBar: React.FC<SurahAyahJumpBarProps> = ({
         enterKeyHint="go"
         value={ayahInput}
         onChange={(e) => {
-          const filtered = e.target.value.replace(/[^0-9০-৯]/g, '');
+          const filtered = e.target.value.replace(
+            /[^0-9০-৯٠-٩〇零一二两兩三四五六七八九十百千]/g,
+            ''
+          );
           setAyahInput(filtered);
         }}
-        placeholder={`আয়াত (১–${toBengaliDigits(maxAyah)})`}
-        aria-label={`আয়াত নম্বর (১ থেকে ${toBengaliDigits(maxAyah)})`}
+        placeholder={copy.ayahWordWithRange(maxAyah)}
+        aria-label={copy.ayahNumberLabel}
         className={`shrink-0 rounded-md border text-center tabular-nums outline-none transition-colors focus:ring-1 ${
           compact ? 'w-[76px] px-1.5 py-1.5 text-xs' : 'w-28 px-2.5 py-2 text-xs sm:text-sm'
         } ${
@@ -366,14 +370,14 @@ export const SurahAyahJumpBar: React.FC<SurahAyahJumpBarProps> = ({
 
       <button
         type="submit"
-        title="নির্দিষ্ট আয়াতে যান"
-        aria-label="নির্দিষ্ট আয়াতে যান"
+        title={copy.goToAyahBtn}
+        aria-label={copy.goToAyahBtn}
         className={`inline-flex shrink-0 items-center justify-center gap-1 rounded-md font-semibold whitespace-nowrap transition-colors ${
           compact ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-xs sm:text-sm'
         } ${accentBtnClass}`}
       >
-        <CornerDownRight className="h-3.5 w-3.5 shrink-0" />
-        <span>যান</span>
+        <CornerDownRight className="h-3.5 w-3.5 shrink-0 rtl:-scale-x-100" />
+        <span>{copy.goBtn}</span>
       </button>
     </form>
   );

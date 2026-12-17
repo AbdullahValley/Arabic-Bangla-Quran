@@ -55,11 +55,13 @@ function buildRangeQueue(
   return queue;
 }
 
+export type QuranAudioErrorCode = 'no_ayah' | 'load_error' | 'playback_error';
+
 interface UseQuranAudioArgs {
   surahs: MergedSurah[];
   currentSurahId: number;
   onNavigateForAudio: (surahId: number, ayah: number) => void;
-  onErrorNotice: (msg: string) => void;
+  onErrorNotice: (code: QuranAudioErrorCode) => void;
 }
 
 export function useQuranAudio({
@@ -380,7 +382,7 @@ export function useQuranAudio({
         if (name !== 'AbortError') {
           setIsPlaying(false);
           setIsBuffering(false);
-          errorNoticeRef.current('অডিও লোড করতে সমস্যা হয়েছে। ইন্টারনেট সংযোগ পরীক্ষা করুন।');
+          errorNoticeRef.current('load_error');
         }
       }
     },
@@ -479,7 +481,7 @@ export function useQuranAudio({
       setIsBuffering(false);
       setIsPlaying(false);
       if (modeRef.current !== 'idle') {
-        errorNoticeRef.current('তিলাওয়াত অডিও চালু করা যায়নি।');
+        errorNoticeRef.current('playback_error');
       }
     };
 
@@ -631,7 +633,7 @@ export function useQuranAudio({
       );
 
       if (queue.length === 0) {
-        errorNoticeRef.current('নির্বাচিত পরিসরে কোনো আয়াত পাওয়া যায়নি।');
+        errorNoticeRef.current('no_ayah');
         return;
       }
 

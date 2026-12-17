@@ -2,8 +2,10 @@ import type {
   FavoriteAyahItem,
   LastReadAyahItem,
   MergedSurah,
+  TafsirLanguage,
 } from '../types/quran';
-import { toBengaliDigits } from './quranMerge';
+import { formatDigitsByLang } from './quranMerge';
+import { getLocalizedSurahName } from './surahMeanings';
 
 export const MAX_LAST_READ_AYAHS = 5;
 export const MAX_FAVORITE_AYAHS = 10;
@@ -141,9 +143,14 @@ export function saveFavoriteAyahs(items: FavoriteAyahItem[]): void {
 export function formatSurahAyahLabel(
   surahs: MergedSurah[],
   surahId: number,
-  ayahNumber: number
+  ayahNumber: number,
+  lang: TafsirLanguage = 'bn'
 ): string {
   const surah = surahs.find((s) => s.id === surahId);
-  const name = surah ? surah.name : `সূরা ${toBengaliDigits(surahId)}`;
-  return `${name} ${toBengaliDigits(surahId)}:${toBengaliDigits(ayahNumber)}`;
+  const name = surah
+    ? getLocalizedSurahName(surah, lang)
+    : lang === 'zh'
+      ? `第${formatDigitsByLang(surahId, lang)}章`
+      : `${lang === 'en' ? 'Surah' : lang === 'ar' ? 'سورة' : 'সূরা'} ${formatDigitsByLang(surahId, lang)}`;
+  return `${name} ${formatDigitsByLang(surahId, lang)}:${formatDigitsByLang(ayahNumber, lang)}`;
 }

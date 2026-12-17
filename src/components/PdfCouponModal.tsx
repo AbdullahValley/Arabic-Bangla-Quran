@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Info, Lock, ShieldCheck, X } from 'lucide-react';
+import { useAppLanguage } from '../contexts/AppLanguageContext';
 import type { ThemeMode } from '../types/quran';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import {
   buildWhatsAppDeepLink,
-  WHATSAPP_PDF_COUPON_MESSAGE,
+  getWhatsAppPdfCouponMessage,
 } from '../utils/whatsappLink';
 import {
   sanitizeCouponDigits,
@@ -24,6 +25,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
   onVerified,
   theme,
 }) => {
+  const { lang, uiFontClass, copy } = useAppLanguage();
   const [code, setCode] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -47,6 +49,119 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
   useModalBackHandler(open, onClose);
 
   if (!open) return null;
+
+  const t =
+    lang === 'en'
+      ? {
+          subtitle: 'Enter the 6-digit secret coupon code before downloading',
+          waBtnShort: 'Message on WhatsApp',
+          inputLabel: 'Enter 6-digit coupon code',
+          fontTitle: 'Arabic Script (Font & Tajweed Options)',
+          fontDesc:
+            'Available in both Classic Nastaliq and Madani Uthmani scripts, with optional color-coded Tajweed.',
+          nastaliqName: 'Classic Nastaliq Font',
+          madinaName: 'Madani Uthmani',
+          scriptVariants: 'Plain · Color Tajweed',
+          transTitle:
+            'Mukhtasar Translation / Tafsir (Bengali, English, Arabic, Chinese)',
+          transBn: 'Mukhtasar Bengali',
+          transEn: 'Mukhtasar English',
+          transAr: 'Mukhtasar Arabic',
+          transZh: 'Mukhtasar Chinese',
+          noGrammarBullet:
+            'The word-by-word Arabic grammar section is not included in the PDF.',
+          oneTimeBefore: 'One coupon code allows up to ',
+          oneTimeStrong: '1 PDF download',
+          oneTimeAfter: '.',
+          verifyBtn: 'Verify',
+          errFormat: 'Please enter a valid 6-digit coupon code.',
+          errUsed:
+            'This coupon code has already been used once. Each coupon is valid for 1 PDF download — please use a new code.',
+          errInvalid:
+            'Invalid coupon code. Please enter a valid 6-digit code or request one via WhatsApp above.',
+        }
+      : lang === 'ar'
+        ? {
+            subtitle: 'أدخل رمز القسيمة السري المكوّن من ٦ أرقام قبل التنزيل',
+            waBtnShort: 'تواصل عبر واتساب',
+            inputLabel: 'أدخل رمز القسيمة (٦ أرقام)',
+            fontTitle: 'النص القرآني (خيارات الخط والتجويد)',
+            fontDesc:
+              'يتوفر كل من الخط النستعليق الشائع والخط المدني العثماني بالنسخة العادية أو بألوان التجويد.',
+            nastaliqName: 'الخط النستعليق الشائع',
+            madinaName: 'المدني العثماني',
+            scriptVariants: 'عادي · تجويد ملون',
+            transTitle:
+              'التفسير المختصر (البنغالية والإنجليزية والعربية والصينية)',
+            transBn: 'المختصر البنغالي',
+            transEn: 'المختصر الإنجليزي',
+            transAr: 'المختصر العربي',
+            transZh: 'المختصر الصيني',
+            noGrammarBullet:
+              'قسم الإعراب التفصيلي للكلمات غير مضمّن في ملف PDF.',
+            oneTimeBefore: 'يسمح الرمز الواحد بتنزيل ملف PDF ',
+            oneTimeStrong: 'مرة واحدة فقط',
+            oneTimeAfter: '.',
+            verifyBtn: 'تحقق',
+            errFormat: 'يُرجى إدخال رمز قسيمة صحيح مكوّن من ٦ أرقام.',
+            errUsed:
+              'تم استخدام رمز القسيمة هذا من قبل. كل رمز صالح لتنزيل واحد فقط — يُرجى استخدام رمز جديد.',
+            errInvalid:
+              'رمز القسيمة غير صحيح. يُرجى إدخال رمز مكوّن من ٦ أرقام أو طلبه عبر رابط واتساب أعلاه.',
+          }
+        : lang === 'zh'
+          ? {
+              subtitle: '下载前请输入 6 位秘密兑换码',
+              waBtnShort: '通过 WhatsApp 联系',
+              inputLabel: '输入 6 位兑换码',
+              fontTitle: '阿拉伯语原文（字体与泰吉威德选项）',
+              fontDesc:
+                '支持经典常用纳斯塔利格体与麦地那奥斯曼体两种字体，并可选择常规版或彩色泰吉威德诵读标注版。',
+              nastaliqName: '常用纳斯塔利格字体',
+              madinaName: '麦地那奥斯曼体',
+              scriptVariants: '常规 · 彩色泰吉威德',
+              transTitle: '简明经注 / 译文（孟加拉语、英语、阿拉伯语、中文）',
+              transBn: '简明孟加拉语译注',
+              transEn: '简明英语译注',
+              transAr: '简明阿拉伯语经注',
+              transZh: '简明中文译注',
+              noGrammarBullet: 'PDF 电子书中不包含逐词阿拉伯语语法解析部分。',
+              oneTimeBefore: '每个兑换码最多仅可下载 ',
+              oneTimeStrong: '1 次 PDF',
+              oneTimeAfter: '。',
+              verifyBtn: '验证',
+              errFormat: '请输入有效的 6 位数字兑换码。',
+              errUsed:
+                '此兑换码已被使用过一次。每个兑换码仅限下载 1 次 PDF，请使用新的兑换码。',
+              errInvalid:
+                '兑换码无效。请输入正确的 6 位兑换码，或通过上方 WhatsApp 链接获取。',
+            }
+          : {
+              subtitle: 'ডাউনলোডের আগে ৬ সংখ্যার গোপন কুপন কোড দিন',
+              waBtnShort: 'WhatsApp করুন',
+              inputLabel: '৬ সংখ্যার কুপন কোড লিখুন',
+              fontTitle: 'মূল আরবি (ফন্ট ও তাজউইদ বিকল্প)',
+              fontDesc:
+                'প্রচলিত নাস্তালিক ফন্ট ও আরব দেশীয় মাদানী উসমানি—এই দুই ফন্টেই সাধারণ এবং রঙিন তাজউইদসহ কুরআন বেছে নেওয়ার সুবিধা রয়েছে।',
+              nastaliqName: 'প্রচলিত নাস্তালিক ফন্ট',
+              madinaName: 'মাদানী উসমানি',
+              scriptVariants: 'সাধারণ · রঙিন তাজউইদ',
+              transTitle: 'মুখতাসার অনুবাদ (বাংলা, ইংরেজি, আরবি, চাইনিজ)',
+              transBn: 'মুখতাসার বাংলা',
+              transEn: 'মুখতাসার ইংরেজি',
+              transAr: 'মুখতাসার আরবি',
+              transZh: 'মুখতাসার চাইনিজ',
+              noGrammarBullet: 'এই পিডিএফে আরবি গ্রামার অংশটি থাকবে না।',
+              oneTimeBefore: 'একটি কুপন কোড দিয়ে সর্বোচ্চ ',
+              oneTimeStrong: '১ বারই',
+              oneTimeAfter: ' PDF ডাউনলোড করা যাবে।',
+              verifyBtn: 'যাচাই করুন',
+              errFormat: 'অনুগ্রহ করে ৬ সংখ্যার সঠিক কুপন কোড লিখুন।',
+              errUsed:
+                'এই কুপন কোডটি ইতোমধ্যে একবার ব্যবহার করা হয়েছে। ১টি কুপন দিয়ে ১ বারই PDF ডাউনলোড করা যায় — অনুগ্রহ করে নতুন কুপন কোড ব্যবহার করুন।',
+              errInvalid:
+                'কুপন কোডটি সঠিক নয়। অনুগ্রহ করে সঠিক ৬ সংখ্যার কোড দিন অথবা নিচের হোয়াটসঅ্যাপ লিংক থেকে কোড সংগ্রহ করুন।',
+            };
 
   const surfaceClass =
     theme === 'paper'
@@ -97,15 +212,11 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
 
     if (!res.valid) {
       if (res.reason === 'empty' || res.reason === 'format') {
-        setErrorMsg('অনুগ্রহ করে ৬ সংখ্যার সঠিক কুপন কোড লিখুন।');
+        setErrorMsg(t.errFormat);
       } else if (res.reason === 'used') {
-        setErrorMsg(
-          'এই কুপন কোডটি ইতোমধ্যে একবার ব্যবহার করা হয়েছে। ১টি কুপন দিয়ে ১ বারই PDF ডাউনলোড করা যায় — অনুগ্রহ করে নতুন কুপন কোড ব্যবহার করুন।'
-        );
+        setErrorMsg(t.errUsed);
       } else {
-        setErrorMsg(
-          'কুপন কোডটি সঠিক নয়। অনুগ্রহ করে সঠিক ৬ সংখ্যার কোড দিন অথবা নিচের হোয়াটসঅ্যাপ লিংক থেকে কোড সংগ্রহ করুন।'
-        );
+        setErrorMsg(t.errInvalid);
       }
       return;
     }
@@ -125,7 +236,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
       }}
     >
       <div
-        className={`font-book-serif flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:rounded-xl ${surfaceClass}`}
+        className={`${uiFontClass} flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:rounded-xl ${surfaceClass}`}
       >
         {/* Header */}
         <div
@@ -136,12 +247,12 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
             <div>
               <h2
                 id="pdf-coupon-modal-title"
-                className="font-book-serif text-base font-bold sm:text-lg"
+                className={`${uiFontClass} text-base font-bold sm:text-lg`}
               >
-                কাস্টমাইজ কুরআন সংগ্রহ করুন
+                {copy.pdfCouponModalTitle}
               </h2>
               <p className={`text-xs ${mutedClass}`}>
-                ডাউনলোডের আগে ৬ সংখ্যার গোপন কুপন কোড দিন
+                {t.subtitle}
               </p>
             </div>
           </div>
@@ -149,7 +260,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="বন্ধ করুন"
+            aria-label={copy.closeLabel}
             className={`rounded-full p-1.5 transition-colors ${
               theme === 'dark' ? 'hover:bg-[#24201C]' : 'hover:bg-black/5'
             }`}
@@ -162,13 +273,13 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
         <form onSubmit={handleSubmit} className="toc-scroll flex-1 space-y-4 overflow-y-auto px-5 py-5">
           {/* Top WhatsApp Help, Sample Preview & Coupon Link */}
           {(() => {
-            const waLink = buildWhatsAppDeepLink(WHATSAPP_PDF_COUPON_MESSAGE);
+            const waLink = buildWhatsAppDeepLink(getWhatsAppPdfCouponMessage(lang));
             return (
               <div
                 className={`flex flex-wrap items-center justify-between gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed ${borderClass}`}
               >
                 <span className={`min-w-0 flex-1 ${mutedClass}`}>
-                  নমুনা পাতা একটু পড়ে দেখতে কিংবা কুপন কোড নিতে WhatsApp করুন।
+                  {copy.pdfCouponWhatsappPrompt}
                 </span>
                 <a
                   href={waLink.href}
@@ -187,7 +298,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
                   >
                     <path d="M12.03 2C6.51 2 2.04 6.47 2.04 11.99c0 1.76.46 3.48 1.33 5l-1.41 5.15 5.27-1.38a9.95 9.95 0 0 0 4.8 1.23h.01c5.51 0 9.99-4.48 9.99-10C22.03 6.47 17.55 2 12.03 2Zm5.81 14.17c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.94-4.36-.14-.2-1.18-1.57-1.18-3 0-1.42.74-2.12 1.01-2.41.26-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.59.83 2.03.9 2.18.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.76 1.25 1.63 2.02 1.12 1 2.07 1.31 2.37 1.46.3.15.47.12.64-.07.18-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.74.82 2.04.97.3.15.5.22.57.34.08.13.08.72-.16 1.4Z" />
                   </svg>
-                  <span>WhatsApp করুন</span>
+                  <span>{t.waBtnShort}</span>
                 </a>
               </div>
             );
@@ -196,12 +307,13 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
           <div>
             <label
               htmlFor="pdf-coupon-single-input"
-              className="font-book-serif mb-1.5 block text-xs font-semibold sm:text-sm"
+              className={`${uiFontClass} mb-1.5 block text-xs font-semibold sm:text-sm`}
             >
-              ৬ সংখ্যার কুপন কোড লিখুন
+              {t.inputLabel}
             </label>
             <input
               id="pdf-coupon-single-input"
+              dir="ltr"
               type="text"
               inputMode="numeric"
               autoComplete="off"
@@ -221,7 +333,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
             <div className={`flex items-start gap-2 font-medium leading-relaxed ${accentTextClass}`}>
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
-                আপনার নিজের পছন্দমতো কুরআন সাজিয়ে নিন। এতে পেজ নম্বরসহ গোছানো সূচিপত্র থাকছে। B5 সাইজের এই প্রিন্ট-রেডি PDF যেকোনো জায়গা থেকে প্রিন্ট করে অনায়াসেই বইয়ের মতো পড়তে পারবেন।
+                {copy.pdfCouponDesc}
               </span>
             </div>
 
@@ -236,19 +348,19 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
               }`}
             >
               <div className={`text-[11px] font-bold tracking-wide ${accentTextClass}`}>
-                মূল আরবি (ফন্ট ও তাজউইদ বিকল্প)
+                {t.fontTitle}
               </div>
               <p className="mt-1 font-medium leading-relaxed">
-                বাংলাদেশী নাস্তালিক ও আরব দেশীয় মাদানী উসমানি—এই দুই ফন্টেই সাধারণ এবং রঙিন তাজউইদসহ কুরআন বেছে নেওয়ার সুবিধা রয়েছে।
+                {t.fontDesc}
               </p>
               <div className={`mt-2 grid grid-cols-2 gap-2 border-t pt-2 text-[11px] ${borderClass}`}>
                 <div>
-                  <div className="font-semibold">বাংলাদেশী নাস্তালিক</div>
-                  <div className={mutedClass}>সাধারণ · রঙিন তাজউইদ</div>
+                  <div className="font-semibold">{t.nastaliqName}</div>
+                  <div className={mutedClass}>{t.scriptVariants}</div>
                 </div>
                 <div>
-                  <div className="font-semibold">মাদানী উসমানি</div>
-                  <div className={mutedClass}>সাধারণ · রঙিন তাজউইদ</div>
+                  <div className="font-semibold">{t.madinaName}</div>
+                  <div className={mutedClass}>{t.scriptVariants}</div>
                 </div>
               </div>
             </div>
@@ -264,20 +376,24 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
               }`}
             >
               <div className={`text-[11px] font-bold tracking-wide ${accentTextClass}`}>
-                মুখতাসার অনুবাদ (বাংলা, ইংরেজি, আরবি)
+                {t.transTitle}
               </div>
               <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-medium">
                 <li className="flex items-center gap-1.5">
                   <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
-                  <span>মুখতাসার বাংলা</span>
+                  <span>{t.transBn}</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
-                  <span>মুখতাসার ইংরেজি</span>
+                  <span>{t.transEn}</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
-                  <span>মুখতাসার আরবি</span>
+                  <span>{t.transAr}</span>
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
+                  <span>{t.transZh}</span>
                 </li>
               </ul>
             </div>
@@ -290,7 +406,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
                     theme === 'dark' ? 'bg-emerald-400' : 'bg-[#14532D]'
                   }`}
                 />
-                <span>এই পিডিএফে আরবি গ্রামার অংশটি থাকবে না।</span>
+                <span>{t.noGrammarBullet}</span>
               </div>
               <div className={`flex items-start gap-2 ${mutedClass}`}>
                 <span
@@ -300,8 +416,9 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
                   }`}
                 />
                 <span>
-                  একটি কুপন কোড দিয়ে সর্বোচ্চ{' '}
-                  <span className="font-semibold">১ বারই</span> PDF ডাউনলোড করা যাবে।
+                  {t.oneTimeBefore}
+                  <span className="font-semibold">{t.oneTimeStrong}</span>
+                  {t.oneTimeAfter}
                 </span>
               </div>
             </div>
@@ -321,7 +438,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
                 theme === 'dark' ? 'hover:bg-[#24201C]' : 'hover:bg-black/5'
               }`}
             >
-              বাতিল
+              {copy.pdfCancelBtn}
             </button>
             <button
               type="submit"
@@ -332,7 +449,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
               }`}
             >
               <ShieldCheck className="h-4 w-4" />
-              <span>যাচাই করুন</span>
+              <span>{t.verifyBtn}</span>
             </button>
           </div>
         </form>

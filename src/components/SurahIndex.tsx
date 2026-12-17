@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, CornerDownRight, Download, Search, X } from 'lucide-react';
+import { useAppLanguage } from '../contexts/AppLanguageContext';
 import type { MergedSurah, ThemeMode } from '../types/quran';
 import {
   buildSurahsByIdMap,
   formatVerseRangeLabel,
+  getJuzDisplayName,
   getPageAndJuzForVerse,
   matchesJuzQuery,
   matchesPageQuery,
@@ -20,7 +22,6 @@ import {
   matchesSurahQuery,
   resolveAyahTargetNumber,
   searchAyahs,
-  toBengaliDigits,
 } from '../utils/quranMerge';
 import { RevelationIcon } from './RevelationIcon';
 import { parseAyahInputNumber, SurahAyahJumpBar } from './SurahAyahJumpBar';
@@ -47,6 +48,8 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
   theme,
   sidebarOpen = false,
 }) => {
+  const { lang, uiFontClass, copy, n, surahName, surahMeaning, revelationLabel } =
+    useAppLanguage();
   const [browseMode, setBrowseMode] = useState<FullIndexBrowseMode>('surah');
   const [filterType, setFilterType] = useState<'all' | 'মাক্কী' | 'মাদানী'>(
     'all'
@@ -59,6 +62,15 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
   const [pageJuzFilter, setPageJuzFilter] = useState<number | 'all'>('all');
   const [jumpSurahId, setJumpSurahId] = useState<number | null>(null);
   const [jumpAyahInput, setJumpAyahInput] = useState('');
+
+  const makkiCount = useMemo(
+    () => surahs.filter((s) => s.revelationType === 'মাক্কী').length,
+    [surahs]
+  );
+  const madaniCount = useMemo(
+    () => surahs.filter((s) => s.revelationType === 'মাদানী').length,
+    [surahs]
+  );
 
   const surahsById = useMemo(() => buildSurahsByIdMap(surahs), [surahs]);
 
@@ -162,15 +174,15 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
       <div className={`border-b pb-8 text-center ${borderClass}`}>
         <div
           dir="rtl"
-          className={`font-qpc-nastaleeq quran-text text-3xl sm:text-4xl ${accentTextClass}`}
+          className={`font-qpc-nastaleeq text-3xl sm:text-4xl ${accentTextClass}`}
         >
           اَلْقُرْاٰنُ الْكَرِيْمُ
         </div>
-        <h1 className="font-book-serif mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-          তাদাব্বুর
+        <h1 className={`${uiFontClass} mt-3 text-3xl font-bold tracking-tight sm:text-4xl`}>
+          {copy.brandShort}
         </h1>
-        <p className={`font-book-serif mt-2 text-sm sm:text-base ${mutedClass}`}>
-          আরবি গ্রামার · কুরআন তিলাওয়াত · মুখতাসার অনুবাদ (বাংলা, ইংরেজি, আরবি)
+        <p className={`${uiFontClass} mt-2 text-sm sm:text-base ${mutedClass}`}>
+          {copy.brandSubtitle}
         </p>
 
         {/* Primary Action Strip */}
@@ -179,7 +191,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
             <button
               type="button"
               onClick={() => onSelectSurah(lastReadSurah.id)}
-              className={`font-book-serif inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors ${
+              className={`${uiFontClass} inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors ${
                 theme === 'dark'
                   ? 'bg-emerald-600 text-white hover:bg-emerald-500'
                   : 'bg-[#14532D] text-white hover:bg-[#166534]'
@@ -187,9 +199,9 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
             >
               <BookOpen className="h-4 w-4" />
               <span>
-                {lastReadSurah.serialBn}. {lastReadSurah.name} পড়ুন
+                {copy.continueReadingPrefix}: {n(lastReadSurah.id)}. {surahName(lastReadSurah)}
               </span>
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </button>
           )}
 
@@ -199,7 +211,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
             className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition-colors ${borderClass} ${cardHover}`}
           >
             <Download className="h-4 w-4" />
-            <span>কাস্টমাইজড কুরআন নিন</span>
+            <span>{copy.customizeQuranShortBtn}</span>
           </button>
         </div>
       </div>
@@ -208,9 +220,9 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
       <div className={`flex flex-wrap items-center justify-center gap-2 border-b py-4 sm:gap-3 ${borderClass}`}>
         {(
           [
-            { id: 'surah', label: `সূরা (${toBengaliDigits(surahs.length)})` },
-            { id: 'juz', label: `জুয / পারা (${toBengaliDigits(TOTAL_JUZ_COUNT)})` },
-            { id: 'page', label: `পৃষ্ঠা (${toBengaliDigits(TOTAL_MUSHAF_PAGES)})` },
+            { id: 'surah', label: copy.modeSurahCount(surahs.length) },
+            { id: 'juz', label: copy.modeJuzCount(TOTAL_JUZ_COUNT) },
+            { id: 'page', label: copy.modePageCount(TOTAL_MUSHAF_PAGES) },
           ] as const
         ).map((m) => {
           const isActive = browseMode === m.id;
@@ -252,7 +264,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
               className="font-book-serif flex flex-wrap items-center gap-2"
             >
               <span className={`text-xs font-medium sm:text-sm ${mutedClass}`}>
-                সরাসরি জুযে যান:
+                {copy.juzDirectLabel}:
               </span>
               <input
                 type="text"
@@ -260,10 +272,15 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                 enterKeyHint="go"
                 value={juzJumpInput}
                 onChange={(e) =>
-                  setJuzJumpInput(e.target.value.replace(/[^0-9০-৯]/g, ''))
+                  setJuzJumpInput(
+                    e.target.value.replace(
+                      /[^0-9০-৯٠-٩〇零一二两兩三四五六七八九十百千]/g,
+                      ''
+                    )
+                  )
                 }
-                placeholder={`১–${toBengaliDigits(TOTAL_JUZ_COUNT)}`}
-                aria-label="সরাসরি জুয নম্বর"
+                placeholder={`${n(1)}–${n(TOTAL_JUZ_COUNT)}`}
+                aria-label={copy.directJuzAria}
                 className={`w-28 rounded-md border px-2.5 py-2 text-center text-sm tabular-nums outline-none focus:ring-1 ${
                   theme === 'dark'
                     ? 'border-[#2D2823] bg-[#13110F] text-[#EAE4D7] focus:ring-emerald-500'
@@ -280,14 +297,14 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                     : 'bg-[#14532D] hover:bg-[#166534]'
                 }`}
               >
-                <CornerDownRight className="h-3.5 w-3.5" />
-                <span>যান</span>
+                <CornerDownRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
+                <span>{copy.goBtn}</span>
               </button>
             </form>
 
             <div className="relative w-full md:w-80">
               <Search
-                className={`pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 ${mutedClass}`}
+                className={`pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 ${mutedClass}`}
               />
               <input
                 type="text"
@@ -296,8 +313,8 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                 dir="auto"
                 value={juzQuery}
                 onChange={(e) => setJuzQuery(e.target.value)}
-                placeholder="জুয, পারা বা সূরা খুঁজুন..."
-                className={`w-full rounded-md border py-2 pr-9 pl-9 text-sm outline-none focus:ring-1 ${
+                placeholder={copy.searchJuzOrSurahPlaceholder}
+                className={`w-full rounded-md border py-2 pe-9 ps-9 text-sm outline-none focus:ring-1 ${
                   theme === 'dark'
                     ? 'focus:ring-emerald-500'
                     : 'focus:ring-[#14532D]'
@@ -313,8 +330,8 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                 <button
                   type="button"
                   onClick={() => setJuzQuery('')}
-                  aria-label="অনুসন্ধান মুছুন"
-                  className={`absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 transition-colors ${mutedClass} ${cardHover}`}
+                  aria-label={copy.clearSearchAria}
+                  className={`absolute top-1/2 end-2 -translate-y-1/2 rounded p-1 transition-colors ${mutedClass} ${cardHover}`}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -325,7 +342,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
           {filteredJuzs.length === 0 ? (
             <div className={`py-12 text-center ${mutedClass}`}>
               <p className="font-book-serif text-sm sm:text-base">
-                কোনো জুয বা পারা পাওয়া যায়নি।
+                {copy.juzEmpty}
               </p>
             </div>
           ) : (
@@ -337,7 +354,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                     key={juz.juzNumber}
                     type="button"
                     onClick={() => jumpToVerse(juz.startSurah, juz.startAyah)}
-                    className={`group flex flex-col justify-between rounded-md border p-4 text-left transition-colors ${borderClass} ${cardHover} ${
+                    className={`group flex flex-col justify-between rounded-md border p-4 text-start transition-colors ${borderClass} ${cardHover} ${
                       isActive
                         ? theme === 'dark'
                           ? 'border-emerald-500/60 bg-[#221E1A]'
@@ -354,19 +371,21 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                             isActive ? accentTextClass : ''
                           }`}
                         >
-                          পারা {toBengaliDigits(juz.juzNumber)}.
+                          {copy.juzPrefix(juz.juzNumber)}.
                         </span>
                         <span className="font-book-serif truncate text-base font-semibold">
-                          {juz.nameBn}
+                          {getJuzDisplayName(juz, lang)}
                         </span>
                       </div>
-                      <span
-                        dir="rtl"
-                        lang="ar"
-                        className={`font-qpc-nastaleeq quran-text shrink-0 text-lg leading-none ${accentTextClass}`}
-                      >
-                        {juz.nameAr}
-                      </span>
+                      {lang !== 'ar' && (
+                        <span
+                          dir="rtl"
+                          lang="ar"
+                          className={`font-qpc-nastaleeq quran-text shrink-0 text-lg leading-none ${accentTextClass}`}
+                        >
+                          {juz.nameAr}
+                        </span>
+                      )}
                     </div>
 
                     <div className={`font-book-serif mt-2 truncate text-xs ${mutedClass}`}>
@@ -375,17 +394,17 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                         juz.startSurah,
                         juz.startAyah,
                         juz.endSurah,
-                        juz.endAyah
+                        juz.endAyah,
+                        lang
                       )}
                     </div>
 
                     <div className="mt-2.5 flex w-full items-center justify-between">
                       <span className={`font-book-serif text-xs tabular-nums ${mutedClass}`}>
-                        পৃষ্ঠা {toBengaliDigits(juz.startPage)}–
-                        {toBengaliDigits(juz.endPage)}
+                        {copy.pagePrefix(juz.startPage)}–{n(juz.endPage)}
                       </span>
                       <ArrowRight
-                        className={`h-4 w-4 opacity-40 transition-all group-hover:translate-x-0.5 group-hover:opacity-90 ${mutedClass}`}
+                        className={`h-4 w-4 opacity-40 transition-all group-hover:opacity-90 rtl:rotate-180 ${mutedClass}`}
                       />
                     </div>
                   </button>
@@ -418,7 +437,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
               className="font-book-serif flex flex-wrap items-center gap-2"
             >
               <span className={`text-xs font-medium sm:text-sm ${mutedClass}`}>
-                সরাসরি পৃষ্ঠায় যান:
+                {copy.pageDirectLabel}:
               </span>
               <input
                 type="text"
@@ -426,10 +445,15 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                 enterKeyHint="go"
                 value={pageJumpInput}
                 onChange={(e) =>
-                  setPageJumpInput(e.target.value.replace(/[^0-9০-৯]/g, ''))
+                  setPageJumpInput(
+                    e.target.value.replace(
+                      /[^0-9০-৯٠-٩〇零一二两兩三四五六七八九十百千]/g,
+                      ''
+                    )
+                  )
                 }
-                placeholder={`১–${toBengaliDigits(TOTAL_MUSHAF_PAGES)}`}
-                aria-label="সরাসরি পৃষ্ঠা নম্বর"
+                placeholder={`${n(1)}–${n(TOTAL_MUSHAF_PAGES)}`}
+                aria-label={copy.directPageAria}
                 className={`w-28 rounded-md border px-2.5 py-2 text-center text-sm tabular-nums outline-none focus:ring-1 ${
                   theme === 'dark'
                     ? 'border-[#2D2823] bg-[#13110F] text-[#EAE4D7] focus:ring-emerald-500'
@@ -446,15 +470,15 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                     : 'bg-[#14532D] hover:bg-[#166534]'
                 }`}
               >
-                <CornerDownRight className="h-3.5 w-3.5" />
-                <span>যান</span>
+                <CornerDownRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
+                <span>{copy.goBtn}</span>
               </button>
             </form>
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <ThemedDropdownSelect
-                ariaLabel="জুয অনুযায়ী পৃষ্ঠা ফিল্টার"
-                listAriaLabel="সব জুয (৩০) তালিকা"
+                ariaLabel={copy.allJuzFilterAria}
+                listAriaLabel={copy.allJuzListAria}
                 value={pageJuzFilter === 'all' ? 'all' : String(pageJuzFilter)}
                 onChange={(val) =>
                   setPageJuzFilter(val === 'all' ? 'all' : Number(val))
@@ -471,20 +495,20 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                 options={[
                   {
                     value: 'all',
-                    label: `সব জুয (${toBengaliDigits(TOTAL_JUZ_COUNT)})`,
-                    hint: `${toBengaliDigits(TOTAL_MUSHAF_PAGES)} পৃ.`,
+                    label: copy.allJuzOptionWithCount(TOTAL_JUZ_COUNT),
+                    hint: copy.pagesShort(TOTAL_MUSHAF_PAGES),
                   },
                   ...QURAN_JUZS.map((j) => ({
                     value: String(j.juzNumber),
-                    label: `পারা ${toBengaliDigits(j.juzNumber)} · ${j.nameBn}`,
-                    hint: `পৃ. ${toBengaliDigits(j.startPage)}–${toBengaliDigits(j.endPage)}`,
+                    label: `${copy.juzPrefix(j.juzNumber)} · ${getJuzDisplayName(j, lang)}`,
+                    hint: `${copy.pagePrefixShort(j.startPage)}–${n(j.endPage)}`,
                   })),
                 ]}
               />
 
               <div className="relative w-full sm:w-64">
                 <Search
-                  className={`pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 ${mutedClass}`}
+                  className={`pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 ${mutedClass}`}
                 />
                 <input
                   type="text"
@@ -493,8 +517,8 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                   dir="auto"
                   value={pageQuery}
                   onChange={(e) => setPageQuery(e.target.value)}
-                  placeholder="পৃষ্ঠা নং বা সূরা..."
-                  className={`w-full rounded-md border py-2 pr-9 pl-9 text-sm outline-none focus:ring-1 ${
+                  placeholder={copy.searchPagePlaceholder}
+                  className={`w-full rounded-md border py-2 pe-9 ps-9 text-sm outline-none focus:ring-1 ${
                     theme === 'dark'
                       ? 'focus:ring-emerald-500'
                       : 'focus:ring-[#14532D]'
@@ -510,8 +534,8 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                   <button
                     type="button"
                     onClick={() => setPageQuery('')}
-                    aria-label="অনুসন্ধান মুছুন"
-                    className={`absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 transition-colors ${mutedClass} ${cardHover}`}
+                    aria-label={copy.clearSearchAria}
+                    className={`absolute top-1/2 end-2 -translate-y-1/2 rounded p-1 transition-colors ${mutedClass} ${cardHover}`}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -523,7 +547,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
           {filteredPages.length === 0 ? (
             <div className={`py-12 text-center ${mutedClass}`}>
               <p className="font-book-serif text-sm sm:text-base">
-                কোনো পৃষ্ঠা পাওয়া যায়নি।
+                {copy.pageEmpty}
               </p>
             </div>
           ) : (
@@ -535,7 +559,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                     key={page.pageNumber}
                     type="button"
                     onClick={() => jumpToVerse(page.startSurah, page.startAyah)}
-                    className={`group flex flex-col justify-between rounded-md border p-3.5 text-left transition-colors ${borderClass} ${cardHover} ${
+                    className={`group flex flex-col justify-between rounded-md border p-3.5 text-start transition-colors ${borderClass} ${cardHover} ${
                       isActive
                         ? theme === 'dark'
                           ? 'border-emerald-500/60 bg-[#221E1A]'
@@ -551,12 +575,12 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                           isActive ? accentTextClass : ''
                         }`}
                       >
-                        পৃষ্ঠা {toBengaliDigits(page.pageNumber)}
+                        {copy.pagePrefix(page.pageNumber)}
                       </span>
                       <span
                         className={`font-book-serif rounded border px-2 py-0.5 text-[11px] font-medium ${borderClass} ${accentTextClass}`}
                       >
-                        পারা {toBengaliDigits(page.juzNumber)}
+                        {copy.juzPrefix(page.juzNumber)}
                       </span>
                     </div>
 
@@ -567,11 +591,12 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                           page.startSurah,
                           page.startAyah,
                           page.endSurah,
-                          page.endAyah
+                          page.endAyah,
+                          lang
                         )}
                       </span>
                       <ArrowRight
-                        className={`h-3.5 w-3.5 shrink-0 opacity-40 transition-all group-hover:translate-x-0.5 group-hover:opacity-90 ${mutedClass}`}
+                        className={`h-3.5 w-3.5 shrink-0 opacity-40 transition-all group-hover:opacity-90 rtl:rotate-180 ${mutedClass}`}
                       />
                     </div>
                   </button>
@@ -591,7 +616,11 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
         <div className="flex items-center gap-5 text-sm">
           {(['all', 'মাক্কী', 'মাদানী'] as const).map((type) => {
             const label =
-              type === 'all' ? 'সব সূরা (১১৪)' : type;
+              type === 'all'
+                ? copy.filterAllSurahs(surahs.length)
+                : type === 'মাক্কী'
+                  ? copy.filterMakki(makkiCount)
+                  : copy.filterMadani(madaniCount);
             const active = filterType === type;
             return (
               <button
@@ -615,7 +644,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
 
         <div className="relative w-full sm:w-72 md:w-80">
           <Search
-            className={`pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 ${mutedClass}`}
+            className={`pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 ${mutedClass}`}
           />
           <input
             type="text"
@@ -624,8 +653,8 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
             dir="auto"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="সূরা বা আয়াত খুঁজুন..."
-            className={`w-full rounded-md border py-2 pr-9 pl-9 text-sm outline-none focus:ring-1 ${
+            placeholder={copy.searchSurahOrAyahPlaceholder}
+            className={`w-full rounded-md border py-2 pe-9 ps-9 text-sm outline-none focus:ring-1 ${
               theme === 'dark'
                 ? 'focus:ring-emerald-500'
                 : 'focus:ring-[#14532D]'
@@ -641,8 +670,8 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
             <button
               type="button"
               onClick={() => setQuery('')}
-              aria-label="অনুসন্ধান মুছুন"
-              className={`absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 transition-colors ${mutedClass} ${cardHover}`}
+              aria-label={copy.clearSearchAria}
+              className={`absolute top-1/2 end-2 -translate-y-1/2 rounded p-1 transition-colors ${mutedClass} ${cardHover}`}
             >
               <X className="h-4 w-4" />
             </button>
@@ -657,7 +686,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
             surahs={surahs}
             defaultSurahId={lastReadSurahId}
             theme={theme}
-            label="সরাসরি আয়াতে যান:"
+            label={`${copy.jumpQuickHeading}:`}
             onJump={(surahId, ayahNumber) => onSelectSurah(surahId, ayahNumber)}
           />
         </div>
@@ -679,22 +708,22 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectSurah(surah.id)}
-                    className="min-w-0 flex-1 text-left"
+                    className="min-w-0 flex-1 text-start"
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <div className="flex min-w-0 items-baseline gap-2">
                         <span
-                          className={`font-book-serif text-sm font-bold print:text-black ${
+                          className={`font-book-serif text-sm font-bold tabular-nums print:text-black ${
                             theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
                           }`}
                         >
-                          {surah.serialBn}.
+                          {n(surah.id)}.
                         </span>
                         <span className="font-book-serif truncate text-base font-semibold">
-                          {surah.name}
+                          {surahName(surah)}
                         </span>
                       </div>
-                      {extra?.ar && (
+                      {extra?.ar && lang !== 'ar' && (
                         <span
                           dir="rtl"
                           lang="ar"
@@ -709,19 +738,19 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                         theme === 'dark' ? 'text-[#EAE4D7]' : 'text-black'
                       }`}
                     >
-                      {surah.nameMeaning}
+                      {surahMeaning(surah)}
                     </div>
                     <div className={`font-book-serif mt-1.5 flex items-center gap-1 text-xs ${mutedClass}`}>
                       <RevelationIcon type={surah.revelationType} theme={theme} className="h-3 w-3" />
                       <span>
-                        {surah.revelationType} · {surah.ayahCountBn} আয়াত
+                        {revelationLabel(surah.revelationType)} · {copy.ayahsCountLabel(surah.ayahCount)}
                       </span>
                     </div>
                   </button>
 
                   <div className="flex shrink-0 flex-col items-end justify-between gap-2 self-stretch">
                     <ArrowRight
-                      className={`mt-1 h-4 w-4 opacity-0 transition-opacity group-hover:opacity-70 ${mutedClass}`}
+                      className={`mt-1 h-4 w-4 opacity-0 transition-opacity group-hover:opacity-70 rtl:rotate-180 ${mutedClass}`}
                     />
                     <button
                       type="button"
@@ -733,7 +762,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                           setJumpAyahInput('');
                         }
                       }}
-                      aria-label={`সূরা ${surah.name}-এর নির্দিষ্ট আয়াতে যান`}
+                      aria-label={copy.surahJumpHint(surahName(surah))}
                       aria-expanded={isJumpOpen}
                       className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition-colors ${
                         isJumpOpen
@@ -743,8 +772,8 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                           : `${borderClass} ${mutedClass}`
                       }`}
                     >
-                      <CornerDownRight className="h-3 w-3" />
-                      <span>আয়াত</span>
+                      <CornerDownRight className="h-3 w-3 rtl:-scale-x-100" />
+                      <span>{copy.ayahWord}</span>
                     </button>
                   </div>
                 </div>
@@ -768,15 +797,20 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                       autoFocus
                       value={jumpAyahInput}
                       onChange={(e) =>
-                        setJumpAyahInput(e.target.value.replace(/[^0-9০-৯]/g, ''))
+                        setJumpAyahInput(
+                          e.target.value.replace(
+                            /[^0-9০-৯٠-٩〇零一二两兩三四五六七八九十百千]/g,
+                            ''
+                          )
+                        )
                       }
                       onKeyDown={(e) => {
                         if (e.key === 'Escape') {
                           setJumpSurahId(null);
                         }
                       }}
-                      placeholder={`আয়াত (১–${toBengaliDigits(maxAyah)})`}
-                      aria-label={`${surah.name} আয়াত নম্বর`}
+                      placeholder={copy.surahJumpPlaceholder(maxAyah)}
+                      aria-label={copy.surahAyahAria(surahName(surah))}
                       className={`font-book-serif min-w-0 flex-1 rounded border px-2.5 py-1 text-xs tabular-nums outline-none focus:ring-1 ${
                         theme === 'dark'
                           ? 'border-[#2D2823] bg-[#13110F] text-[#EAE4D7] focus:ring-emerald-500'
@@ -793,12 +827,12 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                           : 'bg-[#14532D] hover:bg-[#166534]'
                       }`}
                     >
-                      যান
+                      {copy.goBtn}
                     </button>
                     <button
                       type="button"
                       onClick={() => setJumpSurahId(null)}
-                      aria-label="বন্ধ করুন"
+                      aria-label={copy.closeLabel}
                       className={`rounded p-1 ${mutedClass}`}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -811,7 +845,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
         </div>
       )}
 
-      {/* Ayah Search Results (Arabic & Bengali) */}
+      {/* Ayah Search Results */}
       {hasAyahMatches && (
         <div
           className={
@@ -822,11 +856,11 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
         >
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-book-serif text-base font-semibold sm:text-lg">
-              আয়াতে অনুসন্ধান ফলাফল ({toBengaliDigits(ayahMatches.length)})
+              {copy.ayahResultsHeading(ayahMatches.length)}
             </h2>
             {ayahMatches.length >= 50 && (
               <span className={`text-xs ${mutedClass}`}>
-                প্রথম ৫০টি ফলাফল দেখানো হচ্ছে
+                {copy.showingTopResults(50)}
               </span>
             )}
           </div>
@@ -846,24 +880,24 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                   key={`${match.suraId}-${match.ayah}`}
                   type="button"
                   onClick={() => onSelectSurah(match.suraId, match.ayah)}
-                  className={`group block w-full rounded-md border p-4 text-left transition-colors sm:p-5 ${borderClass} ${cardHover}`}
+                  className={`group block w-full rounded-md border p-4 text-start transition-colors sm:p-5 ${borderClass} ${cardHover}`}
                 >
                   <div
                     className={`flex items-center justify-between gap-3 border-b pb-2.5 ${borderClass}`}
                   >
                     <div className="font-book-serif flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold sm:text-[15px]">
                       <span className={accentTextClass}>
-                        {match.surahSerialBn}. {match.surahName}
+                        {n(match.suraId)}. {surahName(match.suraId, match.surahName)}
                       </span>
                       <span className={mutedClass} aria-hidden="true">
                         ·
                       </span>
                       <span className={mutedClass}>
-                        আয়াত {match.displayNumber}
+                        {copy.bookmarkedAyahPrefix(n(match.ayah))}
                       </span>
                     </div>
                     <ArrowRight
-                      className={`h-4 w-4 shrink-0 opacity-50 transition-all group-hover:translate-x-0.5 group-hover:opacity-100 ${mutedClass}`}
+                      className={`h-4 w-4 shrink-0 opacity-50 transition-all group-hover:opacity-100 rtl:rotate-180 ${mutedClass}`}
                     />
                   </div>
 
@@ -921,9 +955,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
       {visibleSurahs.length === 0 && !hasAyahMatches && (
         <div className={`py-12 text-center ${mutedClass}`}>
           <p className="font-book-serif text-sm sm:text-base">
-            {trimmedQuery.length === 1
-              ? 'আয়াত খুঁজতে অন্তত ২টি অক্ষর লিখুন।'
-              : 'কোনো সূরা বা আয়াত পাওয়া যায়নি।'}
+            {copy.noSearchResults(trimmedQuery)}
           </p>
           {trimmedQuery.length > 0 && (
             <button
@@ -932,7 +964,7 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
               className={`mt-4 inline-flex items-center gap-1.5 rounded-md border px-4 py-2 text-xs font-medium transition-colors sm:text-sm ${borderClass} ${cardHover}`}
             >
               <X className="h-3.5 w-3.5" />
-              <span>অনুসন্ধান মুছুন</span>
+              <span>{copy.clearSearchAria}</span>
             </button>
           )}
         </div>

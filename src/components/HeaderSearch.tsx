@@ -10,15 +10,19 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import type { MergedSurah, ThemeMode } from '../types/quran';
+import { useAppLanguage } from '../contexts/AppLanguageContext';
+import type { MergedSurah, TafsirLanguage, ThemeMode } from '../types/quran';
 import {
   getArabicPreviewWithHighlights,
   getBengaliPreviewWithHighlights,
   getSurahExtraInfo,
   matchesSurahQuery,
   searchAyahs,
-  toBengaliDigits,
 } from '../utils/quranMerge';
+import {
+  getCachedMukhtasarMap,
+  loadMukhtasarMap,
+} from '../utils/mukhtasarTafsir';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { RevelationIcon } from './RevelationIcon';
 
@@ -38,65 +42,37 @@ interface RecentSearchItem {
   searchedAt: number;
 }
 
-interface PopularSearchExample {
+interface PopularSearchMeta {
   id: string;
-  query: string;
-  isArabic?: boolean;
-  methodBn: string;
-  destinationBn: string;
   surahId: number;
   ayahNumber?: number;
+  isArabic?: boolean;
+  defaultQuery: string;
 }
 
-type VoiceLangCode = 'bn-BD' | 'ar-SA' | 'en-US';
+const POPULAR_SEARCH_META: readonly PopularSearchMeta[] = [
+  { id: 'ref', surahId: 2, ayahNumber: 255, defaultQuery: '2:255' },
+  { id: 'bn-surah', surahId: 36, defaultQuery: 'ya sin' },
+  { id: 'en-surah', surahId: 55, defaultQuery: 'Rahman' },
+  { id: 'ar-ayah', surahId: 112, ayahNumber: 2, isArabic: true, defaultQuery: 'الصمد' },
+  { id: 'meaning', surahId: 2, ayahNumber: 153, defaultQuery: 'ধৈর্যশীলদের সাথেই' },
+];
+
+type VoiceLangCode = 'bn-BD' | 'ar-SA' | 'en-US' | 'zh-CN';
 
 const VOICE_LANG_OPTIONS: readonly { code: VoiceLangCode; label: string }[] = [
   { code: 'bn-BD', label: 'বাংলা' },
   { code: 'ar-SA', label: 'العربية' },
   { code: 'en-US', label: 'English' },
+  { code: 'zh-CN', label: '中文' },
 ];
 
-const POPULAR_SEARCH_EXAMPLES: readonly PopularSearchExample[] = [
-  {
-    id: 'ref',
-    query: '2:255',
-    methodBn: 'সূরা ও আয়াত নম্বর',
-    destinationBn: 'সূরা আল-বাকারা ২:২৫৫ (আয়াতুল কুরসি)',
-    surahId: 2,
-    ayahNumber: 255,
-  },
-  {
-    id: 'en-surah',
-    query: 'ya sin',
-    methodBn: 'ইংরেজিতে সূরার নাম',
-    destinationBn: 'সূরা ইয়াসীন (৩৬)',
-    surahId: 36,
-  },
-  {
-    id: 'ar-ayah',
-    query: 'قل هو الله أحد',
-    isArabic: true,
-    methodBn: 'আরবি আয়াত বা শব্দ',
-    destinationBn: 'সূরা আল-ইখলাস ১১২:১',
-    surahId: 112,
-    ayahNumber: 1,
-  },
-  {
-    id: 'bn-surah',
-    query: 'মুলক',
-    methodBn: 'বাংলায় সূরার নাম',
-    destinationBn: 'সূরা আল-মুলক (৬৭)',
-    surahId: 67,
-  },
-  {
-    id: 'bn-ayah',
-    query: 'ধৈর্যশীলদের সাথেই',
-    methodBn: 'বাংলা আয়াতের শব্দ',
-    destinationBn: 'সূরা আল-বাকারা ২:১৫৩',
-    surahId: 2,
-    ayahNumber: 153,
-  },
-];
+function getDefaultVoiceLangForApp(lang: TafsirLanguage): VoiceLangCode {
+  if (lang === 'ar') return 'ar-SA';
+  if (lang === 'en') return 'en-US';
+  if (lang === 'zh') return 'zh-CN';
+  return 'bn-BD';
+}
 
 const RECENT_SEARCH_STORAGE_KEY = 'tadabbur_recent_searches_v1';
 const VOICE_LANG_STORAGE_KEY = 'tadabbur_voice_search_lang_v1';
@@ -166,17 +142,22 @@ function loadRecentSearches(): RecentSearchItem[] {
   }
 }
 
-function loadSavedVoiceLang(): VoiceLangCode {
-  if (typeof window === 'undefined') return 'bn-BD';
+function loadSavedVoiceLang(fallbackLang: TafsirLanguage): VoiceLangCode {
+  if (typeof window === 'undefined') return getDefaultVoiceLangForApp(fallbackLang);
   try {
     const saved = localStorage.getItem(VOICE_LANG_STORAGE_KEY);
-    if (saved === 'bn-BD' || saved === 'ar-SA' || saved === 'en-US') {
+    if (
+      saved === 'bn-BD' ||
+      saved === 'ar-SA' ||
+      saved === 'en-US' ||
+      saved === 'zh-CN'
+    ) {
       return saved;
     }
   } catch {
     // Ignore storage read failures
   }
-  return 'bn-BD';
+  return getDefaultVoiceLangForApp(fallbackLang);
 }
 
 export const HeaderSearch: React.FC<HeaderSearchProps> = ({
@@ -186,22 +167,25 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
   onOpenChange,
   closeSignal = 0,
 }) => {
+  const { lang, copy, n, surahName, surahMeaning } = useAppLanguage();
   const [query, setQuery] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [recentSearches, setRecentSearches] = useState<RecentSearchItem[]>(() =>
     loadRecentSearches()
   );
   const [voiceLang, setVoiceLang] = useState<VoiceLangCode>(() =>
-    loadSavedVoiceLang()
+    loadSavedVoiceLang(lang)
   );
   const [isListening, setIsListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [zhSearchRevision, setZhSearchRevision] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   const trimmedQuery = query.trim();
   const isArabicSearch = /[\u0600-\u06FF]/.test(trimmedQuery);
+  const isChineseSearch = /[\u4E00-\u9FFF]/.test(trimmedQuery);
   const isResultsVisible = dropdownOpen;
 
   const handleCloseByBack = useCallback(() => {
@@ -270,10 +254,28 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
     return surahs.filter((s) => matchesSurahQuery(s, trimmedQuery)).slice(0, 12);
   }, [surahs, trimmedQuery]);
 
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    if (lang !== 'zh' && !isChineseSearch) return;
+    if (getCachedMukhtasarMap('zh')) return;
+    let active = true;
+    void loadMukhtasarMap('zh', lang)
+      .then(() => {
+        if (active) setZhSearchRevision((r) => r + 1);
+      })
+      .catch(() => {
+        // Ignore silent preload failure
+      });
+    return () => {
+      active = false;
+    };
+  }, [dropdownOpen, lang, isChineseSearch]);
+
   const ayahMatches = useMemo(() => {
     if (trimmedQuery.length < 2) return [];
+    void zhSearchRevision;
     return searchAyahs(surahs, query, 50);
-  }, [surahs, query, trimmedQuery.length]);
+  }, [surahs, query, trimmedQuery.length, zhSearchRevision]);
 
   const hasSurahMatches = matchingSurahs.length > 0;
   const hasAyahMatches = trimmedQuery.length >= 2 && ayahMatches.length > 0;
@@ -371,10 +373,11 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
       });
     } else if (trimmedQuery) {
       const surahObj = surahs.find((s) => s.id === surahId);
+      const sName = surahObj ? surahName(surahObj) : copy.surahLabel(surahId);
       const label = surahObj
         ? ayahNumber
-          ? `সূরা ${surahObj.name} ${surahObj.serialBn}:${toBengaliDigits(ayahNumber)}`
-          : `সূরা ${surahObj.name} (${surahObj.serialBn})`
+          ? `${sName} ${n(surahId)}:${n(ayahNumber)}`
+          : `${sName} (${n(surahId)})`
         : undefined;
       saveRecentSearch({
         query: trimmedQuery,
@@ -410,9 +413,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
 
     if (!Ctor) {
       setIsListening(false);
-      setVoiceError(
-        'এই ব্রাউজারে ভয়েস সার্চ সমর্থিত নয়। অনুগ্রহ করে Chrome বা মোবাইলের মাইক্রোফোন কীবোর্ড ব্যবহার করুন।'
-      );
+      setVoiceError(copy.voiceNotSupported);
       return;
     }
 
@@ -459,11 +460,11 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
       recognition.onerror = (event) => {
         setIsListening(false);
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          setVoiceError('মাইক্রোফোন ব্যবহারের অনুমতি দিন।');
+          setVoiceError(copy.voiceMicPermissionDenied);
         } else if (event.error === 'no-speech') {
-          setVoiceError('কোনো কথা শোনা যায়নি। আবার মাইকে ক্লিক করে বলুন।');
+          setVoiceError(copy.voiceNoSpeech);
         } else if (event.error !== 'aborted') {
-          setVoiceError('ভয়েস সার্চে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+          setVoiceError(copy.voiceErrorGeneric);
         }
       };
 
@@ -475,7 +476,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
       recognition.start();
     } catch {
       setIsListening(false);
-      setVoiceError('ভয়েস সার্চ চালু করা যায়নি।');
+      setVoiceError(copy.voiceErrorGeneric);
     }
   };
 
@@ -507,7 +508,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
       const m = ayahMatches[0];
       handleNavigate(m.suraId, m.ayah, {
         query: trimmedQuery,
-        label: `সূরা ${m.surahName} ${m.surahSerialBn}:${m.displayNumber}`,
+        label: `${surahName(m.suraId, m.surahName)} ${n(m.suraId)}:${n(m.ayah)}`,
       });
       return;
     }
@@ -516,7 +517,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
       const s = matchingSurahs[0];
       handleNavigate(s.id, undefined, {
         query: trimmedQuery,
-        label: `সূরা ${s.name} (${s.serialBn})`,
+        label: `${surahName(s)} (${n(s.id)})`,
       });
       return;
     }
@@ -528,7 +529,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
     <div ref={containerRef} className="relative w-full">
       <div className="relative w-full">
         <Search
-          className={`pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 ${mutedClass}`}
+          className={`pointer-events-none absolute top-1/2 start-2.5 h-4 w-4 -translate-y-1/2 ${mutedClass}`}
         />
         <input
           ref={inputRef}
@@ -545,10 +546,10 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
             setDropdownOpen(true);
             setVoiceError(null);
           }}
-          placeholder="সূরা বা আয়াত খুঁজুন..."
-          aria-label="সূরা বা আয়াত খুঁজুন"
-          className={`font-book-serif w-full rounded-md border py-1.5 pl-8 text-xs outline-none transition-colors focus:ring-1 sm:text-sm ${
-            query ? 'pr-14' : 'pr-9'
+          placeholder={copy.searchPlaceholder}
+          aria-label={copy.searchAria}
+          className={`font-book-serif w-full rounded-md border py-1.5 ps-8 text-xs outline-none transition-colors focus:ring-1 sm:text-sm ${
+            query ? 'pe-14' : 'pe-9'
           } ${
             theme === 'dark'
               ? 'focus:ring-emerald-500'
@@ -564,8 +565,8 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
               setVoiceError(null);
               inputRef.current?.focus();
             }}
-            aria-label="অনুসন্ধান মুছুন"
-            className={`absolute top-1/2 right-8 -translate-y-1/2 rounded p-1 transition-colors ${mutedClass} ${cardHover}`}
+            aria-label={copy.clearSearchAria}
+            className={`absolute top-1/2 end-8 -translate-y-1/2 rounded p-1 transition-colors ${mutedClass} ${cardHover}`}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -573,10 +574,10 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
         <button
           type="button"
           onClick={handleToggleVoice}
-          aria-label={isListening ? 'ভয়েস সার্চ বন্ধ করুন' : 'ভয়েস দিয়ে খুঁজুন'}
-          title={isListening ? 'শোনা বন্ধ করুন' : 'ভয়েস সার্চ'}
+          aria-label={isListening ? copy.voiceSearchListening : copy.voiceSearchTitle}
+          title={isListening ? copy.voiceSearchListening : copy.voiceSearchTitle}
           aria-pressed={isListening}
-          className={`absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 transition-colors ${
+          className={`absolute top-1/2 end-1.5 -translate-y-1/2 rounded p-1 transition-colors ${
             isListening
               ? theme === 'dark'
                 ? 'animate-pulse bg-emerald-900/70 text-emerald-300'
@@ -617,9 +618,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
                     }`}
                   />
                   <span>
-                    {voiceError
-                      ? voiceError
-                      : 'শুনছি... সূরা বা আয়াতের কথা বলুন'}
+                    {voiceError ? voiceError : copy.listeningBanner}
                   </span>
                 </div>
                 <div className="flex items-center gap-1">
@@ -646,9 +645,9 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
                     <button
                       type="button"
                       onClick={stopVoiceListening}
-                      className={`ml-1 rounded border px-2 py-0.5 text-[11px] font-semibold ${borderClass}`}
+                      className={`ms-1 rounded border px-2 py-0.5 text-[11px] font-semibold ${borderClass}`}
                     >
-                      বন্ধ
+                      {copy.stopLabel}
                     </button>
                   )}
                 </div>
@@ -656,27 +655,25 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
             </div>
           )}
 
-          {/* Idle State: Recent (last 5) + Popular Searches (5 clickable examples covering every search type) */}
+          {/* Idle State: Recent (last 5) + Popular Searches */}
           {trimmedQuery.length === 0 ? (
             <div className="space-y-5">
               {/* Recent Searches */}
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <h3 className="font-book-serif text-xs font-semibold sm:text-sm">
-                    সাম্প্রতিক অনুসন্ধান
-                  </h3>
-                  {recentSearches.length > 0 && (
+              {recentSearches.length > 0 && (
+                <div>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="font-book-serif text-xs font-semibold sm:text-sm">
+                      {copy.recentSearches}
+                    </h3>
                     <button
                       type="button"
                       onClick={handleClearAllRecent}
                       className={`text-xs font-medium transition-opacity hover:opacity-100 ${mutedClass} opacity-85 underline-offset-2 hover:underline`}
                     >
-                      সব মুছুন
+                      {copy.clearAll}
                     </button>
-                  )}
-                </div>
+                  </div>
 
-                {recentSearches.length > 0 ? (
                   <div className="space-y-0.5">
                     {recentSearches.map((item) => (
                       <div
@@ -696,7 +693,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
                               setDropdownOpen(true);
                             }
                           }}
-                          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                          className="flex min-w-0 flex-1 items-center gap-3 text-start"
                         >
                           <Clock className={`h-4 w-4 shrink-0 ${mutedClass}`} />
                           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -720,79 +717,81 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
                             setDropdownOpen(true);
                             inputRef.current?.focus();
                           }}
-                          title="সার্চ বক্সে বসান"
-                          aria-label={`${item.query} সার্চ বক্সে বসান`}
+                          aria-label={item.query}
                           className={`rounded p-1 opacity-70 transition-opacity hover:opacity-100 ${mutedClass}`}
                         >
-                          <ArrowUpLeft className="h-4 w-4" />
+                          <ArrowUpLeft className="h-4 w-4 rtl:-scale-x-100" />
                         </button>
                       </div>
                     ))}
                   </div>
-                ) : (
-                  <p className={`px-2 py-1.5 text-xs ${mutedClass}`}>
-                    এখনো কোনো সাম্প্রতিক অনুসন্ধান নেই।
-                  </p>
-                )}
-              </div>
+                </div>
+              )}
 
-              {/* Popular Searches (5 Search Methods with Direct Links) */}
-              <div className={`border-t pt-4 ${borderClass}`}>
+              {/* Popular Searches */}
+              <div className={recentSearches.length > 0 ? `border-t pt-4 ${borderClass}` : ''}>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-book-serif text-xs font-semibold sm:text-sm">
-                    জনপ্রিয় অনুসন্ধান
-                  </h3>
-                  <span className={`text-[11px] ${mutedClass}`}>
-                    যেকোনোটিতে ক্লিক করলেই সরাসরি ওপেন হবে
+                  <span className={`text-[11px] font-medium ${mutedClass}`}>
+                    {copy.examplesHint}
                   </span>
                 </div>
 
                 <div className="space-y-0.5">
-                  {POPULAR_SEARCH_EXAMPLES.map((ex) => (
-                    <button
-                      key={ex.id}
-                      type="button"
-                      onClick={() =>
-                        handleNavigate(ex.surahId, ex.ayahNumber, {
-                          query: ex.query,
-                          label: ex.destinationBn,
-                        })
-                      }
-                      className={`group flex w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-colors ${rowHover}`}
-                    >
-                      <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <TrendingUp
-                          className={`h-4 w-4 shrink-0 ${mutedClass}`}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                            <span
-                              dir={ex.isArabic ? 'rtl' : 'auto'}
-                              lang={ex.isArabic ? 'ar' : undefined}
-                              className={
-                                ex.isArabic
-                                  ? 'font-qpc-nastaleeq quran-text text-lg leading-snug'
-                                  : 'text-sm font-medium'
-                              }
-                            >
-                              {ex.query}
-                            </span>
-                            <span className={`text-xs ${mutedClass}`}>
-                              ({ex.methodBn})
-                            </span>
-                          </div>
-                          <div
-                            className={`mt-0.5 truncate text-xs font-medium ${accentTextClass}`}
-                          >
-                            → {ex.destinationBn}
+                  {POPULAR_SEARCH_META.map((meta, idx) => {
+                    const ex = copy.popularSearchExamples[idx];
+                    const queryVal = ex?.query ?? meta.defaultQuery;
+                    const methodVal = ex?.method ?? '';
+                    const destVal = ex?.destination ?? '';
+                    return (
+                      <button
+                        key={meta.id}
+                        type="button"
+                        onClick={() =>
+                          handleNavigate(meta.surahId, meta.ayahNumber, {
+                            query: queryVal,
+                            label: destVal,
+                          })
+                        }
+                        className={`group flex w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-start transition-colors ${rowHover}`}
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <TrendingUp
+                            className={`h-4 w-4 shrink-0 ${mutedClass}`}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                              <span
+                                dir={meta.isArabic ? 'rtl' : 'auto'}
+                                lang={meta.isArabic ? 'ar' : undefined}
+                                className={
+                                  meta.isArabic
+                                    ? 'font-qpc-nastaleeq quran-text text-lg leading-snug'
+                                    : 'text-sm font-medium'
+                                }
+                              >
+                                {queryVal}
+                              </span>
+                              {methodVal && (
+                                <span className={`text-xs ${mutedClass}`}>
+                                  ({methodVal})
+                                </span>
+                              )}
+                            </div>
+                            {destVal && (
+                              <div
+                                className={`mt-0.5 truncate text-xs font-medium ${accentTextClass}`}
+                              >
+                                {destVal}
+                              </div>
+                            )}
                           </div>
                         </div>
-                      </div>
-                      <ArrowUpRight
-                        className={`h-4 w-4 shrink-0 opacity-45 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 ${accentTextClass}`}
-                      />
-                    </button>
-                  ))}
+                        <ArrowUpRight
+                          className={`h-4 w-4 shrink-0 opacity-45 transition-all group-hover:opacity-100 rtl:-scale-x-100 ${accentTextClass}`}
+                        />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -805,7 +804,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
                     <h3
                       className={`font-book-serif text-xs font-semibold sm:text-sm ${mutedClass}`}
                     >
-                      সূরা ({toBengaliDigits(matchingSurahs.length)})
+                      {copy.surahHeading} ({n(matchingSurahs.length)})
                     </h3>
                   </div>
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -816,19 +815,19 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
                           key={surah.id}
                           type="button"
                           onClick={() => handleNavigate(surah.id)}
-                          className={`group flex items-start justify-between gap-2.5 rounded-md border p-3 text-left transition-colors ${borderClass} ${cardHover}`}
+                          className={`group flex items-start justify-between gap-2.5 rounded-md border p-3 text-start transition-colors ${borderClass} ${cardHover}`}
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex items-baseline justify-between gap-2">
                               <div className="flex min-w-0 items-baseline gap-1.5">
-                                <span className="font-book-serif text-xs font-bold sm:text-sm">
-                                  {surah.serialBn}.
+                                <span className="font-book-serif text-xs font-bold tabular-nums sm:text-sm">
+                                  {n(surah.id)}.
                                 </span>
                                 <span className="font-book-serif truncate text-sm font-semibold sm:text-base">
-                                  {surah.name}
+                                  {surahName(surah)}
                                 </span>
                               </div>
-                              {extra?.ar && (
+                              {extra?.ar && lang !== 'ar' && (
                                 <span
                                   dir="rtl"
                                   lang="ar"
@@ -842,7 +841,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
                               className={`mt-1 flex items-center gap-1.5 truncate text-xs ${mutedClass}`}
                             >
                               <span className="truncate">
-                                {surah.nameMeaning}
+                                {surahMeaning(surah)}
                               </span>
                               <span aria-hidden="true">·</span>
                               <RevelationIcon
@@ -851,12 +850,12 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
                                 className="h-3 w-3 shrink-0"
                               />
                               <span className="shrink-0">
-                                {surah.ayahCountBn} আয়াত
+                                {copy.ayahsCountLabel(surah.ayahCount)}
                               </span>
                             </div>
                           </div>
                           <ArrowRight
-                            className={`mt-1 h-4 w-4 shrink-0 opacity-40 transition-all group-hover:translate-x-0.5 group-hover:opacity-100 ${mutedClass}`}
+                            className={`mt-1 h-4 w-4 shrink-0 opacity-40 transition-all group-hover:opacity-100 rtl:rotate-180 ${mutedClass}`}
                           />
                         </button>
                       );
@@ -874,12 +873,11 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
                 >
                   <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="font-book-serif text-sm font-semibold sm:text-base">
-                      আয়াতে অনুসন্ধান ফলাফল (
-                      {toBengaliDigits(ayahMatches.length)})
+                      {copy.ayahResultsHeading(ayahMatches.length)}
                     </h3>
                     {ayahMatches.length >= 50 && (
                       <span className={`text-xs ${mutedClass}`}>
-                        প্রথম ৫০টি ফলাফল দেখানো হচ্ছে
+                        {copy.showingTopResults(50)}
                       </span>
                     )}
                   </div>
@@ -909,24 +907,24 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
                           onClick={() =>
                             handleNavigate(match.suraId, match.ayah)
                           }
-                          className={`group block w-full rounded-md border p-3.5 text-left transition-colors sm:p-4 ${borderClass} ${cardHover}`}
+                          className={`group block w-full rounded-md border p-3.5 text-start transition-colors sm:p-4 ${borderClass} ${cardHover}`}
                         >
                           <div
                             className={`flex items-center justify-between gap-3 border-b pb-2 ${borderClass}`}
                           >
                             <div className="font-book-serif flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold sm:text-sm">
                               <span className={accentTextClass}>
-                                {match.surahSerialBn}. {match.surahName}
+                                {n(match.suraId)}. {surahName(match.suraId, match.surahName)}
                               </span>
                               <span className={mutedClass} aria-hidden="true">
                                 ·
                               </span>
                               <span className={mutedClass}>
-                                আয়াত {match.displayNumber}
+                                {copy.bookmarkedAyahPrefix(n(match.ayah))}
                               </span>
                             </div>
                             <ArrowRight
-                              className={`h-4 w-4 shrink-0 opacity-50 transition-all group-hover:translate-x-0.5 group-hover:opacity-100 ${mutedClass}`}
+                              className={`h-4 w-4 shrink-0 opacity-50 transition-all group-hover:opacity-100 rtl:rotate-180 ${mutedClass}`}
                             />
                           </div>
 
@@ -998,9 +996,10 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
               {!hasSurahMatches && !hasAyahMatches && (
                 <div className={`py-8 text-center ${mutedClass}`}>
                   <p className="font-book-serif text-xs sm:text-sm">
-                    {trimmedQuery.length === 1
-                      ? 'আয়াত খুঁজতে অন্তত ২টি অক্ষর লিখুন।'
-                      : 'কোনো সূরা বা আয়াত পাওয়া যায়নি।'}
+                    {copy.noSearchResults(trimmedQuery)}
+                  </p>
+                  <p className="mt-1.5 text-xs opacity-80">
+                    {copy.searchEmptyStateHint}
                   </p>
                 </div>
               )}

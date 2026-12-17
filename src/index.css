@@ -4,9 +4,10 @@
 @font-face {
   font-family: 'qpc-nastaleeq';
   src: url('/fonts/KFGQPCNastaleeq-Regular.ttf?v=3') format('truetype');
-  font-weight: normal;
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
+  unicode-range: U+0020, U+0030-0039, U+0600-0601, U+0621-063A, U+0640-0658, U+065C, U+065E, U+0660-0669, U+066E, U+0670-0671, U+06D4, U+06D6-06DE, U+06E0-06E3, U+06E5-06E9, U+06EC, U+200C-200F, U+FD30-FD35, U+FD50-FD8E, U+FD92-FDC7, U+FDF0-FDF5;
 }
 
 @font-face {
@@ -15,15 +16,18 @@
   font-weight: normal;
   font-style: normal;
   font-display: swap;
+  unicode-range: U+0020, U+0028-0029, U+0030-0039, U+005B, U+005D, U+00A0, U+0600-0602, U+0620-0621, U+0623-063A, U+063F-0657, U+065E-0669, U+066E-0671, U+06D6-06ED, U+200C-200F, U+25CC, U+FC00-FD1D, U+FD50-FD7D;
 }
 
 @layer base {
   :root {
     --font-serif-bn: "Noto Serif Bengali", Georgia, serif;
     --font-serif-en: "Noto Serif", Georgia, Cambria, "Times New Roman", serif;
+    --font-serif-zh: "Noto Serif SC", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
     --font-sans-bn: "Hind Siliguri", system-ui, -apple-system, sans-serif;
     --font-arabic: "Amiri", "Traditional Arabic", "Noto Naskh Arabic", "Geeza Pro", serif;
-    --font-qpc-nastaleeq: "qpc-nastaleeq", "Amiri", "Traditional Arabic", serif;
+    --font-qpc-nastaleeq: "qpc-nastaleeq", "Amiri", "Noto Serif", "Traditional Arabic", serif;
+    --font-arabic-ui: "qpc-nastaleeq", "Amiri", "Noto Serif", "Traditional Arabic", "Noto Naskh Arabic", serif;
     --font-madina-mushaf: "madina-mushaf", "Amiri", "Traditional Arabic", serif;
     --font-quran-active: var(--font-qpc-nastaleeq);
     --scrollbar-track: #EDE4D2;
@@ -122,6 +126,10 @@ html::-webkit-scrollbar-corner {
   font-family: var(--font-serif-en);
 }
 
+.font-chinese-serif {
+  font-family: var(--font-serif-zh);
+}
+
 .font-ui-sans {
   font-family: var(--font-sans-bn);
 }
@@ -130,7 +138,14 @@ html::-webkit-scrollbar-corner {
   font-family: var(--font-arabic);
 }
 
-.font-qpc-nastaleeq,
+.font-qpc-nastaleeq {
+  font-family: var(--font-qpc-nastaleeq);
+}
+
+.font-arabic-ui {
+  font-family: var(--font-arabic-ui);
+}
+
 .quran-text {
   font-family: var(--font-quran-active);
 }

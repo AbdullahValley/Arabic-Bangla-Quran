@@ -1,5 +1,13 @@
-import type { MergedSurah } from '../types/quran';
-import { matchesSurahQuery, toBengaliDigits, toEnglishDigits } from './quranMerge';
+import type { MergedSurah, TafsirLanguage } from '../types/quran';
+import {
+  formatDigitsByLang,
+  matchesSurahQuery,
+  toArabicDigits,
+  toBengaliDigits,
+  toChineseDigits,
+  toEnglishDigits,
+} from './quranMerge';
+import { getLocalizedSurahName } from './surahMeanings';
 
 export interface JuzInfo {
   juzNumber: number;
@@ -12,6 +20,82 @@ export interface JuzInfo {
   startPage: number;
   endPage: number;
   surahIds: number[];
+}
+
+export const JUZ_NAMES_EN: Record<number, string> = {
+  1: 'Alif-Lam-Mim',
+  2: 'Sayaqul',
+  3: 'Tilka ar-Rusul',
+  4: 'Lan Tanalu',
+  5: 'Wal-Muhsanat',
+  6: 'La Yuhibbullah',
+  7: 'Wa Idha Sami‘u',
+  8: 'Wa Law Annana',
+  9: 'Qala al-Mala’u',
+  10: 'Wa‘lamu',
+  11: 'Ya‘tadhirun',
+  12: 'Wa Ma Min Dabbah',
+  13: 'Wa Ma Ubarri’u',
+  14: 'Rubama',
+  15: 'Subhana al-Ladhi',
+  16: 'Qala Alam',
+  17: 'Iqtaraba lin-Nas',
+  18: 'Qad Aflaha',
+  19: 'Wa Qala al-Ladhina',
+  20: 'Amman Khalaqa',
+  21: 'Utlu Ma Uhiya',
+  22: 'Wa Man Yaqnut',
+  23: 'Wa Ma Liya',
+  24: 'Faman Azlamu',
+  25: 'Ilayhi Yuraddu',
+  26: 'Ha-Mim',
+  27: 'Qala Fama Khatbukum',
+  28: 'Qad Sami‘allahu',
+  29: 'Tabaraka al-Ladhi',
+  30: '‘Amma',
+};
+
+export const JUZ_NAMES_ZH: Record<number, string> = {
+  1: '艾利夫·拉姆·米姆',
+  2: '赛叶古鲁',
+  3: '梯勒凯·鲁苏卢',
+  4: '兰·台纳鲁',
+  5: '瓦勒·穆哈赛纳图',
+  6: '拉·尤希布拉胡',
+  7: '瓦·伊扎·赛米乌',
+  8: '瓦·劳·安奈纳',
+  9: '嘎来勒·麦莱乌',
+  10: '瓦阿莱穆',
+  11: '叶阿泰济鲁乃',
+  12: '瓦·马·敏·达白廷',
+  13: '瓦·马·乌白勒里乌',
+  14: '鲁白马',
+  15: '苏卜哈奈勒莱齐',
+  16: '嘎来·艾莱姆',
+  17: '伊格泰赖白·林纳斯',
+  18: '嘎德·艾弗莱哈',
+  19: '瓦·嘎来勒莱齐乃',
+  20: '安曼·海莱嘎',
+  21: '乌特鲁·马·乌希叶',
+  22: '瓦·曼·叶格努特',
+  23: '瓦·马·里叶',
+  24: '法曼·艾兹莱穆',
+  25: '伊莱希·尤勒杜',
+  26: '哈·米姆',
+  27: '嘎来·法马·海特布库姆',
+  28: '嘎德·赛米阿拉胡',
+  29: '台巴赖凯勒莱齐',
+  30: '安麦',
+};
+
+export function getJuzDisplayName(
+  juz: Pick<JuzInfo, 'juzNumber' | 'nameBn' | 'nameAr'>,
+  lang: TafsirLanguage
+): string {
+  if (lang === 'ar') return juz.nameAr;
+  if (lang === 'en') return JUZ_NAMES_EN[juz.juzNumber] ?? juz.nameBn;
+  if (lang === 'zh') return JUZ_NAMES_ZH[juz.juzNumber] ?? juz.nameBn;
+  return juz.nameBn;
 }
 
 export interface MushafPageInfo {
@@ -692,14 +776,25 @@ export function formatVerseRangeLabel(
   startSurah: number,
   startAyah: number,
   endSurah: number,
-  endAyah: number
+  endAyah: number,
+  lang: TafsirLanguage = 'bn'
 ): string {
   const s1 = surahsById.get(startSurah);
   const s2 = surahsById.get(endSurah);
-  const name1 = s1 ? s1.name : `সূরা ${toBengaliDigits(startSurah)}`;
-  const name2 = s2 ? s2.name : `সূরা ${toBengaliDigits(endSurah)}`;
-  const a1 = toBengaliDigits(startAyah);
-  const a2 = toBengaliDigits(endAyah);
+  const fallbackWord =
+    lang === 'en' ? 'Surah' : lang === 'ar' ? 'سورة' : lang === 'zh' ? '第' : 'সূরা';
+  const name1 = s1
+    ? getLocalizedSurahName(s1, lang)
+    : lang === 'zh'
+      ? `第${formatDigitsByLang(startSurah, lang)}章`
+      : `${fallbackWord} ${formatDigitsByLang(startSurah, lang)}`;
+  const name2 = s2
+    ? getLocalizedSurahName(s2, lang)
+    : lang === 'zh'
+      ? `第${formatDigitsByLang(endSurah, lang)}章`
+      : `${fallbackWord} ${formatDigitsByLang(endSurah, lang)}`;
+  const a1 = formatDigitsByLang(startAyah, lang);
+  const a2 = formatDigitsByLang(endAyah, lang);
   if (startSurah === endSurah) {
     return `${name1} ${a1}–${a2}`;
   }
@@ -717,8 +812,17 @@ export function matchesJuzQuery(
   const qEnDigits = toEnglishDigits(qNfc).replace(/[^\d]/g, '');
   if (qEnDigits && String(juz.juzNumber) === qEnDigits) return true;
   if (`পারা ${toBengaliDigits(juz.juzNumber)}`.includes(qNfc)) return true;
+  if (`জুয ${toBengaliDigits(juz.juzNumber)}`.includes(qNfc)) return true;
   if (`juz ${juz.juzNumber}`.includes(qNfc)) return true;
-  if (juz.nameBn.toLowerCase().includes(qNfc) || juz.nameAr.includes(qRaw)) {
+  if (`الجزء ${toArabicDigits(juz.juzNumber)}`.includes(qRaw) || `جزء ${toArabicDigits(juz.juzNumber)}`.includes(qRaw)) {
+    return true;
+  }
+  if (`第${toChineseDigits(juz.juzNumber)}卷`.includes(qRaw) || `${toChineseDigits(juz.juzNumber)}卷`.includes(qRaw)) {
+    return true;
+  }
+  const nameEn = (JUZ_NAMES_EN[juz.juzNumber] ?? '').toLowerCase();
+  const nameZh = JUZ_NAMES_ZH[juz.juzNumber] ?? '';
+  if (juz.nameBn.toLowerCase().includes(qNfc) || nameEn.includes(qNfc) || juz.nameAr.includes(qRaw) || nameZh.includes(qRaw)) {
     return true;
   }
   for (const sId of juz.surahIds) {
@@ -741,6 +845,10 @@ export function matchesPageQuery(
   if (qEnDigits && String(page.pageNumber).startsWith(qEnDigits)) return true;
   if (`পৃষ্ঠা ${toBengaliDigits(page.pageNumber)}`.includes(qNfc)) return true;
   if (`page ${page.pageNumber}`.includes(qNfc)) return true;
+  if (`صفحة ${toArabicDigits(page.pageNumber)}`.includes(qRaw)) return true;
+  if (`第${toChineseDigits(page.pageNumber)}页`.includes(qRaw) || `${toChineseDigits(page.pageNumber)}页`.includes(qRaw)) {
+    return true;
+  }
   for (let sId = page.startSurah; sId <= page.endSurah; sId++) {
     const s = surahsById.get(sId);
     if (s && matchesSurahQuery(s, qRaw)) return true;

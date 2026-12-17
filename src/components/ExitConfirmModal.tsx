@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { BookOpen, Heart, LogOut, X } from 'lucide-react';
+import { useAppLanguage } from '../contexts/AppLanguageContext';
 import type { ThemeMode } from '../types/quran';
 
 interface ExitConfirmModalProps {
@@ -15,6 +16,8 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
   onStay,
   onConfirmExit,
 }) => {
+  const { lang, uiFontClass, copy } = useAppLanguage();
+
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -28,6 +31,43 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
   }, [open, onStay]);
 
   if (!open) return null;
+
+  const modalCopy =
+    lang === 'en'
+      ? {
+          heading: 'Leaving the companionship of the Quran now?',
+          sub: 'These peaceful moments of reflecting on the Quran will pause right here.',
+          boxTitle: 'Do not let the peace of your heart fade!',
+          boxBody:
+            'May every moment be illuminated by the light of the Quran. Whenever your heart seeks tranquility, these pages will remain open for you.',
+          boxDua: 'May Allah make your life easy and full of blessings.',
+        }
+      : lang === 'ar'
+        ? {
+            heading: 'هل تغادر رحاب القرآن الكريم الآن؟',
+            sub: 'ستتوقف هذه اللحظات الهادئة في تدبّر آيات الله هنا.',
+            boxTitle: 'لا تدع طمأنينة قلبك تتوقف!',
+            boxBody:
+              'لتستنِر كل لحظاتك بنور القرآن الكريم. ومتى ما التمس قلبك السكينة، ستبقى هذه الصفحات مفتوحةً لك دائماً.',
+            boxDua: 'يسّر الله أمرك وبارك في حياتك.',
+          }
+        : lang === 'zh'
+          ? {
+              heading: '现在要离开《古兰经》的相伴吗？',
+              sub: '沉思与诵读古兰经的宁静时刻将在此暂停。',
+              boxTitle: '愿您心中的宁静永不止息！',
+              boxBody:
+                '愿您生命的每一刻都沐浴在《古兰经》的光辉之中。每当心灵寻求安宁时，这些书页都将为您敞开。',
+              boxDua: '祈求真主使您的生活顺遂并充满吉庆。',
+            }
+          : {
+            heading: 'কালামুল্লাহর সান্নিধ্য থেকে এখনই বিদায় নিচ্ছেন ?',
+            sub: 'কুরআন নিয়ে গভীর ভাবনার এই প্রশান্ত মুহূর্তগুলো এখানেই থেমে যাবে।',
+            boxTitle: 'আপনার হৃদয়ের প্রশান্তি থেমে না যাক!',
+            boxBody:
+              'কুরআনের আলোয় সিক্ত হোক আপনার প্রতিটি ক্ষণ। যখনই মন শান্তি খুঁজবে, জেনে রাখবেন - এই পাতাগুলো আপনার জন্যই খুলে রাখা থাকবে।',
+            boxDua: 'আল্লাহ আপনার জীবন সহজ ও বরকতময় করুন - এই দোয়া রইল।',
+          };
 
   const surface =
     theme === 'paper'
@@ -75,7 +115,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
       }}
     >
       <div
-        className={`font-book-serif flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border shadow-2xl transition-all sm:rounded-2xl ${surface}`}
+        className={`${uiFontClass} flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border shadow-2xl transition-all sm:rounded-2xl ${surface}`}
       >
         {/* Top Bar */}
         <div
@@ -92,14 +132,14 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
               <BookOpen className="h-4 w-4" />
             </span>
             <span className="text-sm font-bold sm:text-base">
-              তাদাব্বুর কুরআনুল কারীম
+              {copy.brandFull}
             </span>
           </div>
 
           <button
             type="button"
             onClick={onStay}
-            aria-label="বন্ধ করুন"
+            aria-label={copy.closeLabel}
             className={`rounded-full p-1.5 transition-colors hover:bg-black/5 dark:hover:bg-white/10 ${muted}`}
           >
             <X className="h-4 w-4" />
@@ -112,11 +152,11 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
             id="exit-confirm-modal-title"
             className="text-lg font-bold leading-snug sm:text-xl"
           >
-            কালামুল্লাহর সান্নিধ্য থেকে এখনই বিদায় নিচ্ছেন ?
+            {modalCopy.heading}
           </h2>
 
           <p className={`mt-2 text-xs leading-relaxed sm:text-sm ${muted}`}>
-            কুরআন নিয়ে গভীর ভাবনার এই প্রশান্ত মুহূর্তগুলো এখানেই থেমে যাবে।
+            {modalCopy.sub}
           </p>
 
           {/* Highlighted Emotional Message */}
@@ -124,7 +164,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
             className={`mt-4 rounded-xl border px-4 py-3.5 text-center shadow-sm ${highlightBox}`}
           >
             <div className="flex items-center justify-center gap-1.5 text-sm font-bold tracking-wide sm:text-base">
-              <span>আপনার হৃদয়ের প্রশান্তি থেমে না যাক!</span>
+              <span>{modalCopy.boxTitle}</span>
               <Heart
                 className={`h-4 w-4 shrink-0 ${
                   theme === 'dark' ? 'text-rose-400' : 'text-rose-600'
@@ -133,10 +173,10 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
               />
             </div>
             <p className="mt-2 text-xs font-medium leading-relaxed sm:text-sm">
-              কুরআনের আলোয় সিক্ত হোক আপনার প্রতিটি ক্ষণ। যখনই মন শান্তি খুঁজবে, জেনে রাখবেন - এই পাতাগুলো আপনার জন্যই খুলে রাখা থাকবে।
+              {modalCopy.boxBody}
             </p>
             <p className={`mt-1.5 text-[11px] sm:text-xs ${muted}`}>
-              আল্লাহ আপনার জীবন সহজ ও বরকতময় করুন - এই দোয়া রইল।
+              {modalCopy.boxDua}
             </p>
           </div>
         </div>
@@ -150,8 +190,8 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
             onClick={onConfirmExit}
             className={`inline-flex w-full items-center justify-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors sm:w-auto sm:text-sm ${secondaryBtn}`}
           >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>বিদায় নিন</span>
+            <LogOut className="h-3.5 w-3.5 rtl:rotate-180" />
+            <span>{copy.exitConfirmBtn}</span>
           </button>
 
           <button
@@ -164,7 +204,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            <span>আরও কিছুক্ষণ থাকুন</span>
+            <span>{copy.exitStayBtn}</span>
           </button>
         </div>
       </div>

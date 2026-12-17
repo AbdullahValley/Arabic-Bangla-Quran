@@ -47,7 +47,9 @@ import {
   saveLastReadAyahs,
   upsertLastReadAyah,
 } from './utils/mobileReadingLists';
+import { AppLanguageProvider } from './contexts/AppLanguageContext';
 import { markPdfCouponUsed } from './utils/pdfCoupons';
+import { getAppCopy, getAudioErrorNotice } from './utils/i18n';
 import { loadDefaultMergedQuran } from './utils/quranMerge';
 
 interface GrammarDeepLink {
@@ -228,7 +230,7 @@ export default function App() {
         if (Array.isArray(parsed)) {
           return parsed.filter(
             (x): x is TranslationLanguage =>
-              x === 'bn' || x === 'en' || x === 'ar'
+              x === 'bn' || x === 'en' || x === 'ar' || x === 'zh'
           );
         }
       }
@@ -236,7 +238,12 @@ export default function App() {
       // Ignore malformed stored JSON
     }
     const legacyMode = readStorageItem(STORAGE_TRANSLATION_MODE_LEGACY);
-    if (legacyMode === 'bn' || legacyMode === 'en' || legacyMode === 'ar') {
+    if (
+      legacyMode === 'bn' ||
+      legacyMode === 'en' ||
+      legacyMode === 'ar' ||
+      legacyMode === 'zh'
+    ) {
       return [legacyMode];
     }
     if (legacyMode === 'none') {
@@ -257,7 +264,7 @@ export default function App() {
         if (Array.isArray(parsed)) {
           const valid = parsed.filter(
             (x): x is TranslationLanguage =>
-              x === 'bn' || x === 'en' || x === 'ar'
+              x === 'bn' || x === 'en' || x === 'ar' || x === 'zh'
           );
           const unique = Array.from(new Set(valid));
           for (const def of DEFAULT_TRANSLATION_ORDER) {
@@ -306,11 +313,16 @@ export default function App() {
 
   const [tafsirLanguage, setTafsirLanguage] = useState<TafsirLanguage>(() => {
     const saved = readStorageItem(STORAGE_TAFSIR_LANG);
-    if (saved === 'ar' || saved === 'en' || saved === 'bn') {
+    if (saved === 'ar' || saved === 'en' || saved === 'bn' || saved === 'zh') {
       return saved;
     }
     return 'bn';
   });
+  const copy = useMemo(() => getAppCopy(tafsirLanguage), [tafsirLanguage]);
+  const copyRef = useRef(copy);
+  copyRef.current = copy;
+  const tafsirLanguageRef = useRef(tafsirLanguage);
+  tafsirLanguageRef.current = tafsirLanguage;
 
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => {
     try {
@@ -345,7 +357,7 @@ export default function App() {
       setError(
         err instanceof Error
           ? err.message
-          : 'কুরআনের তথ্য লোড করা যায়নি।'
+          : copyRef.current.loadingQuranFallbackError
       );
     } finally {
       setLoading(false);
@@ -486,6 +498,9 @@ export default function App() {
 
   useEffect(() => {
     writeStorageItem(STORAGE_TAFSIR_LANG, tafsirLanguage);
+    const root = document.documentElement;
+    root.lang = tafsirLanguage;
+    root.dir = tafsirLanguage === 'ar' ? 'rtl' : 'ltr';
   }, [tafsirLanguage]);
 
   useEffect(() => {
@@ -711,8 +726,8 @@ export default function App() {
     surahs,
     currentSurahId,
     onNavigateForAudio: handleNavigateForAudio,
-    onErrorNotice: (msg) => {
-      setNotice(msg);
+    onErrorNotice: (code) => {
+      setNotice(getAudioErrorNotice(code, tafsirLanguageRef.current));
       setTimeout(() => setNotice(null), 4000);
     },
   });
@@ -777,14 +792,14 @@ export default function App() {
   const autoScroll = useAutoScroll({
     pausedByOverlay: autoScrollPausedByOverlay,
     onReachEnd: () => {
-      setNotice('পৃষ্ঠার শেষ প্রান্তে পৌঁছে গেছে।');
+      setNotice(copyRef.current.reachedEndNotice);
       setTimeout(() => setNotice(null), 2500);
     },
   });
 
   useModalBackHandler(autoScroll.isOpen, autoScroll.closeAutoScroll, false);
 
-  // Keyboard Left/Right Arrow navigation between Surahs
+  // Keyboard Left/Right Arrow navigation between Surahs (direction-aware for RTL)
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -797,9 +812,12 @@ export default function App() {
       ) {
         return;
       }
-      if (e.key === 'ArrowRight' && currentSurahId < surahs.length) {
+      const isRtl = tafsirLanguageRef.current === 'ar';
+      const nextKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
+      const prevKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
+      if (e.key === nextKey && currentSurahId < surahs.length) {
         handleSelectSurah(currentSurahId + 1);
-      } else if (e.key === 'ArrowLeft' && currentSurahId > 1) {
+      } else if (e.key === prevKey && currentSurahId > 1) {
         handleSelectSurah(currentSurahId - 1);
       }
     }
@@ -820,13 +838,13 @@ export default function App() {
           (b) => b.suraId === surah.id && b.ayah === ayahNumber
         );
         if (exists) {
-          setNotice('আয়াতটি সংরক্ষিত তালিকা থেকে সরানো হয়েছে।');
+          setNotice(copyRef.current.bookmarkRemovedNotice);
           setTimeout(() => setNotice(null), 2500);
           return prev.filter(
             (b) => !(b.suraId === surah.id && b.ayah === ayahNumber)
           );
         }
-        setNotice('আয়াতটি সংরক্ষিত তালিকায় যুক্ত হয়েছে — "সংরক্ষিত" বাটনে দেখুন।');
+        setNotice(copyRef.current.bookmarkAddedNotice);
         setTimeout(() => setNotice(null), 3000);
         return [
           {
@@ -841,7 +859,7 @@ export default function App() {
         ];
       });
     },
-    []
+    [recordLastReadAyah]
   );
 
   const handleRemoveBookmark = useCallback((suraId: number, ayah: number) => {
@@ -869,8 +887,22 @@ export default function App() {
     !exitConfirmOpen &&
     !grammarTarget;
 
+  const uiFontClass =
+    tafsirLanguage === 'en'
+      ? 'font-sans'
+      : tafsirLanguage === 'ar'
+        ? 'font-arabic-ui'
+        : tafsirLanguage === 'zh'
+          ? 'font-chinese-serif'
+          : '';
+
   return (
-    <div className={`min-h-screen transition-colors ${deskClass}`}>
+    <AppLanguageProvider language={tafsirLanguage}>
+      <div
+        dir={tafsirLanguage === 'ar' ? 'rtl' : 'ltr'}
+        lang={tafsirLanguage}
+        className={`min-h-screen transition-colors ${deskClass} ${uiFontClass}`}
+      >
       <TopBar
         surahs={surahs}
         onSelectSurah={handleSelectSurah}
@@ -932,9 +964,9 @@ export default function App() {
             setJumpToTopVisible(false);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          title="উপরে ফিরে যান"
-          aria-label="উপরে ফিরে যান"
-          className={`no-print fixed right-4 z-30 h-11 w-11 items-center justify-center rounded-full border shadow-lg backdrop-blur-md transition-[opacity,transform] duration-200 ${
+          title={copy.jumpToTopAria}
+          aria-label={copy.jumpToTopAria}
+          className={`no-print fixed end-4 z-30 h-11 w-11 items-center justify-center rounded-full border shadow-lg backdrop-blur-md transition-[opacity,transform] duration-200 ${
             sidebarOpen ? 'hidden lg:inline-flex' : 'inline-flex'
           } ${
             audio.isMiniPlayerVisible
@@ -959,7 +991,7 @@ export default function App() {
       {notice && (
         <div
           role="status"
-          className={`no-print fixed right-4 z-50 rounded-md border px-4 py-2.5 text-xs font-medium shadow-lg sm:text-sm ${
+          className={`no-print fixed end-4 z-50 rounded-md border px-4 py-2.5 text-xs font-medium shadow-lg sm:text-sm ${
             audio.isMiniPlayerVisible
               ? headerVisible || mobileSettingsOpen || audioModalOpen || autoScroll.isOpen
                 ? 'bottom-36 sm:bottom-20'
@@ -1004,7 +1036,7 @@ export default function App() {
           {loading ? (
             <div className="mx-auto max-w-2xl py-24 text-center">
               <p className="font-book-serif text-lg font-medium">
-                কুরআনুল কারীমের সূরা ও আয়াতসমূহ সাজানো হচ্ছে...
+                {copy.loadingQuranText}
               </p>
             </div>
           ) : error ? (
@@ -1017,7 +1049,7 @@ export default function App() {
                 onClick={() => void loadDefaultData()}
                 className="mt-4 rounded-md bg-[#14532D] px-4 py-2 text-sm font-medium text-white"
               >
-                আবার চেষ্টা করুন
+                {copy.retryBtn}
               </button>
             </div>
           ) : activeView === 'index' ? (
@@ -1071,7 +1103,7 @@ export default function App() {
                 setActiveView('index');
               }}
               onEnableArabic={() => setShowArabic(true)}
-              onEnableTranslation={() => setSelectedTranslations(['bn'])}
+              onEnableTranslation={() => setSelectedTranslations([tafsirLanguage])}
               grammarTarget={grammarTarget}
               onSelectGrammarTarget={setGrammarTarget}
               onCloseGrammarTarget={handleCloseGrammarTarget}
@@ -1276,6 +1308,7 @@ export default function App() {
         onStay={handleStayInApp}
         onConfirmExit={handleConfirmExit}
       />
-    </div>
+      </div>
+    </AppLanguageProvider>
   );
 }

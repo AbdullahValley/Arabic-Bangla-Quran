@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAppLanguage } from '../contexts/AppLanguageContext';
 import type { ThemeMode } from '../types/quran';
 
 interface AyahPlayButtonProps {
@@ -25,6 +26,7 @@ export const AyahPlayButton: React.FC<AyahPlayButtonProps> = ({
   onClick,
   ariaLabel,
 }) => {
+  const { copy } = useAppLanguage();
   const dim = size === 'sm' ? 30 : 40;
   const innerDim = size === 'sm' ? 21 : 29;
   const iconSize = size === 'sm' ? 10 : 13;
@@ -52,13 +54,15 @@ export const AyahPlayButton: React.FC<AyahPlayButtonProps> = ({
   const clamped = Math.min(1, Math.max(0, progress));
   const showSpinner = isActive && isBuffering && clamped < 0.02;
   const dashOffset = RING_CIRCUMFERENCE * (1 - clamped);
+  const resolvedAriaLabel =
+    ariaLabel || (isPlaying ? copy.pauseAyahLabel : copy.playAyahLabel);
 
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={ariaLabel || (isPlaying ? 'বিরতি দিন' : 'তিলাওয়াত শুনুন')}
-      title={ariaLabel || (isPlaying ? 'বিরতি দিন' : 'তিলাওয়াত শুনুন')}
+      aria-label={resolvedAriaLabel}
+      title={resolvedAriaLabel}
       style={{ width: dim, height: dim }}
       className={`no-print relative inline-flex shrink-0 items-center justify-center rounded-full transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F6B3B] ${
         isActive ? '' : `border ${idleBg}`

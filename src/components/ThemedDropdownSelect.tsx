@@ -214,7 +214,7 @@ export const ThemedDropdownSelect: React.FC<ThemedDropdownSelectProps> = ({
         aria-haspopup="listbox"
         aria-expanded={menuOpen}
         onClick={() => setMenuOpen((prev) => !prev)}
-        className={`font-book-serif flex cursor-pointer items-center justify-between gap-1.5 rounded-md border text-left outline-none transition-colors ${activeRingClass} ${buttonClassName}`}
+        className={`font-book-serif flex cursor-pointer items-center justify-between gap-1.5 rounded-md border text-start outline-none transition-colors ${activeRingClass} ${buttonClassName}`}
       >
         <span className="truncate">
           {displayLabel ?? selectedOption?.label ?? ''}
@@ -257,7 +257,7 @@ export const ThemedDropdownSelect: React.FC<ThemedDropdownSelectProps> = ({
                       onChange(opt.value);
                       setMenuOpen(false);
                     }}
-                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors sm:text-[13px] ${
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-xs transition-colors sm:text-[13px] ${
                       isSelected ? itemActiveClass : itemHoverClass
                     }`}
                   >

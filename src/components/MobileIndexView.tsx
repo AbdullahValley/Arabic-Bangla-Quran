@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useAppLanguage } from '../contexts/AppLanguageContext';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import type {
   ActiveView,
@@ -28,6 +29,7 @@ import {
 import {
   buildSurahsByIdMap,
   formatVerseRangeLabel,
+  getJuzDisplayName,
   getPageAndJuzForVerse,
   matchesJuzQuery,
   matchesPageQuery,
@@ -40,7 +42,6 @@ import {
 import {
   getSurahExtraInfo,
   resolveAyahTargetNumber,
-  toBengaliDigits,
 } from '../utils/quranMerge';
 import { RevelationIcon } from './RevelationIcon';
 import { parseAyahInputNumber, SurahAyahJumpBar } from './SurahAyahJumpBar';
@@ -89,6 +90,8 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
   bottomNavVisible,
   openedByBack = false,
 }) => {
+  const { lang, copy, n, surahName, surahMeaning, revelationLabel } =
+    useAppLanguage();
   const [isMobileViewport, setIsMobileViewport] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
   );
@@ -443,7 +446,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
         item.ayahNumber === editAyahNum
     );
     if (duplicateIdx !== -1) {
-      setEditorNotice('এই আয়াতটি ইতিমধ্যে তালিকায় রয়েছে।');
+      setEditorNotice(copy.duplicateFavoriteError);
       return;
     }
     const next = [...favoriteAyahs];
@@ -466,14 +469,14 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
 
   const handleAddFavorite = () => {
     if (favoriteAyahs.length >= MAX_FAVORITE_AYAHS) {
-      setEditorNotice('সর্বোচ্চ ১০টি প্রিয় আয়াত রাখা যাবে।');
+      setEditorNotice(copy.maxFavoritesLimitError(MAX_FAVORITE_AYAHS));
       return;
     }
     const exists = favoriteAyahs.some(
       (item) => item.surahId === addSurahId && item.ayahNumber === addAyahNum
     );
     if (exists) {
-      setEditorNotice('এই আয়াতটি ইতিমধ্যে তালিকায় রয়েছে।');
+      setEditorNotice(copy.duplicateFavoriteError);
       return;
     }
     onUpdateFavoriteAyahs([
@@ -505,7 +508,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
           <div className={`border-b px-3 py-2 ${borderClass}`}>
             <div className="mb-1 flex items-center justify-between gap-2">
               <h2 className={`font-book-serif text-[11px] font-semibold ${mutedClass}`}>
-                আমার সর্বশেষ পঠিত
+                {copy.lastReadHeading}
               </h2>
             </div>
             <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
@@ -513,7 +516,8 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                 const label = formatSurahAyahLabel(
                   surahs,
                   item.surahId,
-                  item.ayahNumber
+                  item.ayahNumber,
+                  lang
                 );
                 return (
                   <button
@@ -537,10 +541,10 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
             <div className="mb-1 flex items-center justify-between gap-2">
               <div className="flex items-baseline gap-1">
                 <h2 className={`font-book-serif text-[11px] font-semibold ${mutedClass}`}>
-                  আমার প্রিয় আয়াত
+                  {copy.favoriteAyahsHeading}
                 </h2>
                 <span className={`font-book-serif text-[11px] tabular-nums ${mutedClass}`}>
-                  ({toBengaliDigits(favoriteAyahs.length)}/{toBengaliDigits(MAX_FAVORITE_AYAHS)})
+                  ({n(favoriteAyahs.length)}/{n(MAX_FAVORITE_AYAHS)})
                 </span>
               </div>
               <button
@@ -553,7 +557,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                 className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold transition-colors ${accentTextClass}`}
               >
                 <Edit2 className="h-3 w-3" />
-                <span>পরিবর্তন</span>
+                <span>{copy.manageLabel}</span>
               </button>
             </div>
 
@@ -563,16 +567,17 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                 onClick={() => setManageOpen(true)}
                 className={`w-full rounded-md border border-dashed py-1.5 text-center text-[11px] ${borderClass} ${mutedClass}`}
               >
-                + প্রিয় আয়াত যোগ করুন
+                + {copy.addFavoriteLabel}
               </button>
             ) : (
-              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+              <div dir="ltr" className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
                 {favoriteAyahs.map((item, idx) => {
                   const isDragging = stripDraggingIdx === idx;
                   const label = formatSurahAyahLabel(
                     surahs,
                     item.surahId,
-                    item.ayahNumber
+                    item.ayahNumber,
+                    lang
                   );
                   return (
                     <div
@@ -590,8 +595,8 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                     >
                       <span
                         role="button"
-                        aria-label={`${label} টেনে ক্রম পরিবর্তন করুন`}
-                        title="টেনে আগে-পরে সাজান"
+                        aria-label={copy.reorderDragAria(label)}
+                        title={copy.favoriteStripHint}
                         onPointerDown={(e) => startStripDrag(e, idx)}
                         className={`flex touch-none items-center justify-center py-1 pl-1.5 pr-0.5 opacity-50 ${
                           isDragging ? 'cursor-grabbing opacity-100' : 'cursor-grab'
@@ -633,7 +638,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                     : mutedClass
                 }`}
               >
-                সূচিপত্র ({toBengaliDigits(surahs.length)})
+                {copy.indexTab(surahs.length)}
               </button>
 
               <button
@@ -647,14 +652,23 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                     : mutedClass
                 }`}
               >
-                সংরক্ষিত ({toBengaliDigits(bookmarks.length)})
+                {copy.savedTab(bookmarks.length)}
               </button>
             </div>
 
             {activeTab === 'surahs' && browseMode === 'surah' && (
               <div className="flex items-center gap-0.5 text-[11px]">
                 {(['all', 'মাক্কী', 'মাদানী'] as const).map((type) => {
-                  const label = type === 'all' ? 'সব' : type;
+                  const label =
+                    type === 'all'
+                      ? lang === 'en'
+                        ? 'All'
+                        : lang === 'ar'
+                          ? 'الكل'
+                          : lang === 'zh'
+                            ? '全部'
+                            : 'সব'
+                      : revelationLabel(type);
                   const active = filterType === type;
                   return (
                     <button
@@ -682,7 +696,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
               {/* Browse Mode Switcher: Surah | Juz | Page */}
               <div
                 role="tablist"
-                aria-label="সূচিপত্রের ধরন"
+                aria-label={copy.browseModeAria}
                 className={`font-book-serif grid grid-cols-3 gap-0.5 rounded-md border p-0.5 text-[11px] font-semibold ${borderClass} ${
                   theme === 'paper'
                     ? 'bg-[#EFE8D8]'
@@ -693,9 +707,9 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
               >
                 {(
                   [
-                    { id: 'surah', label: 'সূরা (১১৪)' },
-                    { id: 'juz', label: 'জুয (৩০)' },
-                    { id: 'page', label: 'পৃষ্ঠা (৬০৪)' },
+                    { id: 'surah', label: copy.modeSurahCount(surahs.length) },
+                    { id: 'juz', label: copy.modeJuzCount(TOTAL_JUZ_COUNT) },
+                    { id: 'page', label: copy.modePageCount(TOTAL_MUSHAF_PAGES) },
                   ] as const
                 ).map((m) => (
                   <button
@@ -735,14 +749,14 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                 <div className="flex items-center gap-1.5">
                   <div className="relative min-w-0 flex-1">
                     <Search
-                      className={`pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 ${mutedClass}`}
+                      className={`pointer-events-none absolute top-2 start-2.5 h-3.5 w-3.5 ${mutedClass}`}
                     />
                     <input
                       type="search"
                       value={juzQuery}
                       onChange={(e) => setJuzQuery(e.target.value)}
-                      placeholder="জুয বা সূরা খুঁজুন..."
-                      className={`w-full rounded-md border py-1.5 pr-7 pl-7 text-xs outline-none focus:ring-1 ${
+                      placeholder={copy.searchJuzOrSurahPlaceholder}
+                      className={`w-full rounded-md border py-1.5 pe-7 ps-7 text-xs outline-none focus:ring-1 ${
                         theme === 'dark'
                           ? 'focus:ring-emerald-500'
                           : 'focus:ring-[#14532D]'
@@ -752,8 +766,8 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setJuzQuery('')}
-                        aria-label="অনুসন্ধান মুছুন"
-                        className={`absolute top-1.5 right-1.5 rounded p-0.5 ${mutedClass}`}
+                        aria-label={copy.clearSearchAria}
+                        className={`absolute top-1.5 end-1.5 rounded p-0.5 ${mutedClass}`}
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -779,10 +793,15 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                       enterKeyHint="go"
                       value={juzJumpInput}
                       onChange={(e) =>
-                        setJuzJumpInput(e.target.value.replace(/[^0-9০-৯]/g, ''))
+                        setJuzJumpInput(
+                          e.target.value.replace(
+                            /[^0-9০-৯٠-٩〇零一二两兩三四五六七八九十百千]/g,
+                            ''
+                          )
+                        )
                       }
-                      placeholder={`পারা ১–${toBengaliDigits(TOTAL_JUZ_COUNT)}`}
-                      aria-label="সরাসরি জুয নম্বর"
+                      placeholder={`${n(1)}–${n(TOTAL_JUZ_COUNT)}`}
+                      aria-label={copy.directJuzAria}
                       className={`w-[74px] rounded-md border px-2 py-1.5 text-center text-xs tabular-nums outline-none focus:ring-1 ${
                         theme === 'dark'
                           ? 'focus:ring-emerald-500'
@@ -795,8 +814,8 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                         theme === 'dark' ? 'bg-emerald-600' : 'bg-[#14532D]'
                       }`}
                     >
-                      <CornerDownRight className="h-3.5 w-3.5" />
-                      <span>যান</span>
+                      <CornerDownRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
+                      <span>{copy.goBtn}</span>
                     </button>
                   </form>
                 </div>
@@ -806,13 +825,13 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-1.5">
                     <ThemedDropdownSelect
-                      ariaLabel="জুয অনুযায়ী পৃষ্ঠা ফিল্টার"
-                      listAriaLabel="সব জুয (৩০) তালিকা"
+                      ariaLabel={copy.allJuzFilterAria}
+                      listAriaLabel={copy.allJuzListAria}
                       value={pageJuzFilter === 'all' ? 'all' : String(pageJuzFilter)}
                       displayLabel={
                         pageJuzFilter === 'all'
-                          ? 'সব জুয (৩০)'
-                          : `পারা ${toBengaliDigits(pageJuzFilter)}`
+                          ? copy.allJuzOptionWithCount(TOTAL_JUZ_COUNT)
+                          : copy.juzPrefix(pageJuzFilter)
                       }
                       onChange={(val) =>
                         setPageJuzFilter(val === 'all' ? 'all' : Number(val))
@@ -823,13 +842,13 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                       options={[
                         {
                           value: 'all',
-                          label: `সব জুয (${toBengaliDigits(TOTAL_JUZ_COUNT)})`,
-                          hint: `${toBengaliDigits(TOTAL_MUSHAF_PAGES)} পৃ.`,
+                          label: copy.allJuzOptionWithCount(TOTAL_JUZ_COUNT),
+                          hint: copy.pagesShort(TOTAL_MUSHAF_PAGES),
                         },
                         ...QURAN_JUZS.map((j) => ({
                           value: String(j.juzNumber),
-                          label: `পারা ${toBengaliDigits(j.juzNumber)} · ${j.nameBn}`,
-                          hint: `পৃ. ${toBengaliDigits(j.startPage)}–${toBengaliDigits(j.endPage)}`,
+                          label: `${copy.juzPrefix(j.juzNumber)} · ${getJuzDisplayName(j, lang)}`,
+                          hint: `${copy.pagePrefixShort(j.startPage)}–${n(j.endPage)}`,
                         })),
                       ]}
                     />
@@ -856,10 +875,15 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                         enterKeyHint="go"
                         value={pageJumpInput}
                         onChange={(e) =>
-                          setPageJumpInput(e.target.value.replace(/[^0-9০-৯]/g, ''))
+                          setPageJumpInput(
+                            e.target.value.replace(
+                              /[^0-9০-৯٠-٩〇零一二两兩三四五六七八九十百千]/g,
+                              ''
+                            )
+                          )
                         }
-                        placeholder={`পৃ. ১–${toBengaliDigits(TOTAL_MUSHAF_PAGES)}`}
-                        aria-label="সরাসরি পৃষ্ঠা নম্বর"
+                        placeholder={`${n(1)}–${n(TOTAL_MUSHAF_PAGES)}`}
+                        aria-label={copy.directPageAria}
                         className={`w-[78px] rounded-md border px-2 py-1.5 text-center text-xs tabular-nums outline-none focus:ring-1 ${
                           theme === 'dark'
                             ? 'focus:ring-emerald-500'
@@ -868,27 +892,27 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                       />
                       <button
                         type="submit"
-                        aria-label="নির্দিষ্ট পৃষ্ঠায় যান"
+                        aria-label={copy.directPageAria}
                         className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold text-white ${
                           theme === 'dark' ? 'bg-emerald-600' : 'bg-[#14532D]'
                         }`}
                       >
-                        <CornerDownRight className="h-3.5 w-3.5" />
-                        <span>যান</span>
+                        <CornerDownRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
+                        <span>{copy.goBtn}</span>
                       </button>
                     </form>
                   </div>
 
                   <div className="relative">
                     <Search
-                      className={`pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 ${mutedClass}`}
+                      className={`pointer-events-none absolute top-2 start-2.5 h-3.5 w-3.5 ${mutedClass}`}
                     />
                     <input
                       type="search"
                       value={pageQuery}
                       onChange={(e) => setPageQuery(e.target.value)}
-                      placeholder="পৃষ্ঠা বা সূরার নাম খুঁজুন..."
-                      className={`w-full rounded-md border py-1.5 pr-7 pl-7 text-xs outline-none focus:ring-1 ${
+                      placeholder={copy.searchPagePlaceholder}
+                      className={`w-full rounded-md border py-1.5 pe-7 ps-7 text-xs outline-none focus:ring-1 ${
                         theme === 'dark'
                           ? 'focus:ring-emerald-500'
                           : 'focus:ring-[#14532D]'
@@ -898,8 +922,8 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setPageQuery('')}
-                        aria-label="অনুসন্ধান মুছুন"
-                        className={`absolute top-1.5 right-1.5 rounded p-0.5 ${mutedClass}`}
+                        aria-label={copy.clearSearchAria}
+                        className={`absolute top-1.5 end-1.5 rounded p-0.5 ${mutedClass}`}
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -916,7 +940,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
             {browseMode === 'juz' && (
               filteredJuzs.length === 0 ? (
                 <div className={`px-4 py-10 text-center text-xs ${mutedClass}`}>
-                  কোনো জুয/পারা পাওয়া যায়নি।
+                  {copy.juzEmpty}
                 </div>
               ) : (
                 <div className={`divide-y ${rowDivideClass}`}>
@@ -929,7 +953,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                         key={juz.juzNumber}
                         type="button"
                         onClick={() => jumpToVerse(juz.startSurah, juz.startAyah)}
-                        className={`flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors ${rowHoverClass} ${
+                        className={`flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-start transition-colors ${rowHoverClass} ${
                           isActive
                             ? theme === 'dark'
                               ? 'bg-[#221E1A]'
@@ -945,7 +969,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                               isActive ? accentTextClass : mutedClass
                             }`}
                           >
-                            {toBengaliDigits(juz.juzNumber)}
+                            {n(juz.juzNumber)}
                           </span>
                           <div className="min-w-0">
                             <div
@@ -953,7 +977,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                                 isActive ? accentTextClass : ''
                               }`}
                             >
-                              পারা {toBengaliDigits(juz.juzNumber)} · {juz.nameBn}
+                              {copy.juzPrefix(juz.juzNumber)} · {getJuzDisplayName(juz, lang)}
                             </div>
                             <div className={`mt-0.5 truncate text-[11px] ${mutedClass}`}>
                               {formatVerseRangeLabel(
@@ -961,25 +985,27 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                                 juz.startSurah,
                                 juz.startAyah,
                                 juz.endSurah,
-                                juz.endAyah
+                                juz.endAyah,
+                                lang
                               )}
                             </div>
                           </div>
                         </div>
 
-                        <div className="shrink-0 text-right">
-                          <div
-                            dir="rtl"
-                            lang="ar"
-                            className={`font-qpc-nastaleeq quran-text text-base leading-none ${accentTextClass}`}
-                          >
-                            {juz.nameAr}
-                          </div>
+                        <div className="shrink-0 text-end">
+                          {lang !== 'ar' && (
+                            <div
+                              dir="rtl"
+                              lang="ar"
+                              className={`font-qpc-nastaleeq quran-text text-base leading-none ${accentTextClass}`}
+                            >
+                              {juz.nameAr}
+                            </div>
+                          )}
                           <div
                             className={`font-book-serif mt-1 text-[10px] tabular-nums ${mutedClass}`}
                           >
-                            পৃ. {toBengaliDigits(juz.startPage)}–
-                            {toBengaliDigits(juz.endPage)}
+                            {copy.pagePrefixShort(juz.startPage)}–{n(juz.endPage)}
                           </div>
                         </div>
                       </button>
@@ -992,7 +1018,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
             {browseMode === 'page' && (
               filteredPages.length === 0 ? (
                 <div className={`px-4 py-10 text-center text-xs ${mutedClass}`}>
-                  কোনো পৃষ্ঠা পাওয়া যায়নি।
+                  {copy.pageEmpty}
                 </div>
               ) : (
                 <div className={`divide-y ${rowDivideClass}`}>
@@ -1007,7 +1033,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                         onClick={() =>
                           jumpToVerse(page.startSurah, page.startAyah)
                         }
-                        className={`flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors ${rowHoverClass} ${
+                        className={`flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-start transition-colors ${rowHoverClass} ${
                           isActive
                             ? theme === 'dark'
                               ? 'bg-[#221E1A]'
@@ -1023,7 +1049,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                               isActive ? accentTextClass : mutedClass
                             }`}
                           >
-                            {toBengaliDigits(page.pageNumber)}
+                            {n(page.pageNumber)}
                           </span>
                           <div className="min-w-0">
                             <div
@@ -1031,7 +1057,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                                 isActive ? accentTextClass : ''
                               }`}
                             >
-                              পৃষ্ঠা {toBengaliDigits(page.pageNumber)}
+                              {copy.pagePrefix(page.pageNumber)}
                             </div>
                             <div className={`mt-0.5 truncate text-[11px] ${mutedClass}`}>
                               {formatVerseRangeLabel(
@@ -1039,7 +1065,8 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                                 page.startSurah,
                                 page.startAyah,
                                 page.endSurah,
-                                page.endAyah
+                                page.endAyah,
+                                lang
                               )}
                             </div>
                           </div>
@@ -1048,7 +1075,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                         <span
                           className={`font-book-serif shrink-0 text-[11px] font-medium ${accentTextClass}`}
                         >
-                          পারা {toBengaliDigits(page.juzNumber)}
+                          {copy.juzPrefix(page.juzNumber)}
                         </span>
                       </button>
                     );
@@ -1086,7 +1113,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                             onSelectSurah(surah.id);
                             onClose();
                           }}
-                          className={`flex min-w-0 flex-1 items-center justify-between gap-2.5 rounded-md py-0.5 text-left transition-colors ${rowHoverClass}`}
+                          className={`flex min-w-0 flex-1 items-center justify-between gap-2.5 rounded-md py-0.5 text-start transition-colors ${rowHoverClass}`}
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             <span
@@ -1094,7 +1121,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                                 isActive ? accentTextClass : mutedClass
                               }`}
                             >
-                              {surah.serialBn}
+                              {n(surah.id)}
                             </span>
 
                             <div className="min-w-0">
@@ -1103,25 +1130,25 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                                   isActive ? accentTextClass : ''
                                 }`}
                               >
-                                {surah.name}
+                                {surahName(surah)}
                               </div>
                               <div
                                 className={`mt-0.5 flex items-center gap-1 truncate text-[11px] ${mutedClass}`}
                               >
-                                <span className="truncate">{surah.nameMeaning}</span>
+                                <span className="truncate">{surahMeaning(surah)}</span>
                                 <span aria-hidden="true">·</span>
                                 <RevelationIcon
                                   type={surah.revelationType}
                                   theme={theme}
                                   className="h-3 w-3 shrink-0"
                                 />
-                                <span className="shrink-0">{surah.revelationType}</span>
+                                <span className="shrink-0">{revelationLabel(surah.revelationType)}</span>
                               </div>
                             </div>
                           </div>
 
-                          <div className="shrink-0 text-right">
-                            {extra?.ar && (
+                          <div className="shrink-0 text-end">
+                            {extra?.ar && lang !== 'ar' && (
                               <div
                                 dir="rtl"
                                 lang="ar"
@@ -1133,7 +1160,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                             <div
                               className={`font-book-serif mt-0.5 text-[10px] tabular-nums ${mutedClass}`}
                             >
-                              {surah.ayahCountBn} আয়াত
+                              {copy.ayahsCountLabel(surah.ayahCount)}
                             </div>
                           </div>
                         </button>
@@ -1148,8 +1175,8 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                               setJumpAyahInput('');
                             }
                           }}
-                          title={`সূরা ${surah.name}-এর নির্দিষ্ট আয়াতে যান`}
-                          aria-label={`সূরা ${surah.name}-এর নির্দিষ্ট আয়াতে যান`}
+                          title={copy.surahJumpHint(surahName(surah))}
+                          aria-label={copy.surahJumpHint(surahName(surah))}
                           aria-expanded={isJumpOpen}
                           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors ${
                             isJumpOpen
@@ -1159,7 +1186,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                               : `${mutedClass} ${rowHoverClass}`
                           }`}
                         >
-                          <CornerDownRight className="h-3.5 w-3.5" />
+                          <CornerDownRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
                         </button>
                       </div>
 
@@ -1177,7 +1204,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                           className={`flex items-center gap-2 border-t px-3.5 py-2 ${borderClass} ${sectionBandClass}`}
                         >
                           <span className={`font-book-serif shrink-0 text-xs ${mutedClass}`}>
-                            আয়াত নং:
+                            {copy.ayahWord}:
                           </span>
                           <input
                             type="text"
@@ -1186,10 +1213,15 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                             autoFocus
                             value={jumpAyahInput}
                             onChange={(e) =>
-                              setJumpAyahInput(e.target.value.replace(/[^0-9০-৯]/g, ''))
+                              setJumpAyahInput(
+                                e.target.value.replace(
+                                  /[^0-9০-৯٠-٩〇零一二两兩三四五六七八九十百千]/g,
+                                  ''
+                                )
+                              )
                             }
-                            placeholder={`১–${toBengaliDigits(maxAyah)}`}
-                            aria-label={`${surah.name} আয়াত নম্বর`}
+                            placeholder={copy.surahJumpPlaceholder(maxAyah)}
+                            aria-label={copy.surahAyahAria(surahName(surah))}
                             className={`font-book-serif min-w-0 flex-1 rounded-md border px-2.5 py-1 text-xs tabular-nums outline-none focus:ring-1 ${
                               theme === 'dark'
                                 ? 'focus:ring-emerald-500'
@@ -1202,12 +1234,12 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                               theme === 'dark' ? 'bg-emerald-600' : 'bg-[#14532D]'
                             }`}
                           >
-                            যান
+                            {copy.goBtn}
                           </button>
                           <button
                             type="button"
                             onClick={() => setJumpSurahId(null)}
-                            aria-label="বন্ধ করুন"
+                            aria-label={copy.closeLabel}
                             className={`rounded-md p-1 ${mutedClass}`}
                           >
                             <X className="h-4 w-4" />
@@ -1225,7 +1257,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
             {bookmarks.length === 0 ? (
               <div className={`px-4 py-12 text-center text-xs ${mutedClass}`}>
                 <Bookmark className="mx-auto mb-2 h-6 w-6 opacity-50" />
-                কোনো আয়াত এখনো সংরক্ষণ করা হয়নি। পড়ার সময় যেকোনো আয়াতের পাশে থাকা বুকমার্ক চিহ্নে ক্লিক করুন।
+                {copy.savedEmptyText}
               </div>
             ) : (
               <div className={`divide-y ${rowDivideClass}`}>
@@ -1241,14 +1273,14 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                           onSelectSurah(bm.suraId, bm.ayah);
                           onClose();
                         }}
-                        className={`font-book-serif text-left text-xs font-semibold ${accentTextClass}`}
+                        className={`font-book-serif text-start text-xs font-semibold ${accentTextClass}`}
                       >
-                        {bm.surahName} · আয়াত {bm.displayNumber}
+                        {surahName(bm.suraId, bm.surahName)} · {copy.bookmarkedAyahPrefix(n(bm.ayah))}
                       </button>
                       <button
                         type="button"
                         onClick={() => onRemoveBookmark(bm.suraId, bm.ayah)}
-                        aria-label="বুকমার্ক সরান"
+                        aria-label={copy.removeBookmarkAria}
                         className={`rounded p-1 ${mutedClass}`}
                       >
                         <X className="h-3.5 w-3.5" />
@@ -1271,12 +1303,12 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
         )}
       </div>
 
-      {/* Favorite Ayahs Manager Sheet (Reorder via Drag & Drop, Change Any Slot, Add/Remove up to 10) */}
+      {/* Favorite Ayahs Manager Sheet */}
       {manageOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="আমার প্রিয় আয়াত পরিচালনা"
+          aria-label={copy.manageFavoritesTitle}
           data-scroll-lock-container="true"
           className={`font-book-serif no-print fixed inset-0 z-50 flex flex-col sm:hidden ${pageBgClass}`}
         >
@@ -1285,26 +1317,26 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
           >
             <div>
               <h3 className="font-book-serif text-sm font-semibold">
-                আমার প্রিয় আয়াত ({toBengaliDigits(favoriteAyahs.length)}/{toBengaliDigits(MAX_FAVORITE_AYAHS)})
+                {copy.manageFavoritesTitle} ({n(favoriteAyahs.length)}/{n(MAX_FAVORITE_AYAHS)})
               </h3>
               <p className={`text-[11px] ${mutedClass}`}>
-                টেনে এনে সাজান বা যেকোনো আয়াত পরিবর্তন করুন
+                {copy.favoriteStripHint}
               </p>
             </div>
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={handleResetFavorites}
-                title="ডিফল্ট ১০টি আয়াত ফেরান"
+                title={copy.resetLabel}
                 className={`inline-flex min-h-[36px] items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium ${borderClass} ${mutedClass}`}
               >
                 <RotateCcw className="h-3 w-3" />
-                <span>রিসেট</span>
+                <span>{copy.resetLabel}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setManageOpen(false)}
-                aria-label="সম্পাদনা বন্ধ করুন"
+                aria-label={copy.closeLabel}
                 className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md ${mutedClass}`}
               >
                 <X className="h-5 w-5" />
@@ -1326,7 +1358,8 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                 const label = formatSurahAyahLabel(
                   surahs,
                   item.surahId,
-                  item.ayahNumber
+                  item.ayahNumber,
+                  lang
                 );
                 const maxEditAyahs = editSurahObj?.ayahCount ?? 7;
 
@@ -1348,7 +1381,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                       <div className="flex min-w-0 items-center gap-2">
                         <span
                           role="button"
-                          aria-label={`${label} টেনে ক্রম পরিবর্তন করুন`}
+                          aria-label={copy.reorderDragAria(label)}
                           onPointerDown={(e) => startEditorDrag(e, idx)}
                           className={`flex min-h-[36px] min-w-[32px] touch-none items-center justify-center rounded ${mutedClass} ${
                             isDragging ? 'cursor-grabbing' : 'cursor-grab'
@@ -1356,8 +1389,8 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                         >
                           <GripVertical className="h-4 w-4" />
                         </span>
-                        <span className={`font-book-serif text-sm font-semibold ${mutedClass}`}>
-                          {toBengaliDigits(idx + 1)}.
+                        <span className={`font-book-serif text-sm font-semibold tabular-nums ${mutedClass}`}>
+                          {n(idx + 1)}.
                         </span>
                         <span className="font-book-serif truncate text-sm font-semibold">
                           {label}
@@ -1380,12 +1413,12 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                           className={`inline-flex min-h-[34px] items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium ${borderClass} ${accentTextClass}`}
                         >
                           <Edit2 className="h-3 w-3" />
-                          <span>{isEditing ? 'বাতিল' : 'বদলান'}</span>
+                          <span>{isEditing ? copy.pdfCancelBtn : copy.manageLabel}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handleRemoveFavorite(idx)}
-                          aria-label={`${label} সরান`}
+                          aria-label={copy.deleteFavoriteAria(label)}
                           className={`flex min-h-[34px] min-w-[34px] items-center justify-center rounded border ${borderClass} ${mutedClass}`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -1397,7 +1430,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                       <div className={`mt-2.5 border-t pt-2.5 ${borderClass}`}>
                         <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
                           <select
-                            aria-label="সূরা নির্বাচন করুন"
+                            aria-label={copy.selectSurahAria}
                             value={editSurahId}
                             onChange={(e) => {
                               const nextSurahId = Number(e.target.value);
@@ -1408,23 +1441,23 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                           >
                             {surahs.map((s) => (
                               <option key={s.id} value={s.id}>
-                                {s.serialBn}. {s.name}
+                                {n(s.id)}. {surahName(s)}
                               </option>
                             ))}
                           </select>
 
                           <select
-                            aria-label="আয়াত নম্বর নির্বাচন করুন"
+                            aria-label={copy.selectAyahAria}
                             value={editAyahNum}
                             onChange={(e) => setEditAyahNum(Number(e.target.value))}
                             className={`font-book-serif rounded border px-2 py-1.5 text-xs outline-none ${selectClass}`}
                           >
                             {Array.from(
                               { length: maxEditAyahs },
-                              (_, n) => n + 1
+                              (_, k) => k + 1
                             ).map((num) => (
                               <option key={num} value={num}>
-                                আয়াত {toBengaliDigits(num)}
+                                {copy.bookmarkedAyahPrefix(n(num))}
                               </option>
                             ))}
                           </select>
@@ -1439,7 +1472,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                             }`}
                           >
                             <Check className="h-3.5 w-3.5" />
-                            <span>ঠিক</span>
+                            <span>{copy.understoodBtn}</span>
                           </button>
                         </div>
                       </div>
@@ -1452,11 +1485,11 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
             {favoriteAyahs.length < MAX_FAVORITE_AYAHS && (
               <div className={`mt-5 rounded-md border p-3 ${sectionBandClass}`}>
                 <div className="mb-2 text-xs font-semibold">
-                  নতুন প্রিয় আয়াত যোগ করুন
+                  {copy.addFavoriteLabel}
                 </div>
                 <div className="grid grid-cols-[1fr_auto] gap-2">
                   <select
-                    aria-label="যোগ করার জন্য সূরা"
+                    aria-label={copy.selectSurahAria}
                     value={addSurahId}
                     onChange={(e) => {
                       const nextId = Number(e.target.value);
@@ -1467,23 +1500,23 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                   >
                     {surahs.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.serialBn}. {s.name}
+                        {n(s.id)}. {surahName(s)}
                       </option>
                     ))}
                   </select>
 
                   <select
-                    aria-label="যোগ করার জন্য আয়াত নম্বর"
+                    aria-label={copy.selectAyahAria}
                     value={addAyahNum}
                     onChange={(e) => setAddAyahNum(Number(e.target.value))}
                     className={`font-book-serif rounded border px-2.5 py-2 text-xs outline-none ${selectClass}`}
                   >
                     {Array.from(
                       { length: addSurahObj?.ayahCount ?? 7 },
-                      (_, n) => n + 1
+                      (_, k) => k + 1
                     ).map((num) => (
                       <option key={num} value={num}>
-                        আয়াত {toBengaliDigits(num)}
+                        {copy.bookmarkedAyahPrefix(n(num))}
                       </option>
                     ))}
                   </select>
@@ -1497,7 +1530,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
                   }`}
                 >
                   <Plus className="h-4 w-4" />
-                  <span>তালিকায় যোগ করুন</span>
+                  <span>{copy.addLabel}</span>
                 </button>
               </div>
             )}

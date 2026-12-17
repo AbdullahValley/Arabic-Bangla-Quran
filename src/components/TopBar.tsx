@@ -2,12 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Bookmark,
   BookOpen,
+  Check,
+  ChevronDown,
   Download,
+  Globe,
   List,
   Settings,
 } from 'lucide-react';
 import { type ReciterId } from '../types/audio';
 import {
+  TAFSIR_LANGUAGES,
   type ArabicFontId,
   type MergedSurah,
   type ReadingLayout,
@@ -15,8 +19,20 @@ import {
   type ThemeMode,
   type TranslationLanguage,
 } from '../types/quran';
+import { useAppLanguage } from '../contexts/AppLanguageContext';
+import {
+  getTafsirLanguageLabel,
+  getTafsirNativeLabel,
+} from '../utils/i18n';
 import { HeaderSearch } from './HeaderSearch';
 import { QuranSettingsContent } from './QuranSettingsContent';
+
+function getCompactLanguageBadge(lang: TafsirLanguage): string {
+  if (lang === 'en') return 'EN';
+  if (lang === 'ar') return 'عربي';
+  if (lang === 'zh') return '中文';
+  return 'বাংলা';
+}
 
 interface TopBarProps {
   surahs: MergedSurah[];
@@ -87,9 +103,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenBookmarks,
   headerVisible,
 }) => {
+  const { copy, n } = useAppLanguage();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tabletMenuOpen, setTabletMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [closeSearchSeq, setCloseSearchSeq] = useState(0);
   const popoverRef = useRef<HTMLDivElement>(null);
   const tabletMenuRef = useRef<HTMLDivElement>(null);
@@ -102,6 +120,9 @@ export const TopBar: React.FC<TopBarProps> = ({
         target.closest('[data-settings-portal="true"]') !== null;
       if (inPortal) return;
 
+      const inLangSwitcher =
+        target instanceof Element &&
+        target.closest('[data-lang-switcher="true"]') !== null;
       const inDesktop = popoverRef.current?.contains(target) ?? false;
       const inTablet = tabletMenuRef.current?.contains(target) ?? false;
 
@@ -111,12 +132,26 @@ export const TopBar: React.FC<TopBarProps> = ({
       if (tabletMenuOpen && !inTablet) {
         setTabletMenuOpen(false);
       }
+      if (langMenuOpen && !inLangSwitcher) {
+        setLangMenuOpen(false);
+      }
     }
-    if (settingsOpen || tabletMenuOpen) {
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape' && langMenuOpen) {
+        setLangMenuOpen(false);
+      }
+    }
+
+    if (settingsOpen || tabletMenuOpen || langMenuOpen) {
       document.addEventListener('mousedown', handleOutside);
+      document.addEventListener('keydown', handleKeyDown);
     }
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, [settingsOpen, tabletMenuOpen]);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [settingsOpen, tabletMenuOpen, langMenuOpen]);
 
   const surfaceClass =
     theme === 'paper'
@@ -139,11 +174,104 @@ export const TopBar: React.FC<TopBarProps> = ({
         ? 'bg-white border-neutral-200 text-neutral-900'
         : 'bg-[#1F1C19] border-[#332E29] text-[#EAE4D7]';
 
+  const mutedTextClass =
+    theme === 'paper'
+      ? 'text-[#6B6257]'
+      : theme === 'white'
+        ? 'text-neutral-500'
+        : 'text-[#A39A8C]';
+
   const showBar =
     headerVisible ||
     settingsOpen ||
     tabletMenuOpen ||
-    searchOpen;
+    searchOpen ||
+    langMenuOpen;
+
+  const activeNativeLang = getTafsirNativeLabel(tafsirLanguage);
+  const compactMobileLang = getCompactLanguageBadge(tafsirLanguage);
+
+  const toggleLanguageMenu = () => {
+    setLangMenuOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setCloseSearchSeq((s) => s + 1);
+        setSettingsOpen(false);
+        setTabletMenuOpen(false);
+      }
+      return next;
+    });
+  };
+
+  const renderLanguageDropdown = (align: 'start' | 'end') =>
+    langMenuOpen ? (
+      <div
+        role="menu"
+        aria-label={copy.languageMenuHeading}
+        className={`absolute ${
+          align === 'start' ? 'start-0' : 'end-0'
+        } top-full z-50 mt-2 w-52 max-w-[calc(100vw-1.5rem)] rounded-md border p-1.5 shadow-xl ${popoverSurface}`}
+      >
+        <div
+          className={`mb-1 border-b px-2 py-1 text-[11px] font-semibold ${mutedTextClass} ${
+            theme === 'dark'
+              ? 'border-[#2D2823]'
+              : theme === 'white'
+                ? 'border-neutral-200'
+                : 'border-[#E2D8C5]'
+          }`}
+        >
+          {copy.languageMenuHeading}
+        </div>
+        <div className="space-y-0.5">
+          {TAFSIR_LANGUAGES.map((opt) => {
+            const active = tafsirLanguage === opt.id;
+            const localizedSub = getTafsirLanguageLabel(opt.id, tafsirLanguage);
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={active}
+                onClick={() => {
+                  onChangeTafsirLanguage(opt.id);
+                  setLangMenuOpen(false);
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded px-2.5 py-1.5 text-start text-xs transition-colors ${
+                  active
+                    ? theme === 'dark'
+                      ? 'bg-emerald-950/80 font-semibold text-emerald-200'
+                      : 'bg-[#14532D] font-semibold text-white'
+                    : theme === 'dark'
+                      ? 'hover:bg-[#2A2520]'
+                      : theme === 'white'
+                        ? 'hover:bg-neutral-100'
+                        : 'hover:bg-[#EFE8D8]'
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate font-medium">{opt.nativeLabel}</span>
+                  {localizedSub !== opt.nativeLabel && (
+                    <span
+                      className={`truncate text-[11px] ${
+                        active
+                          ? theme === 'dark'
+                            ? 'text-emerald-300/80'
+                            : 'text-white/80'
+                          : mutedTextClass
+                      }`}
+                    >
+                      {localizedSub}
+                    </span>
+                  )}
+                </span>
+                {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    ) : null;
 
   const settingsPanelProps = {
     theme,
@@ -176,13 +304,48 @@ export const TopBar: React.FC<TopBarProps> = ({
         showBar ? 'translate-y-0' : '-translate-y-full'
       } ${surfaceClass}`}
     >
-      <div className="mx-auto flex h-full max-w-none flex-nowrap items-center justify-between gap-2.5 px-3 sm:px-5 lg:px-6">
-        {/* Left Zone: Brand always visible far-left; Sidebar toggle shown on tablet & desktop (sm+) */}
-        <div className="order-1 flex shrink-0 items-center gap-2 sm:gap-3">
+      <div className="mx-auto flex h-full max-w-none flex-nowrap items-center justify-between gap-2 px-2.5 sm:gap-2.5 sm:px-5 lg:px-6">
+        {/* Mobile-First Zone (< sm): Always-visible Language Switcher placed first */}
+        <div
+          data-lang-switcher="true"
+          className="relative order-1 shrink-0 sm:hidden"
+        >
+          <button
+            type="button"
+            onClick={toggleLanguageMenu}
+            aria-haspopup="menu"
+            aria-expanded={langMenuOpen}
+            aria-label={copy.languageMenuHeading}
+            title={copy.languageMenuHeading}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${btnBorderClass} ${
+              langMenuOpen
+                ? theme === 'dark'
+                  ? 'bg-[#26221D]'
+                  : 'bg-[#EFE8D8]/70'
+                : ''
+            }`}
+          >
+            <Globe
+              className={`h-3.5 w-3.5 shrink-0 ${
+                theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]'
+              }`}
+            />
+            <span>{compactMobileLang}</span>
+            <ChevronDown
+              className={`h-3 w-3 shrink-0 transition-transform ${
+                langMenuOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+          {renderLanguageDropdown('start')}
+        </div>
+
+        {/* Left Zone (sm+): Sidebar toggle + Brand; on mobile, Brand follows the language button */}
+        <div className="order-2 flex shrink-0 items-center gap-2 sm:order-1 sm:gap-3">
           <button
             type="button"
             onClick={onToggleSidebar}
-            aria-label="সূচিপত্র প্যানেল খুলুন বা বন্ধ করুন"
+            aria-label={copy.toggleSidebarAria}
             className={`hidden shrink-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:inline-flex sm:px-2.5 sm:text-sm ${btnBorderClass} ${
               sidebarOpen
                 ? theme === 'dark'
@@ -192,13 +355,13 @@ export const TopBar: React.FC<TopBarProps> = ({
             }`}
           >
             <List className="h-4 w-4" />
-            <span>সূচিপত্র</span>
+            <span>{copy.indexLabel}</span>
           </button>
 
           <button
             type="button"
             onClick={onGoIndex}
-            className="flex shrink-0 items-center gap-1.5 text-left whitespace-nowrap transition-opacity hover:opacity-80 sm:gap-2"
+            className="flex shrink-0 items-center gap-1.5 text-start whitespace-nowrap transition-opacity hover:opacity-80 sm:gap-2"
           >
             <BookOpen
               className={`h-4 w-4 shrink-0 ${
@@ -206,26 +369,63 @@ export const TopBar: React.FC<TopBarProps> = ({
               }`}
             />
             <span className="font-book-serif text-base font-bold sm:text-lg">
-              তাদাব্বুর
+              {copy.brandShort}
             </span>
           </button>
         </div>
 
-        {/* Center / Mobile-Right Zone: Search fills remaining header space on mobile, center inline on tablet & desktop */}
-        <div className="order-2 min-w-0 flex-1 sm:max-w-md sm:px-2 lg:max-w-lg">
-          <HeaderSearch
-            surahs={surahs}
-            onSelectSurah={onSelectSurah}
-            theme={theme}
-            closeSignal={closeSearchSeq}
-            onOpenChange={(isOpen) => {
-              setSearchOpen(isOpen);
-              if (isOpen) {
-                setTabletMenuOpen(false);
-                setSettingsOpen(false);
-              }
-            }}
-          />
+        {/* Center / Search Zone: Search fills space; on tablet & desktop (sm+) Language Switcher sits directly next to search */}
+        <div className="order-3 flex min-w-0 flex-1 items-center gap-1.5 sm:order-2 sm:max-w-lg sm:px-2 lg:max-w-xl">
+          <div className="min-w-0 flex-1">
+            <HeaderSearch
+              surahs={surahs}
+              onSelectSurah={onSelectSurah}
+              theme={theme}
+              closeSignal={closeSearchSeq}
+              onOpenChange={(isOpen) => {
+                setSearchOpen(isOpen);
+                if (isOpen) {
+                  setTabletMenuOpen(false);
+                  setSettingsOpen(false);
+                  setLangMenuOpen(false);
+                }
+              }}
+            />
+          </div>
+
+          <div
+            data-lang-switcher="true"
+            className="relative hidden shrink-0 sm:block"
+          >
+            <button
+              type="button"
+              onClick={toggleLanguageMenu}
+              aria-haspopup="menu"
+              aria-expanded={langMenuOpen}
+              aria-label={copy.languageMenuHeading}
+              title={copy.languageMenuHeading}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors xl:px-2.5 xl:text-sm ${btnBorderClass} ${
+                langMenuOpen
+                  ? theme === 'dark'
+                    ? 'bg-[#26221D]'
+                    : 'bg-[#EFE8D8]/70'
+                  : ''
+              }`}
+            >
+              <Globe
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]'
+                }`}
+              />
+              <span>{activeNativeLang}</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                  langMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            {renderLanguageDropdown('end')}
+          </div>
         </div>
 
         {/* Right Zone (Desktop >= lg): Bookmarks + Settings + PDF Download */}
@@ -233,18 +433,19 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onOpenBookmarks}
-            title="সংরক্ষিত আয়াতসমূহ দেখুন"
+            title={copy.savedTooltip}
             className={`font-book-serif inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors xl:px-2.5 xl:text-sm ${btnBorderClass}`}
           >
             <Bookmark className="h-3.5 w-3.5" />
-            <span>সংরক্ষিত</span>
-            <span>({bookmarkCount})</span>
+            <span>{copy.savedLabel}</span>
+            <span className="tabular-nums">({n(bookmarkCount)})</span>
           </button>
 
           <div className="relative" ref={popoverRef}>
             <button
               type="button"
               onClick={() => {
+                setLangMenuOpen(false);
                 setSettingsOpen((prev) => {
                   const next = !prev;
                   if (next) setCloseSearchSeq((s) => s + 1);
@@ -255,12 +456,12 @@ export const TopBar: React.FC<TopBarProps> = ({
               className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors xl:px-2.5 xl:text-sm ${btnBorderClass}`}
             >
               <Settings className="h-3.5 w-3.5" />
-              <span>কুরআন সেটিংস</span>
+              <span>{copy.settingsLabel}</span>
             </button>
 
             {settingsOpen && (
               <div
-                className={`toc-scroll absolute right-0 mt-2 max-h-[calc(100vh-4.5rem)] w-80 overflow-y-auto rounded-md border p-4 shadow-xl ${popoverSurface}`}
+                className={`toc-scroll absolute end-0 mt-2 max-h-[calc(100vh-4.5rem)] w-80 overflow-y-auto rounded-md border p-4 shadow-xl ${popoverSurface}`}
               >
                 <QuranSettingsContent {...settingsPanelProps} />
               </div>
@@ -278,7 +479,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             }`}
           >
             <Download className="h-3.5 w-3.5" />
-            <span>কাস্টমাইজড কুরআন নিন</span>
+            <span>{copy.getCustomQuranCta}</span>
           </button>
         </div>
 
@@ -290,20 +491,21 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={() => {
+              setLangMenuOpen(false);
               setCloseSearchSeq((s) => s + 1);
               setTabletMenuOpen((prev) => !prev);
             }}
             aria-expanded={tabletMenuOpen}
-            aria-label="কুরআন সেটিংস খুলুন"
+            aria-label={copy.settingsOpenAria}
             className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${btnBorderClass}`}
           >
             <Settings className="h-3.5 w-3.5" />
-            <span>কুরআন সেটিংস</span>
+            <span>{copy.settingsLabel}</span>
           </button>
 
           {tabletMenuOpen && (
             <div
-              className={`toc-scroll absolute right-0 top-full z-50 mt-3 max-h-[calc(100vh-4.5rem)] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-md border p-4 shadow-xl ${popoverSurface}`}
+              className={`toc-scroll absolute end-0 top-full z-50 mt-3 max-h-[calc(100vh-4.5rem)] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-md border p-4 shadow-xl ${popoverSurface}`}
             >
               <QuranSettingsContent
                 {...settingsPanelProps}

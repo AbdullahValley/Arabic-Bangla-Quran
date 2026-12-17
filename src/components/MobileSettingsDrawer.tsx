@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Settings, X } from 'lucide-react';
+import { useAppLanguage } from '../contexts/AppLanguageContext';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import {
   QuranSettingsContent,
@@ -16,6 +17,7 @@ export const MobileSettingsDrawer: React.FC<MobileSettingsDrawerProps> = ({
   onClose,
   ...settingsProps
 }) => {
+  const { copy } = useAppLanguage();
   const [isMobileViewport, setIsMobileViewport] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
   );
@@ -70,15 +72,15 @@ export const MobileSettingsDrawer: React.FC<MobileSettingsDrawerProps> = ({
         }`}
       />
 
-      {/* Right-side Slide-Over Drawer (mobile-only < 640px) */}
+      {/* End-side Slide-Over Drawer (mobile-only < 640px) */}
       <aside
         data-scroll-lock-container="true"
         role="dialog"
         aria-modal={open ? 'true' : undefined}
         aria-hidden={!open}
-        aria-label="কুরআন সেটিংস"
-        className={`no-print fixed inset-y-0 right-0 z-50 flex w-[310px] max-w-[88vw] flex-col border-l shadow-2xl transition-transform duration-200 ease-out sm:hidden ${
-          open ? 'translate-x-0' : 'pointer-events-none translate-x-full'
+        aria-label={copy.settingsLabel}
+        className={`no-print fixed inset-y-0 end-0 z-50 flex w-[310px] max-w-[88vw] flex-col border-s shadow-2xl transition-transform duration-200 ease-out sm:hidden ${
+          open ? 'translate-x-0' : 'pointer-events-none translate-x-full rtl:-translate-x-full'
         } ${surfaceClass}`}
       >
         <div
@@ -91,14 +93,14 @@ export const MobileSettingsDrawer: React.FC<MobileSettingsDrawerProps> = ({
               }`}
             />
             <h2 className="font-book-serif text-sm font-semibold">
-              কুরআন সেটিংস
+              {copy.settingsLabel}
             </h2>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="সেটিংস ড্রয়ার বন্ধ করুন"
+            aria-label={copy.closeLabel}
             className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md transition-colors ${closeHoverClass}`}
           >
             <X className="h-5 w-5" />

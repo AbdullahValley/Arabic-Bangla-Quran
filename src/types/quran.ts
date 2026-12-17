@@ -46,13 +46,19 @@ export type ThemeMode = 'paper' | 'white' | 'dark';
 export type ReadingLayout = 'book' | 'verse' | 'read';
 export type ActiveView = 'reader' | 'index';
 export type PdfPageSize = 'B5' | 'A5' | 'A4';
-export type TafsirLanguage = 'ar' | 'en' | 'bn';
+export type TafsirLanguage = 'ar' | 'en' | 'bn' | 'zh';
 export type ArabicFontId = 'nastaleeq' | 'madina';
 
 export interface ArabicFontOption {
   id: ArabicFontId;
   labelBn: string;
+  labelEn: string;
+  labelAr: string;
+  labelZh: string;
   descriptionBn: string;
+  descriptionEn: string;
+  descriptionAr: string;
+  descriptionZh: string;
 }
 
 export const DEFAULT_ARABIC_FONT_ID: ArabicFontId = 'nastaleeq';
@@ -61,12 +67,24 @@ export const ARABIC_FONT_OPTIONS: readonly ArabicFontOption[] = [
   {
     id: 'nastaleeq',
     labelBn: 'নাস্তালিক খত',
+    labelEn: 'Nastaleeq Script',
+    labelAr: 'الخط النستعليق',
+    labelZh: '纳斯塔利格体',
     descriptionBn: 'প্রচলিত ক্যালিগ্রাফিক ফন্ট',
+    descriptionEn: 'Classic calligraphic font',
+    descriptionAr: 'الخط الكلاسيكي الشائع',
+    descriptionZh: '经典书法体',
   },
   {
     id: 'madina',
     labelBn: 'মাদানী উসমানি',
+    labelEn: 'Madinah Uthmani',
+    labelAr: 'مصحف المدينة العثماني',
+    labelZh: '麦地那奥斯曼体',
     descriptionBn: 'মদীনা মুসহাফ',
+    descriptionEn: 'Madinah Mushaf script',
+    descriptionAr: 'خط مصحف المدينة المنورة',
+    descriptionZh: '麦地那穆斯哈夫体',
   },
 ] as const;
 
@@ -88,28 +106,37 @@ export function formatArabicTextForFont(
 export interface TafsirOption {
   id: TafsirLanguage;
   labelBn: string;
+  labelEn: string;
+  labelAr: string;
+  labelZh: string;
+  nativeLabel: string;
 }
 
 export const TAFSIR_LANGUAGES: TafsirOption[] = [
-  { id: 'ar', labelBn: 'আরবি' },
-  { id: 'en', labelBn: 'ইংরেজি' },
-  { id: 'bn', labelBn: 'বাংলা' },
+  { id: 'ar', labelBn: 'আরবি', labelEn: 'Arabic', labelAr: 'العربية', labelZh: '阿拉伯语', nativeLabel: 'العربية' },
+  { id: 'en', labelBn: 'ইংরেজি', labelEn: 'English', labelAr: 'الإنجليزية', labelZh: '英语', nativeLabel: 'English' },
+  { id: 'bn', labelBn: 'বাংলা', labelEn: 'Bengali', labelAr: 'البنغالية', labelZh: '孟加拉语', nativeLabel: 'বাংলা' },
+  { id: 'zh', labelBn: 'চাইনিজ', labelEn: 'Chinese', labelAr: 'الصينية', labelZh: '中文', nativeLabel: '中文' },
 ];
 
-export type TranslationLanguage = 'bn' | 'en' | 'ar';
+export type TranslationLanguage = 'bn' | 'en' | 'ar' | 'zh';
 
 export interface InlineTranslationOption {
   id: TranslationLanguage;
   labelBn: string;
+  labelEn: string;
+  labelAr: string;
+  labelZh: string;
 }
 
 export const INLINE_TRANSLATION_OPTIONS: InlineTranslationOption[] = [
-  { id: 'bn', labelBn: 'বাংলা' },
-  { id: 'en', labelBn: 'ইংরেজি' },
-  { id: 'ar', labelBn: 'আরবি' },
+  { id: 'bn', labelBn: 'বাংলা', labelEn: 'Bengali', labelAr: 'البنغالية', labelZh: '孟加拉语' },
+  { id: 'en', labelBn: 'ইংরেজি', labelEn: 'English', labelAr: 'الإنجليزية', labelZh: '英语' },
+  { id: 'ar', labelBn: 'আরবি', labelEn: 'Arabic', labelAr: 'العربية', labelZh: '阿拉伯语' },
+  { id: 'zh', labelBn: 'চাইনিজ', labelEn: 'Chinese', labelAr: 'الصينية', labelZh: '中文' },
 ];
 
-export const DEFAULT_TRANSLATION_ORDER: TranslationLanguage[] = ['bn', 'en', 'ar'];
+export const DEFAULT_TRANSLATION_ORDER: TranslationLanguage[] = ['bn', 'en', 'ar', 'zh'];
 
 export interface BookmarkItem {
   suraId: number;
