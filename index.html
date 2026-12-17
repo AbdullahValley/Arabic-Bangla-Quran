@@ -117,9 +117,7 @@
                 : 0;
           var rawLang = params.get('lang');
           var validLang =
-            rawLang === 'bn' || rawLang === 'en' || rawLang === 'ar' || rawLang === 'zh'
-              ? rawLang
-              : '';
+            rawLang === 'en' || rawLang === 'ar' || rawLang === 'zh' ? rawLang : '';
           var cParams = new URLSearchParams();
           if (sId >= 1 && sId <= 114) cParams.set('surah', String(sId));
           if (validLang) cParams.set('lang', validLang);
@@ -139,8 +137,8 @@
           document.head.appendChild(llmsLink);
 
           var langs = [
-            ['bn', 'bn'],
-            ['bn-BD', 'bn'],
+            ['bn', ''],
+            ['bn-BD', ''],
             ['en', 'en'],
             ['en-US', 'en'],
             ['ar', 'ar'],
@@ -151,11 +149,12 @@
           for (var i = 0; i < langs.length; i++) {
             var aParams = new URLSearchParams();
             if (sId >= 1 && sId <= 114) aParams.set('surah', String(sId));
-            aParams.set('lang', langs[i][1]);
+            if (langs[i][1]) aParams.set('lang', langs[i][1]);
+            var aQuery = aParams.toString();
             var aLink = document.createElement('link');
             aLink.rel = 'alternate';
             aLink.hreflang = langs[i][0];
-            aLink.href = base + '/?' + aParams.toString();
+            aLink.href = aQuery ? base + '/?' + aQuery : base + '/';
             document.head.appendChild(aLink);
           }
           var xLink = document.createElement('link');
