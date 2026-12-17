@@ -361,8 +361,11 @@ export function buildLanguageUrl(
   if (surahId && surahId >= 1 && surahId <= 114) {
     params.set('surah', String(surahId));
   }
-  params.set('lang', lang);
-  return `${cleanOrigin}/?${params.toString()}`;
+  if (lang !== 'bn') {
+    params.set('lang', lang);
+  }
+  const query = params.toString();
+  return query ? `${cleanOrigin}/?${query}` : `${cleanOrigin}/`;
 }
 
 export function getSeoMetadata(options: {
@@ -415,17 +418,7 @@ export function getSeoMetadata(options: {
     }
   }
 
-  const canonicalParams = new URLSearchParams();
-  if (validSurahId) {
-    canonicalParams.set('surah', String(validSurahId));
-  }
-  if (hasExplicitLangParam || lang !== 'bn') {
-    canonicalParams.set('lang', lang);
-  }
-  const canonicalQuery = canonicalParams.toString();
-  const canonicalUrl = canonicalQuery
-    ? `${cleanOrigin}/?${canonicalQuery}`
-    : `${cleanOrigin}/`;
+  const canonicalUrl = buildLanguageUrl(cleanOrigin, lang, validSurahId);
 
   const alternates: { hreflang: string; href: string }[] = [];
   for (const altLang of SEO_LANGUAGES) {
@@ -749,7 +742,7 @@ export function buildSitemapXml(origin: string): string {
 
   const urls: string[] = [];
 
-  // Default Home + 4 Regional Language Home Pages
+  // Default Home + Regional Language Home Pages (bn is canonical at /)
   urls.push(
     [
       '  <url>',
@@ -763,6 +756,7 @@ export function buildSitemapXml(origin: string): string {
   );
 
   for (const lang of SEO_LANGUAGES) {
+    if (lang === 'bn') continue;
     urls.push(
       [
         '  <url>',
@@ -907,31 +901,68 @@ export function syncDocumentSeo(options: {
   }
 
   const origin = resolveClientAppBaseUrl();
-  const meta = getSeoMetadata({
+  const params = new URLSearchParams(window.location.search);
+  const urlLangParam = params.get('lang');
+  const urlLang: TafsirLanguage =
+    urlLangParam === 'bn' ||
+    urlLangParam === 'en' ||
+    urlLangParam === 'ar' ||
+    urlLangParam === 'zh'
+      ? urlLangParam
+      : 'bn';
+
+  let urlSurahNum = Number(params.get('surah'));
+  if (!Number.isInteger(urlSurahNum) || urlSurahNum < 1 || urlSurahNum > 114) {
+    const pathMatch = window.location.pathname.match(/\/surah\/(\d{1,3})\/?$/);
+    urlSurahNum = pathMatch ? Number(pathMatch[1]) : 0;
+  }
+  const urlSurahId =
+    Number.isInteger(urlSurahNum) && urlSurahNum >= 1 && urlSurahNum <= 114
+      ? urlSurahNum
+      : null;
+
+  // Keep canonical, hreflang, and og:url strictly anchored to the actual URL so
+  // JS rendering never contradicts the server-rendered canonical on / or ?surah=N.
+  const canonicalMeta = getSeoMetadata({
+    origin,
+    lang: urlLang,
+    surahId: urlSurahId,
+    surahNameBn:
+      urlSurahId && options.surah?.id === urlSurahId
+        ? options.surah.nameBn
+        : undefined,
+    ayahCount:
+      urlSurahId && options.surah?.id === urlSurahId
+        ? options.surah.ayahCount
+        : undefined,
+    hasExplicitLangParam: urlLangParam !== null,
+  });
+
+  const displayMeta = getSeoMetadata({
     origin,
     lang: options.lang,
     surahId: options.surah?.id,
     surahNameBn: options.surah?.nameBn,
     ayahCount: options.surah?.ayahCount,
-    hasExplicitLangParam: true,
+    hasExplicitLangParam: urlLangParam !== null,
   });
 
-  document.title = meta.title;
-  document.documentElement.lang = meta.lang;
-  document.documentElement.dir = meta.dir;
+  document.title = displayMeta.title;
+  document.documentElement.lang = displayMeta.lang;
+  document.documentElement.dir = displayMeta.dir;
 
-  upsertHeadMeta('name', 'description', meta.description);
-  upsertHeadMeta('name', 'keywords', meta.keywords);
-  upsertHeadMeta('property', 'og:site_name', meta.siteName);
-  upsertHeadMeta('property', 'og:title', meta.title);
-  upsertHeadMeta('property', 'og:description', meta.description);
-  upsertHeadMeta('property', 'og:url', meta.canonicalUrl);
-  upsertHeadMeta('property', 'og:locale', meta.ogLocale);
-  upsertHeadMeta('property', 'og:image', meta.imageUrl);
-  upsertHeadMeta('property', 'og:image:alt', meta.imageAlt);
-  upsertHeadMeta('name', 'twitter:title', meta.title);
-  upsertHeadMeta('name', 'twitter:description', meta.description);
-  upsertHeadMeta('name', 'twitter:image', meta.imageUrl);
+  upsertHeadMeta('name', 'description', displayMeta.description);
+  upsertHeadMeta('name', 'keywords', displayMeta.keywords);
+  upsertHeadMeta('property', 'og:site_name', displayMeta.siteName);
+  upsertHeadMeta('property', 'og:title', displayMeta.title);
+  upsertHeadMeta('property', 'og:description', displayMeta.description);
+  upsertHeadMeta('property', 'og:url', canonicalMeta.canonicalUrl);
+  upsertHeadMeta('property', 'og:locale', displayMeta.ogLocale);
+  upsertHeadMeta('property', 'og:image', canonicalMeta.imageUrl);
+  upsertHeadMeta('property', 'og:image:alt', displayMeta.imageAlt);
+  upsertHeadMeta('name', 'twitter:title', displayMeta.title);
+  upsertHeadMeta('name', 'twitter:description', displayMeta.description);
+  upsertHeadMeta('name', 'twitter:image', canonicalMeta.imageUrl);
 
   let canonicalLink = document.head.querySelector<HTMLLinkElement>(
     'link[rel="canonical"]'
@@ -941,7 +972,7 @@ export function syncDocumentSeo(options: {
     canonicalLink.rel = 'canonical';
     document.head.appendChild(canonicalLink);
   }
-  canonicalLink.href = meta.canonicalUrl;
+  canonicalLink.href = canonicalMeta.canonicalUrl;
 
   let llmsLink = document.head.querySelector<HTMLLinkElement>(
     'link[rel="alternate"][type="text/plain"]'
@@ -958,7 +989,7 @@ export function syncDocumentSeo(options: {
   document.head
     .querySelectorAll('link[rel="alternate"][hreflang]')
     .forEach((node) => node.remove());
-  for (const alt of meta.alternates) {
+  for (const alt of canonicalMeta.alternates) {
     const link = document.createElement('link');
     link.rel = 'alternate';
     link.hreflang = alt.hreflang;
@@ -975,5 +1006,5 @@ export function syncDocumentSeo(options: {
     ldScript.type = 'application/ld+json';
     document.head.appendChild(ldScript);
   }
-  ldScript.textContent = JSON.stringify(meta.jsonLdGraph);
+  ldScript.textContent = JSON.stringify(canonicalMeta.jsonLdGraph);
 }
