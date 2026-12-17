@@ -157,6 +157,8 @@ export interface AppCopy {
   languageAppAndAyahHeading: string;
   languageMenuHeading: string;
   languageSelectedLabel: (nativeLangName: string) => string;
+  ayahModalLanguageHeading: string;
+  ayahLanguageSelectedLabel: (nativeLangName: string) => string;
   smallLabel: string;
   largeLabel: string;
   pageThemeHeading: string;
@@ -512,9 +514,11 @@ const BN_COPY: AppCopy = {
   arabicSizeHeading: 'আমার প্রিয় আরবি লেখা',
   translationOrderHeading: 'আমার অনুবাদের ক্রম',
   translationSizeHeading: 'আমার পছন্দের সাইজ',
-  languageAppAndAyahHeading: 'অ্যাপ ও আয়াত নম্বরের ভাষা',
-  languageMenuHeading: 'অ্যাপ ও আয়াত নম্বরের ভাষা নির্বাচন',
-  languageSelectedLabel: (nativeLangName) => `ভাষা ও অনুবাদ: ${nativeLangName}`,
+  languageAppAndAyahHeading: 'অ্যাপের ভাষা',
+  languageMenuHeading: 'অ্যাপের ভাষা নির্বাচন',
+  languageSelectedLabel: (nativeLangName) => `অ্যাপের ভাষা: ${nativeLangName}`,
+  ayahModalLanguageHeading: 'আয়াত নম্বর ও ক্লিক মোডালের ভাষা',
+  ayahLanguageSelectedLabel: (nativeLangName) => `আয়াত ও মোডাল: ${nativeLangName}`,
   smallLabel: 'ছোট',
   largeLabel: 'বড়',
   pageThemeHeading: 'আমার পৃষ্ঠার রঙ',
@@ -865,9 +869,11 @@ const EN_COPY: AppCopy = {
   arabicSizeHeading: 'Arabic Font Size',
   translationOrderHeading: 'Translations & Order',
   translationSizeHeading: 'Translation Font Size',
-  languageAppAndAyahHeading: 'App & Ayah Translation Language',
-  languageMenuHeading: 'App & Ayah Number Language',
-  languageSelectedLabel: (nativeLangName) => `Language: ${nativeLangName}`,
+  languageAppAndAyahHeading: 'App Language',
+  languageMenuHeading: 'Select App Language',
+  languageSelectedLabel: (nativeLangName) => `App Language: ${nativeLangName}`,
+  ayahModalLanguageHeading: 'Ayah Number & Modal Translation',
+  ayahLanguageSelectedLabel: (nativeLangName) => `Ayah & Modal: ${nativeLangName}`,
   smallLabel: 'Small',
   largeLabel: 'Large',
   pageThemeHeading: 'Page Theme',
@@ -1218,9 +1224,11 @@ const AR_COPY: AppCopy = {
   arabicSizeHeading: 'حجم الخط القرآني',
   translationOrderHeading: 'الترجمة والتفسير والترتيب',
   translationSizeHeading: 'حجم خط الترجمة',
-  languageAppAndAyahHeading: 'لغة التطبيق والترجمة',
-  languageMenuHeading: 'اختر لغة التطبيق وأرقام الآيات',
-  languageSelectedLabel: (nativeLangName) => `اللغة: ${nativeLangName}`,
+  languageAppAndAyahHeading: 'لغة التطبيق',
+  languageMenuHeading: 'اختر لغة التطبيق',
+  languageSelectedLabel: (nativeLangName) => `لغة التطبيق: ${nativeLangName}`,
+  ayahModalLanguageHeading: 'لغة أرقام الآيات ونافذة التفسير',
+  ayahLanguageSelectedLabel: (nativeLangName) => `رقم الآية والتفسير: ${nativeLangName}`,
   smallLabel: 'صغير',
   largeLabel: 'كبير',
   pageThemeHeading: 'مظهر الصفحة',
@@ -1574,9 +1582,11 @@ const ZH_COPY: AppCopy = {
   arabicSizeHeading: '阿拉伯语字号',
   translationOrderHeading: '译文选择与排序',
   translationSizeHeading: '译文字号',
-  languageAppAndAyahHeading: '应用界面与经文数字语言',
-  languageMenuHeading: '选择界面及经文数字语言',
-  languageSelectedLabel: (nativeLangName) => `语言与数字：${nativeLangName}`,
+  languageAppAndAyahHeading: '应用界面语言',
+  languageMenuHeading: '选择应用界面语言',
+  languageSelectedLabel: (nativeLangName) => `应用语言：${nativeLangName}`,
+  ayahModalLanguageHeading: '节号与点击译注弹窗语言',
+  ayahLanguageSelectedLabel: (nativeLangName) => `节号与弹窗：${nativeLangName}`,
   smallLabel: '较小',
   largeLabel: '较大',
   pageThemeHeading: '页面主题',
