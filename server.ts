@@ -1,10 +1,19 @@
 import 'dotenv/config';
+import fs from 'fs';
 import { createServer as createHttpServer } from 'http';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import {
+  buildLlmsTxt,
+  buildRobotsTxt,
+  buildSitemapXml,
+  getSeoMetadata,
+  injectSeoIntoHtml,
+  normalizeSeoLang,
+} from './src/utils/seo.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -497,16 +506,141 @@ async function startServer() {
     }
   );
 
+  const loadSurahCatalogMeta = (() => {
+    let cached: { namesBn: Record<number, string>; ayahCounts: Record<number, number> } | null =
+      null;
+    const bnToAscii = (str: string) =>
+      str.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+    return () => {
+      if (cached) return cached;
+      const namesBn: Record<number, string> = {};
+      const ayahCounts: Record<number, number> = {};
+      try {
+        const filePath = path.resolve(
+          __dirname,
+          'public',
+          'assets',
+          'aistudio',
+          'surahs_fa8c1836.json'
+        );
+        if (fs.existsSync(filePath)) {
+          const rawList = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Array<{
+            সিরিয়াল_নম্বর?: string;
+            নাম?: string;
+            আয়াত_সংখ্যা?: string;
+          }>;
+          for (const item of rawList) {
+            const id = Number(bnToAscii(String(item.সিরিয়াল_নম্বর ?? '')));
+            const count = Number(bnToAscii(String(item.আয়াত_সংখ্যা ?? '')));
+            if (Number.isInteger(id) && id >= 1 && id <= 114) {
+              if (item.নাম) namesBn[id] = item.নাম;
+              if (Number.isInteger(count) && count > 0) ayahCounts[id] = count;
+            }
+          }
+        }
+      } catch {
+        // Fallback cleanly to SURAH_NAMES_BY_ID
+      }
+      cached = { namesBn, ayahCounts };
+      return cached;
+    };
+  })();
+
+  const getRequestOrigin = (req: Request): string => {
+    const envUrl = process.env.APP_URL?.trim();
+    if (envUrl) {
+      return envUrl.replace(/\/+$/, '');
+    }
+    const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https');
+    const proto = protoHeader.split(',')[0].trim() || 'https';
+    const hostHeader = String(
+      req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000'
+    );
+    const host = hostHeader.split(',')[0].trim();
+    return `${proto}://${host}`;
+  };
+
+  const resolveSeoForRequest = (req: Request) => {
+    const origin = getRequestOrigin(req);
+    const rawLang = typeof req.query.lang === 'string' ? req.query.lang : undefined;
+    const hasExplicitLangParam =
+      rawLang === 'bn' || rawLang === 'en' || rawLang === 'ar' || rawLang === 'zh';
+    const lang = normalizeSeoLang(rawLang);
+
+    let surahId: number | null = null;
+    const pathMatch = req.path.match(/^\/surah\/(\d{1,3})\/?$/);
+    if (pathMatch) {
+      surahId = Number(pathMatch[1]);
+    } else if (typeof req.query.surah === 'string') {
+      surahId = Number(req.query.surah);
+    }
+    if (!surahId || !Number.isInteger(surahId) || surahId < 1 || surahId > 114) {
+      surahId = null;
+    }
+
+    const catalog = loadSurahCatalogMeta();
+    return getSeoMetadata({
+      origin,
+      lang,
+      surahId,
+      surahNameBn: surahId ? catalog.namesBn[surahId] : undefined,
+      ayahCount: surahId ? catalog.ayahCounts[surahId] : undefined,
+      hasExplicitLangParam,
+    });
+  };
+
+  // Search, Answer & AI Crawler Discovery Endpoints (SEO / AEO / GEO)
+  app.get('/robots.txt', (req: Request, res: Response) => {
+    res
+      .type('text/plain; charset=utf-8')
+      .set('Cache-Control', 'public, max-age=3600')
+      .send(buildRobotsTxt(getRequestOrigin(req)));
+  });
+
+  app.get('/sitemap.xml', (req: Request, res: Response) => {
+    res
+      .type('application/xml; charset=utf-8')
+      .set('Cache-Control', 'public, max-age=3600')
+      .send(buildSitemapXml(getRequestOrigin(req)));
+  });
+
+  app.get('/llms.txt', (req: Request, res: Response) => {
+    res
+      .type('text/markdown; charset=utf-8')
+      .set('Cache-Control', 'public, max-age=3600')
+      .send(buildLlmsTxt(getRequestOrigin(req), false));
+  });
+
+  app.get('/llms-full.txt', (req: Request, res: Response) => {
+    const catalog = loadSurahCatalogMeta();
+    res
+      .type('text/markdown; charset=utf-8')
+      .set('Cache-Control', 'public, max-age=3600')
+      .send(buildLlmsTxt(getRequestOrigin(req), true, catalog.namesBn));
+  });
+
   const httpServer = createHttpServer(app);
 
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    const prodHtmlPath = path.join(distDir, 'index.html');
+    app.use(express.static(distDir, { index: false }));
     app.use(['/assets', '/data', '/fonts'], (_req: Request, res: Response) => {
       res.status(404).json({ error: 'স্ট্যাটিক ফাইল পাওয়া যায়নি।' });
     });
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    app.get('*', (req: Request, res: Response) => {
+      if (!fs.existsSync(prodHtmlPath)) {
+        res.status(404).send('Not Found');
+        return;
+      }
+      const rawHtml = fs.readFileSync(prodHtmlPath, 'utf8');
+      const meta = resolveSeoForRequest(req);
+      const html = injectSeoIntoHtml(rawHtml, meta);
+      res
+        .status(200)
+        .set('Content-Type', 'text/html; charset=utf-8')
+        .set('Content-Language', meta.lang)
+        .send(html);
     });
   } else {
     const { createServer: createViteServer } = await import('vite');
@@ -523,6 +657,29 @@ async function startServer() {
       },
       appType: 'spa',
     });
+
+    app.get(['/', '/surah/:id'], async (req: Request, res: Response, next: NextFunction) => {
+      const accept = String(req.headers.accept || '');
+      if (!accept.includes('text/html')) {
+        next();
+        return;
+      }
+      try {
+        const templatePath = path.resolve(__dirname, 'index.html');
+        const rawHtml = fs.readFileSync(templatePath, 'utf8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
+        const meta = resolveSeoForRequest(req);
+        const html = injectSeoIntoHtml(transformed, meta);
+        res
+          .status(200)
+          .set('Content-Type', 'text/html; charset=utf-8')
+          .set('Content-Language', meta.lang)
+          .send(html);
+      } catch (err) {
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
   }
 
