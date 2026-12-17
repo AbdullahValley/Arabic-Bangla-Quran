@@ -26,6 +26,25 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          const distHtmlPath = path.resolve(distDir, 'index.html');
+          if (fs.existsSync(distHtmlPath)) {
+            const siteUrl = (
+              process.env.VITE_SITE_URL ||
+              process.env.SITE_URL ||
+              ''
+            )
+              .trim()
+              .replace(/\/+$/, '');
+            const canonicalHref = siteUrl ? `${siteUrl}/` : './';
+            let html = fs.readFileSync(distHtmlPath, 'utf8');
+            if (!/<link\s+rel=["']canonical["']/i.test(html)) {
+              html = html.replace(
+                '<!-- SEO_META_START -->',
+                `<!-- SEO_META_START -->\n    <link rel="canonical" href="${canonicalHref}" />`
+              );
+              fs.writeFileSync(distHtmlPath, html, 'utf8');
+            }
+          }
         },
       },
     ],
