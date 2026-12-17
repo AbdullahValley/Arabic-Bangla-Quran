@@ -671,17 +671,36 @@ async function startServer() {
       appType: 'spa',
     });
 
-    app.get(['/', '/index.html', '/surah/:id'], async (req: Request, res: Response, next: NextFunction) => {
+    app.get('*', async (req: Request, res: Response, next: NextFunction) => {
+      const reqPath = req.path;
+      const isInternalOrAsset =
+        reqPath.startsWith('/@') ||
+        reqPath.startsWith('/src/') ||
+        reqPath.startsWith('/node_modules/') ||
+        reqPath.startsWith('/assets/') ||
+        reqPath.startsWith('/data/') ||
+        reqPath.startsWith('/fonts/') ||
+        reqPath.startsWith('/api/') ||
+        'import' in req.query ||
+        'html-proxy' in req.query ||
+        (/\.[a-z0-9]+$/i.test(reqPath) && !reqPath.endsWith('/index.html'));
+
+      if (isInternalOrAsset) {
+        next();
+        return;
+      }
+
       const accept = String(req.headers.accept || '');
       const isExplicitNonHtml =
         accept.length > 0 &&
         !accept.includes('text/html') &&
         !accept.includes('application/xhtml+xml') &&
         !accept.includes('*/*');
-      if (isExplicitNonHtml || 'import' in req.query || 'html-proxy' in req.query) {
+      if (isExplicitNonHtml) {
         next();
         return;
       }
+
       try {
         const templatePath = path.resolve(__dirname, 'index.html');
         const rawHtml = fs.readFileSync(templatePath, 'utf8');
