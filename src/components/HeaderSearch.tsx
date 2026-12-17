@@ -32,6 +32,7 @@ interface HeaderSearchProps {
   theme: ThemeMode;
   onOpenChange?: (isOpen: boolean) => void;
   closeSignal?: number;
+  initialSearchQuery?: string;
 }
 
 interface RecentSearchItem {
@@ -166,10 +167,13 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
   theme,
   onOpenChange,
   closeSignal = 0,
+  initialSearchQuery = '',
 }) => {
   const { lang, copy, n, surahName, surahMeaning } = useAppLanguage();
-  const [query, setQuery] = useState('');
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [query, setQuery] = useState(initialSearchQuery);
+  const [dropdownOpen, setDropdownOpen] = useState(
+    Boolean(initialSearchQuery.trim())
+  );
   const [recentSearches, setRecentSearches] = useState<RecentSearchItem[]>(() =>
     loadRecentSearches()
   );
