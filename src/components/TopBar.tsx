@@ -67,6 +67,7 @@ interface TopBarProps {
   bookmarkCount: number;
   onOpenBookmarks: () => void;
   headerVisible: boolean;
+  initialSearchQuery?: string;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -102,6 +103,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   bookmarkCount,
   onOpenBookmarks,
   headerVisible,
+  initialSearchQuery = '',
 }) => {
   const { copy, n } = useAppLanguage();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -382,6 +384,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               onSelectSurah={onSelectSurah}
               theme={theme}
               closeSignal={closeSearchSeq}
+              initialSearchQuery={initialSearchQuery}
               onOpenChange={(isOpen) => {
                 setSearchOpen(isOpen);
                 if (isOpen) {
