@@ -1367,7 +1367,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                               {copy.ayahWord}{' '}
                               {formatDigitsByLang(
                                 toEnglishDigits(ayah.displayNumber),
-                                uiLang
+                                tafsirLanguage
                               )}
                             </span>
                             {actionButtons}
@@ -1532,7 +1532,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                         {copy.ayahWord}{' '}
                         {formatDigitsByLang(
                           toEnglishDigits(ayah.displayNumber),
-                          uiLang
+                          tafsirLanguage
                         )}
                       </span>
                       {actionButtons}
