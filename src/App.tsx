@@ -51,6 +51,7 @@ import { AppLanguageProvider } from './contexts/AppLanguageContext';
 import { markPdfCouponUsed } from './utils/pdfCoupons';
 import { getAppCopy, getAudioErrorNotice } from './utils/i18n';
 import { loadDefaultMergedQuran } from './utils/quranMerge';
+import { syncDocumentSeo } from './utils/seo';
 
 interface GrammarDeepLink {
   surahId: number;
@@ -58,24 +59,81 @@ interface GrammarDeepLink {
   wordNumber: number; // 1-based word number
 }
 
-function parseGrammarDeepLink(): GrammarDeepLink | null {
-  if (typeof window === 'undefined') return null;
-  const params = new URLSearchParams(window.location.search);
-  const surahId = Number(params.get('surah'));
-  const ayahNumber = Number(params.get('ayah'));
-  const wordNumber = Number(params.get('word'));
-  if (
-    Number.isInteger(surahId) &&
-    surahId >= 1 &&
-    surahId <= 114 &&
-    Number.isInteger(ayahNumber) &&
-    ayahNumber >= 1 &&
-    Number.isInteger(wordNumber) &&
-    wordNumber >= 1
-  ) {
-    return { surahId, ayahNumber, wordNumber };
+interface InitialUrlIntent {
+  lang: TafsirLanguage | null;
+  surahId: number | null;
+  ayahNumber: number | null;
+  searchQuery: string;
+  grammarDeepLink: GrammarDeepLink | null;
+}
+
+function parseInitialUrlIntent(): InitialUrlIntent {
+  if (typeof window === 'undefined') {
+    return {
+      lang: null,
+      surahId: null,
+      ayahNumber: null,
+      searchQuery: '',
+      grammarDeepLink: null,
+    };
   }
-  return null;
+  const params = new URLSearchParams(window.location.search);
+  const rawLang = params.get('lang');
+  const lang: TafsirLanguage | null =
+    rawLang === 'ar' || rawLang === 'en' || rawLang === 'bn' || rawLang === 'zh'
+      ? rawLang
+      : null;
+
+  let surahNum = Number(params.get('surah'));
+  if (!Number.isInteger(surahNum) || surahNum < 1 || surahNum > 114) {
+    const pathMatch = window.location.pathname.match(/^\/surah\/(\d{1,3})\/?$/);
+    surahNum = pathMatch ? Number(pathMatch[1]) : 0;
+  }
+  const surahId =
+    Number.isInteger(surahNum) && surahNum >= 1 && surahNum <= 114
+      ? surahNum
+      : null;
+
+  const ayahNum = Number(params.get('ayah'));
+  const ayahNumber =
+    Number.isInteger(ayahNum) && ayahNum >= 1 && ayahNum <= 286 ? ayahNum : null;
+
+  const wordNum = Number(params.get('word'));
+  const grammarDeepLink =
+    surahId !== null &&
+    ayahNumber !== null &&
+    Number.isInteger(wordNum) &&
+    wordNum >= 1
+      ? { surahId, ayahNumber, wordNumber: wordNum }
+      : null;
+
+  const searchQuery = (params.get('q') ?? '').trim();
+
+  return {
+    lang,
+    surahId,
+    ayahNumber,
+    searchQuery,
+    grammarDeepLink,
+  };
+}
+
+function detectBrowserPreferredLang(): TafsirLanguage {
+  if (typeof navigator === 'undefined') return 'bn';
+  const langs = [
+    ...(Array.isArray(navigator.languages) ? navigator.languages : []),
+    navigator.language,
+  ]
+    .filter((l): l is string => typeof l === 'string' && l.length > 0)
+    .map((l) => l.toLowerCase());
+
+  for (const l of langs) {
+    if (l.startsWith('bn')) return 'bn';
+    if (l.startsWith('ar')) return 'ar';
+    if (l.startsWith('zh')) return 'zh';
+    if (l.startsWith('en')) return 'en';
+  }
+  return 'bn';
 }
 
 const STORAGE_SURAH = 'quran_book_last_surah_v1';
@@ -129,8 +187,12 @@ function getDefaultBangladeshTheme(): ThemeMode {
 
 export default function App() {
   useScreenWakeLock(true);
-  const initialDeepLinkRef = useRef<GrammarDeepLink | null>(parseGrammarDeepLink());
+  const initialUrlIntentRef = useRef<InitialUrlIntent>(parseInitialUrlIntent());
+  const initialDeepLinkRef = useRef<GrammarDeepLink | null>(
+    initialUrlIntentRef.current.grammarDeepLink
+  );
   const deepLinkConsumedRef = useRef(false);
+  const initialSurahJumpConsumedRef = useRef(false);
 
   const [surahs, setSurahs] = useState<MergedSurah[]>([]);
   const [loading, setLoading] = useState(true);
@@ -154,13 +216,15 @@ export default function App() {
 
   const [activeView, setActiveView] = useState<ActiveView>('reader');
   const [currentSurahId, setCurrentSurahId] = useState<number>(() => {
-    if (initialDeepLinkRef.current) {
-      return initialDeepLinkRef.current.surahId;
+    if (initialUrlIntentRef.current.surahId !== null) {
+      return initialUrlIntentRef.current.surahId;
     }
     const saved = Number(readStorageItem(STORAGE_SURAH));
     return saved >= 1 && saved <= 114 ? saved : 1;
   });
-  const [highlightedAyah, setHighlightedAyah] = useState<number | null>(null);
+  const [highlightedAyah, setHighlightedAyah] = useState<number | null>(
+    () => initialUrlIntentRef.current.ayahNumber
+  );
   const [ayahJumpSeq, setAyahJumpSeq] = useState(0);
 
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
@@ -249,9 +313,19 @@ export default function App() {
     if (legacyMode === 'none') {
       return [];
     }
-    return readStorageItem(STORAGE_SHOW_BENGALI_LEGACY) === 'true'
-      ? ['bn']
-      : [];
+    const legacyBn = readStorageItem(STORAGE_SHOW_BENGALI_LEGACY);
+    if (legacyBn === 'true') {
+      return ['bn'];
+    }
+    if (initialUrlIntentRef.current.lang) {
+      return [initialUrlIntentRef.current.lang];
+    }
+    const savedLang = readStorageItem(STORAGE_TAFSIR_LANG);
+    if (!savedLang) {
+      const detected = detectBrowserPreferredLang();
+      if (detected !== 'bn') return [detected];
+    }
+    return [];
   });
 
   const [translationOrder, setTranslationOrder] = useState<
@@ -312,11 +386,14 @@ export default function App() {
   });
 
   const [tafsirLanguage, setTafsirLanguage] = useState<TafsirLanguage>(() => {
+    if (initialUrlIntentRef.current.lang) {
+      return initialUrlIntentRef.current.lang;
+    }
     const saved = readStorageItem(STORAGE_TAFSIR_LANG);
     if (saved === 'ar' || saved === 'en' || saved === 'bn' || saved === 'zh') {
       return saved;
     }
-    return 'bn';
+    return detectBrowserPreferredLang();
   });
   const copy = useMemo(() => getAppCopy(tafsirLanguage), [tafsirLanguage]);
   const copyRef = useRef(copy);
@@ -426,6 +503,19 @@ export default function App() {
     });
   }, [surahs]);
 
+  // Trigger scroll jump when landing via ?surah=N&ayah=M without word deep link
+  useEffect(() => {
+    if (initialSurahJumpConsumedRef.current || surahs.length === 0) return;
+    initialSurahJumpConsumedRef.current = true;
+    if (
+      !initialDeepLinkRef.current &&
+      initialUrlIntentRef.current.surahId !== null &&
+      initialUrlIntentRef.current.ayahNumber !== null
+    ) {
+      setAyahJumpSeq((seq) => seq + 1);
+    }
+  }, [surahs]);
+
   // Sync Tailwind dark class, theme attribute, and browser status-bar theme-color on <html>
   useEffect(() => {
     const root = document.documentElement;
@@ -523,6 +613,20 @@ export default function App() {
     () => surahs.find((s) => s.id === currentSurahId) ?? surahs[0] ?? null,
     [surahs, currentSurahId]
   );
+
+  useEffect(() => {
+    syncDocumentSeo({
+      lang: tafsirLanguage,
+      surah:
+        activeView === 'reader' && currentSurah
+          ? {
+              id: currentSurah.id,
+              nameBn: currentSurah.name,
+              ayahCount: currentSurah.ayahCount,
+            }
+          : null,
+    });
+  }, [tafsirLanguage, activeView, currentSurah]);
 
   const currentAyahNumber = useMemo(() => {
     if (highlightedAyah != null) return highlightedAyah;
@@ -945,6 +1049,7 @@ export default function App() {
         canDownload={!loading && surahs.length > 0}
         bookmarkCount={bookmarks.length}
         headerVisible={headerVisible}
+        initialSearchQuery={initialUrlIntentRef.current.searchQuery}
         onOpenBookmarks={() => {
           setMobileSettingsOpen(false);
           if (sidebarOpen && sidebarTab === 'bookmarks') {
