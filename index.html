@@ -95,7 +95,13 @@
     <script>
       (function () {
         try {
-          if (document.head.querySelector('link[rel="canonical"]')) return;
+          var existingCanonical = document.head.querySelector('link[rel="canonical"]');
+          if (
+            existingCanonical &&
+            /^https?:\/\//i.test(existingCanonical.getAttribute('href') || '')
+          ) {
+            return;
+          }
           var u = new URL(window.location.href);
           var cleanPath = u.pathname
             .replace(/\/index\.html$/i, '/')
@@ -124,10 +130,14 @@
           var cQuery = cParams.toString();
           var canonicalUrl = cQuery ? base + '/?' + cQuery : base + '/';
 
-          var cLink = document.createElement('link');
-          cLink.rel = 'canonical';
-          cLink.href = canonicalUrl;
-          document.head.appendChild(cLink);
+          if (existingCanonical) {
+            existingCanonical.href = canonicalUrl;
+          } else {
+            var cLink = document.createElement('link');
+            cLink.rel = 'canonical';
+            cLink.href = canonicalUrl;
+            document.head.appendChild(cLink);
+          }
 
           var llmsLink = document.createElement('link');
           llmsLink.rel = 'alternate';
