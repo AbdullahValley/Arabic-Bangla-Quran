@@ -249,7 +249,8 @@ export function normalizeQuranArabicForDisplay(text: string): string {
     );
 }
 
-const BASE_URL = import.meta.env?.BASE_URL || '/';
+const BASE_URL =
+  import.meta.env?.BASE_URL === '/' ? './' : import.meta.env?.BASE_URL || './';
 
 async function parseJsonResponse<T>(res: Response, label: string): Promise<T> {
   const rawText = await res.text();

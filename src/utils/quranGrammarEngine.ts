@@ -395,7 +395,9 @@ function deriveStandardSarf(rootRaw: string, vf: string, lang: TafsirLanguage = 
   }
 }
 
-const MORPHOLOGY_BASE = `${import.meta.env.BASE_URL || '/'}data/morphology`;
+const APP_BASE =
+  import.meta.env.BASE_URL === '/' ? './' : import.meta.env.BASE_URL || './';
+const MORPHOLOGY_BASE = `${APP_BASE}data/morphology`;
 
 async function loadSurahMorphology(
   surahId: number,

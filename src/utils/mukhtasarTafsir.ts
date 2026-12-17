@@ -17,7 +17,8 @@ export interface MukhtasarTafsirResult {
   ayahKeys?: string[];
 }
 
-const BASE_URL = import.meta.env.BASE_URL || '/';
+const BASE_URL =
+  import.meta.env.BASE_URL === '/' ? './' : import.meta.env.BASE_URL || './';
 
 const TAFSIR_ASSET_PATHS: Record<RemoteTafsirLanguage, string> = {
   ar: `${BASE_URL}assets/aistudio/Arabic-Mukhtasar_646145a4.json`,

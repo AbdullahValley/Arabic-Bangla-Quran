@@ -3684,7 +3684,9 @@ function downloadPrintableBookHtml(
 ): string {
   const fileName = `Tadabbur-Al-Quran-${spec.id}-Print.html`;
   const origin =
-    typeof window !== 'undefined' && window.location ? window.location.origin : '';
+    typeof window !== 'undefined' && window.location
+      ? new URL('./', window.location.href).href.replace(/\/+$/, '')
+      : '';
   const uiFontCss = getPdfUiFontFamily(uiLanguage);
   const bookCopy = getPdfBookCopy(uiLanguage);
   const isAr = uiLanguage === 'ar';

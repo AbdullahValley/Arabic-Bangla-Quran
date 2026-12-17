@@ -1,14 +1,7 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-@font-face {
-  font-family: 'qpc-nastaleeq';
-  src: url('/fonts/KFGQPCNastaleeq-Regular.ttf?v=3') format('truetype');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+0020, U+0030-0039, U+0600-0601, U+0621-063A, U+0640-0658, U+065C, U+065E, U+0660-0669, U+066E, U+0670-0671, U+06D4, U+06D6-06DE, U+06E0-06E3, U+06E5-06E9, U+06EC, U+200C-200F, U+FD30-FD35, U+FD50-FD8E, U+FD92-FDC7, U+FDF0-FDF5;
-}
+
 
 @font-face {
   font-family: 'madina-mushaf';

@@ -1013,10 +1013,10 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
               {(
                 [
-                  { id: 'en', label: 'English (US / Global)', href: '/?lang=en' },
-                  { id: 'ar', label: 'العربية (السعودية)', href: '/?lang=ar' },
-                  { id: 'zh', label: '简体中文 (中国)', href: '/?lang=zh' },
-                  { id: 'bn', label: 'বাংলা (বাংলাদেশ)', href: '/?lang=bn' },
+                  { id: 'en', label: 'English (US / Global)', href: './?lang=en' },
+                  { id: 'ar', label: 'العربية (السعودية)', href: './?lang=ar' },
+                  { id: 'zh', label: '简体中文 (中国)', href: './?lang=zh' },
+                  { id: 'bn', label: 'বাংলা (বাংলাদেশ)', href: './?lang=bn' },
                 ] as const
               ).map((item) => (
                 <a

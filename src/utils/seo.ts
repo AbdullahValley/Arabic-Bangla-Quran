@@ -886,7 +886,7 @@ export function syncDocumentSeo(options: {
     return;
   }
 
-  const origin = window.location.origin;
+  const origin = new URL('./', window.location.href).href.replace(/\/+$/, '');
   const meta = getSeoMetadata({
     origin,
     lang: options.lang,
