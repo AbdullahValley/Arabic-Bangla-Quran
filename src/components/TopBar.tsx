@@ -60,6 +60,8 @@ interface TopBarProps {
   onChangeReciter: (reciterId: ReciterId) => void;
   arabicFont: ArabicFontId;
   onChangeArabicFont: (font: ArabicFontId) => void;
+  appLanguage: TafsirLanguage;
+  onChangeAppLanguage: (lang: TafsirLanguage) => void;
   tafsirLanguage: TafsirLanguage;
   onChangeTafsirLanguage: (lang: TafsirLanguage) => void;
   onOpenPdfModal: () => void;
@@ -96,6 +98,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onChangeReciter,
   arabicFont,
   onChangeArabicFont,
+  appLanguage,
+  onChangeAppLanguage,
   tafsirLanguage,
   onChangeTafsirLanguage,
   onOpenPdfModal,
@@ -190,8 +194,8 @@ export const TopBar: React.FC<TopBarProps> = ({
     searchOpen ||
     langMenuOpen;
 
-  const activeNativeLang = getTafsirNativeLabel(tafsirLanguage);
-  const compactMobileLang = getCompactLanguageBadge(tafsirLanguage);
+  const activeNativeLang = getTafsirNativeLabel(appLanguage);
+  const compactMobileLang = getCompactLanguageBadge(appLanguage);
 
   const toggleLanguageMenu = () => {
     setLangMenuOpen((prev) => {
@@ -227,8 +231,8 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
         <div className="space-y-0.5">
           {TAFSIR_LANGUAGES.map((opt) => {
-            const active = tafsirLanguage === opt.id;
-            const localizedSub = getTafsirLanguageLabel(opt.id, tafsirLanguage);
+            const active = appLanguage === opt.id;
+            const localizedSub = getTafsirLanguageLabel(opt.id, appLanguage);
             return (
               <button
                 key={opt.id}
@@ -236,7 +240,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 role="menuitemradio"
                 aria-checked={active}
                 onClick={() => {
-                  onChangeTafsirLanguage(opt.id);
+                  onChangeAppLanguage(opt.id);
                   setLangMenuOpen(false);
                 }}
                 className={`flex w-full items-center justify-between gap-2 rounded px-2.5 py-1.5 text-start text-xs transition-colors ${
