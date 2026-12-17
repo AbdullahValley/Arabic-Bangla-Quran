@@ -531,10 +531,14 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
 
   return (
     <div ref={containerRef} className="relative w-full">
-      <div className="relative w-full">
-        <Search
-          className={`pointer-events-none absolute top-1/2 start-2.5 h-4 w-4 -translate-y-1/2 ${mutedClass}`}
-        />
+      <div
+        className={`flex w-full items-center gap-1 rounded-md border px-2 transition-colors focus-within:ring-1 ${
+          theme === 'dark'
+            ? 'focus-within:ring-emerald-500'
+            : 'focus-within:ring-[#14532D]'
+        } ${borderClass} ${inputBgClass}`}
+      >
+        <Search className={`h-4 w-4 shrink-0 ${mutedClass}`} />
         <input
           ref={inputRef}
           type="text"
@@ -552,13 +556,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
           }}
           placeholder={copy.searchPlaceholder}
           aria-label={copy.searchAria}
-          className={`font-book-serif w-full rounded-md border py-1.5 ps-8 text-xs outline-none transition-colors focus:ring-1 sm:text-sm ${
-            query ? 'pe-14' : 'pe-9'
-          } ${
-            theme === 'dark'
-              ? 'focus:ring-emerald-500'
-              : 'focus:ring-[#14532D]'
-          } ${borderClass} ${inputBgClass}`}
+          className="font-book-serif min-w-0 flex-1 bg-transparent py-1.5 text-xs text-inherit outline-none placeholder:text-inherit placeholder:opacity-60 sm:text-sm"
         />
         {query && (
           <button
@@ -570,7 +568,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
               inputRef.current?.focus();
             }}
             aria-label={copy.clearSearchAria}
-            className={`absolute top-1/2 end-8 -translate-y-1/2 rounded p-1 transition-colors ${mutedClass} ${cardHover}`}
+            className={`shrink-0 rounded p-1 transition-colors ${mutedClass} ${cardHover}`}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -581,7 +579,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({
           aria-label={isListening ? copy.voiceSearchListening : copy.voiceSearchTitle}
           title={isListening ? copy.voiceSearchListening : copy.voiceSearchTitle}
           aria-pressed={isListening}
-          className={`absolute top-1/2 end-1.5 -translate-y-1/2 rounded p-1 transition-colors ${
+          className={`shrink-0 rounded p-1 transition-colors ${
             isListening
               ? theme === 'dark'
                 ? 'animate-pulse bg-emerald-900/70 text-emerald-300'
