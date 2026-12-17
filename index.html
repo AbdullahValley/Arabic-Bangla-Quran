@@ -92,6 +92,106 @@
       }
     </script>
     <!-- SEO_META_END -->
+    <script>
+      (function () {
+        try {
+          if (document.head.querySelector('link[rel="canonical"]')) return;
+          var u = new URL(window.location.href);
+          var cleanPath = u.pathname
+            .replace(/\/index\.html$/i, '/')
+            .replace(/\/surah\/\d{1,3}\/?$/i, '/');
+          u.pathname = cleanPath.endsWith('/')
+            ? cleanPath
+            : cleanPath.slice(0, cleanPath.lastIndexOf('/') + 1) || '/';
+          u.search = '';
+          u.hash = '';
+          var base = u.href.replace(/\/+$/, '');
+          var params = new URLSearchParams(window.location.search);
+          var rawSurah = Number(params.get('surah'));
+          var pathMatch = window.location.pathname.match(/\/surah\/(\d{1,3})\/?$/);
+          var sId =
+            Number.isInteger(rawSurah) && rawSurah >= 1 && rawSurah <= 114
+              ? rawSurah
+              : pathMatch
+                ? Number(pathMatch[1])
+                : 0;
+          var rawLang = params.get('lang');
+          var validLang =
+            rawLang === 'bn' || rawLang === 'en' || rawLang === 'ar' || rawLang === 'zh'
+              ? rawLang
+              : '';
+          var cParams = new URLSearchParams();
+          if (sId >= 1 && sId <= 114) cParams.set('surah', String(sId));
+          if (validLang) cParams.set('lang', validLang);
+          var cQuery = cParams.toString();
+          var canonicalUrl = cQuery ? base + '/?' + cQuery : base + '/';
+
+          var cLink = document.createElement('link');
+          cLink.rel = 'canonical';
+          cLink.href = canonicalUrl;
+          document.head.appendChild(cLink);
+
+          var llmsLink = document.createElement('link');
+          llmsLink.rel = 'alternate';
+          llmsLink.type = 'text/plain';
+          llmsLink.title = 'LLMs Knowledge Index';
+          llmsLink.href = base + '/llms.txt';
+          document.head.appendChild(llmsLink);
+
+          var langs = [
+            ['bn', 'bn'],
+            ['bn-BD', 'bn'],
+            ['en', 'en'],
+            ['en-US', 'en'],
+            ['ar', 'ar'],
+            ['ar-SA', 'ar'],
+            ['zh', 'zh'],
+            ['zh-CN', 'zh'],
+          ];
+          for (var i = 0; i < langs.length; i++) {
+            var aParams = new URLSearchParams();
+            if (sId >= 1 && sId <= 114) aParams.set('surah', String(sId));
+            aParams.set('lang', langs[i][1]);
+            var aLink = document.createElement('link');
+            aLink.rel = 'alternate';
+            aLink.hreflang = langs[i][0];
+            aLink.href = base + '/?' + aParams.toString();
+            document.head.appendChild(aLink);
+          }
+          var xLink = document.createElement('link');
+          xLink.rel = 'alternate';
+          xLink.hreflang = 'x-default';
+          xLink.href = sId >= 1 && sId <= 114 ? base + '/?surah=' + sId : base + '/';
+          document.head.appendChild(xLink);
+
+          var setMeta = function (attr, val, content) {
+            var m = document.head.querySelector('meta[' + attr + '="' + val + '"]');
+            if (m) m.setAttribute('content', content);
+          };
+          setMeta('property', 'og:url', canonicalUrl);
+          setMeta('property', 'og:image', base + '/og-image.png');
+          setMeta('name', 'twitter:image', base + '/og-image.png');
+
+          var ld = document.getElementById('seo-structured-data');
+          if (ld && ld.textContent) {
+            var data = JSON.parse(ld.textContent);
+            if (data && Array.isArray(data['@graph'])) {
+              if (data['@graph'][0]) {
+                data['@graph'][0].image = base + '/og-image.png';
+                data['@graph'][0].url = canonicalUrl;
+              }
+              if (data['@graph'][1]) {
+                data['@graph'][1].url = base + '/';
+                if (data['@graph'][1].potentialAction) {
+                  data['@graph'][1].potentialAction.target = base + '/?q={search_term_string}';
+                }
+              }
+              ld.textContent = JSON.stringify(data);
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
