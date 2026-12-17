@@ -1,7 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, CornerDownRight, Download, Search, X } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  ChevronDown,
+  CornerDownRight,
+  Download,
+  Search,
+  X,
+} from 'lucide-react';
 import { useAppLanguage } from '../contexts/AppLanguageContext';
-import type { MergedSurah, ThemeMode } from '../types/quran';
+import type { MergedSurah, TafsirLanguage, ThemeMode } from '../types/quran';
+import { FAQ_ITEMS_BY_LANG, HOWTO_PDF_BY_LANG } from '../utils/seo';
 import {
   buildSurahsByIdMap,
   formatVerseRangeLabel,
@@ -971,6 +980,91 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
       )}
         </>
       )}
+
+      {/* Editorial AEO / GEO Guide & FAQ Section (Matches Structured Data) */}
+      <aside
+        aria-label={HOWTO_PDF_BY_LANG[lang].name}
+        className={`mt-12 border-t pt-8 ${borderClass}`}
+      >
+        <div className="grid gap-8 lg:grid-cols-2">
+          <div>
+            <h2 className={`${uiFontClass} text-base font-bold sm:text-lg`}>
+              {HOWTO_PDF_BY_LANG[lang].name}
+            </h2>
+            <p className={`mt-1.5 text-xs leading-relaxed sm:text-sm ${mutedClass}`}>
+              {HOWTO_PDF_BY_LANG[lang].description}
+            </p>
+            <ol className="mt-4 space-y-2.5">
+              {HOWTO_PDF_BY_LANG[lang].steps.map((step, idx) => (
+                <li
+                  key={step.name}
+                  className={`rounded-md border px-3.5 py-2.5 ${borderClass}`}
+                >
+                  <div className="text-xs font-semibold sm:text-sm">
+                    {n(idx + 1)}. {step.name}
+                  </div>
+                  <p className={`mt-1 text-xs leading-relaxed ${mutedClass}`}>
+                    {step.text}
+                  </p>
+                </li>
+              ))}
+            </ol>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+              {(
+                [
+                  { id: 'en', label: 'English (US / Global)', href: '/?lang=en' },
+                  { id: 'ar', label: 'العربية (السعودية)', href: '/?lang=ar' },
+                  { id: 'zh', label: '简体中文 (中国)', href: '/?lang=zh' },
+                  { id: 'bn', label: 'বাংলা (বাংলাদেশ)', href: '/?lang=bn' },
+                ] as const
+              ).map((item) => (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  hrefLang={item.id}
+                  className={`rounded border px-2.5 py-1 transition-colors ${borderClass} ${cardHover} ${
+                    lang === item.id ? `${accentTextClass} font-semibold` : mutedClass
+                  }`}
+                >
+                  {item.label}
+                </a>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h2 className={`${uiFontClass} text-base font-bold sm:text-lg`}>
+              {
+                (
+                  {
+                    bn: 'সাধারণ জিজ্ঞাসা (FAQ)',
+                    en: 'Frequently Asked Questions',
+                    ar: 'الأسئلة الشائعة',
+                    zh: '常见问题解答',
+                  } satisfies Record<TafsirLanguage, string>
+                )[lang]
+              }
+            </h2>
+            <div className="mt-3 space-y-2">
+              {FAQ_ITEMS_BY_LANG[lang].map((faq) => (
+                <details
+                  key={faq.question}
+                  className={`group rounded-md border px-3.5 py-2.5 ${borderClass}`}
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold sm:text-sm [&::-webkit-details-marker]:hidden">
+                    <span>{faq.question}</span>
+                    <ChevronDown className="h-4 w-4 shrink-0 opacity-60 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <p className={`mt-2 text-xs leading-relaxed sm:text-sm ${mutedClass}`}>
+                    {faq.answer}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </div>
+      </aside>
     </section>
   );
 };
