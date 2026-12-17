@@ -22,6 +22,7 @@ import {
 } from '../utils/arabicWords';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { analyzeWordHybrid } from '../utils/quranGrammarEngine';
+import { resolveClientAppBaseUrl } from '../utils/seo';
 import { useAppLanguage } from '../contexts/AppLanguageContext';
 
 interface ArabicGrammarModalProps {
@@ -483,7 +484,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
   );
 
   const handleCopyShareLink = async () => {
-    const shareUrl = `${window.location.origin}${window.location.pathname}?surah=${target.surahId}&ayah=${target.ayahNumber}&word=${target.wordIndex + 1}`;
+    const shareUrl = `${resolveClientAppBaseUrl()}/?surah=${target.surahId}&ayah=${target.ayahNumber}&word=${target.wordIndex + 1}`;
     let ok = false;
     try {
       if (navigator.clipboard?.writeText) {
