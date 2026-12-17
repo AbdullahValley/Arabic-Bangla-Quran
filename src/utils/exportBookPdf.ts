@@ -255,6 +255,11 @@ type PageBlock =
       kind: 'verse-rule';
       surah: MergedSurah;
       y: number;
+    }
+  | {
+      kind: 'translation-rule';
+      surah: MergedSurah;
+      y: number;
     };
 
 export interface PaginatedSurahPage {
@@ -779,7 +784,8 @@ function getTocTypography(spec: PdfSizeSpec) {
 type FlowRow =
   | { kind: 'arabic-line'; line: WrappedArabicLine; height: number }
   | { kind: 'line'; line: WrappedLine; height: number }
-  | { kind: 'spacer'; height: number };
+  | { kind: 'spacer'; height: number }
+  | { kind: 'translation-rule'; height: number; lineYOffset: number };
 
 export function paginateBookForPdf(
   surahs: MergedSurah[],
@@ -1247,7 +1253,7 @@ export function paginateBookForPdf(
             const bnLines = buildBengaliLines(surah, [ayah]);
             if (bnLines.length > 0) {
               if (addedTranslationBlocks > 0) {
-                rows.push({ kind: 'spacer', height: 4 });
+                rows.push({ kind: 'translation-rule', height: 9, lineYOffset: 2.5 });
               }
               for (let b = 0; b < bnLines.length; b++) {
                 rows.push({
@@ -1269,7 +1275,7 @@ export function paginateBookForPdf(
             const enLines = buildEnglishLines(surah, enItems);
             if (enLines.length > 0) {
               if (addedTranslationBlocks > 0) {
-                rows.push({ kind: 'spacer', height: 4 });
+                rows.push({ kind: 'translation-rule', height: 9, lineYOffset: 2.5 });
               }
               for (let e = 0; e < enLines.length; e++) {
                 rows.push({
@@ -1291,7 +1297,7 @@ export function paginateBookForPdf(
             const zhLines = buildChineseLines(surah, zhItems);
             if (zhLines.length > 0) {
               if (addedTranslationBlocks > 0) {
-                rows.push({ kind: 'spacer', height: 4 });
+                rows.push({ kind: 'translation-rule', height: 9, lineYOffset: 2.5 });
               }
               for (let z = 0; z < zhLines.length; z++) {
                 rows.push({
@@ -1321,7 +1327,7 @@ export function paginateBookForPdf(
             );
             if (arTafsirLines.length > 0) {
               if (addedTranslationBlocks > 0) {
-                rows.push({ kind: 'spacer', height: 4 });
+                rows.push({ kind: 'translation-rule', height: 9, lineYOffset: 2.5 });
               }
               for (let a = 0; a < arTafsirLines.length; a++) {
                 rows.push({
@@ -1508,6 +1514,39 @@ export function paginateBookForPdf(
           continue;
         }
 
+        if (row.kind === 'translation-rule') {
+          if (currentBlocks.length === 0 || y <= contentTop) {
+            rIdx++;
+            continue;
+          }
+          let remainingAfter = 0;
+          let remainingH = 0;
+          for (let k = rIdx + 1; k < rows.length; k++) {
+            if (rows[k].kind !== 'spacer' && rows[k].kind !== 'translation-rule') {
+              remainingAfter++;
+            }
+            remainingH += rows[k].height;
+          }
+          const nextRow = rows[rIdx + 1];
+          const minNeeded =
+            remainingAfter <= 3
+              ? row.height + remainingH
+              : row.height + (nextRow ? nextRow.height : 0);
+          if (y + minNeeded > contentBottom) {
+            flushPage();
+            rIdx++;
+            continue;
+          }
+          currentBlocks.push({
+            kind: 'translation-rule',
+            surah,
+            y: y + row.lineYOffset,
+          });
+          y += row.height;
+          rIdx++;
+          continue;
+        }
+
         if (y + row.height > contentBottom) {
           flushPage();
           continue;
@@ -1520,13 +1559,17 @@ export function paginateBookForPdf(
           let fitFromHere = 0;
           let scanY = y;
           for (let k = rIdx; k < rows.length; k++) {
-            if (rows[k].kind !== 'spacer') remainingNonSpacer++;
+            if (rows[k].kind !== 'spacer' && rows[k].kind !== 'translation-rule') {
+              remainingNonSpacer++;
+            }
           }
           if (remainingNonSpacer <= 3) {
             for (let k = rIdx; k < rows.length; k++) {
               if (scanY + rows[k].height <= contentBottom) {
                 scanY += rows[k].height;
-                if (rows[k].kind !== 'spacer') fitFromHere++;
+                if (rows[k].kind !== 'spacer' && rows[k].kind !== 'translation-rule') {
+                  fitFromHere++;
+                }
               } else {
                 break;
               }
@@ -2986,6 +3029,16 @@ function renderPdfPageToCanvas(
       ctx.moveTo(marginX, block.y);
       ctx.lineTo(pageW - marginX, block.y);
       ctx.stroke();
+    } else if (block.kind === 'translation-rule') {
+      ctx.save();
+      ctx.strokeStyle = '#d4d4d4';
+      ctx.lineWidth = 0.7;
+      ctx.setLineDash([3.5, 3]);
+      ctx.beginPath();
+      ctx.moveTo(marginX, block.y);
+      ctx.lineTo(pageW - marginX, block.y);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 }
@@ -3657,6 +3710,10 @@ function buildPrintableBookPayload(
             }
             const htmlLangAttr = isEn ? 'en' : isZh ? 'zh' : 'bn';
             return `<div dir="ltr" lang="${htmlLangAttr}" style="position:absolute;top:${relTop}px;left:0;width:100%;white-space:nowrap;${fontStyle}font-size:${lineFontPx}px;line-height:1.35;color:#000000;${wordSpacingStyle}">${renderWrappedLineTokensHtml(line)}</div>`;
+          }
+          if (block.kind === 'translation-rule') {
+            const relTop = block.y - contentTop;
+            return `<div style="position:absolute;top:${relTop}px;left:0;width:100%;border-top:0.7px dashed #d4d4d4;"></div>`;
           }
           const relTop = block.y - contentTop;
           return `<div style="position:absolute;top:${relTop}px;left:0;width:100%;border-top:0.6px solid #e2e2e2;"></div>`;
