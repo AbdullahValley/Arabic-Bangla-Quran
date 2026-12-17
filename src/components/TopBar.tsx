@@ -307,43 +307,8 @@ export const TopBar: React.FC<TopBarProps> = ({
       } ${surfaceClass}`}
     >
       <div className="mx-auto flex h-full max-w-none flex-nowrap items-center justify-between gap-2 px-2.5 sm:gap-2.5 sm:px-5 lg:px-6">
-        {/* Mobile-First Zone (< sm): Always-visible Language Switcher placed first */}
-        <div
-          data-lang-switcher="true"
-          className="relative order-1 shrink-0 sm:hidden"
-        >
-          <button
-            type="button"
-            onClick={toggleLanguageMenu}
-            aria-haspopup="menu"
-            aria-expanded={langMenuOpen}
-            aria-label={copy.languageMenuHeading}
-            title={copy.languageMenuHeading}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${btnBorderClass} ${
-              langMenuOpen
-                ? theme === 'dark'
-                  ? 'bg-[#26221D]'
-                  : 'bg-[#EFE8D8]/70'
-                : ''
-            }`}
-          >
-            <Globe
-              className={`h-3.5 w-3.5 shrink-0 ${
-                theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]'
-              }`}
-            />
-            <span>{compactMobileLang}</span>
-            <ChevronDown
-              className={`h-3 w-3 shrink-0 transition-transform ${
-                langMenuOpen ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-          {renderLanguageDropdown('start')}
-        </div>
-
-        {/* Left Zone (sm+): Sidebar toggle + Brand; on mobile, Brand follows the language button */}
-        <div className="order-2 flex shrink-0 items-center gap-2 sm:order-1 sm:gap-3">
+        {/* Left Zone: Sidebar toggle (sm+) + Brand */}
+        <div className="order-1 flex shrink-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onToggleSidebar}
@@ -376,8 +341,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
         </div>
 
-        {/* Center / Search Zone: Search fills space; on tablet & desktop (sm+) Language Switcher sits directly next to search */}
-        <div className="order-3 flex min-w-0 flex-1 items-center gap-1.5 sm:order-2 sm:max-w-lg sm:px-2 lg:max-w-xl">
+        {/* Center / Search + Language Switcher Zone: Language Switcher sits directly to the right of Search on mobile, tablet & desktop */}
+        <div className="order-2 flex min-w-0 flex-1 items-center gap-1.5 sm:max-w-lg sm:px-2 lg:max-w-xl">
           <div className="min-w-0 flex-1">
             <HeaderSearch
               surahs={surahs}
@@ -398,7 +363,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           <div
             data-lang-switcher="true"
-            className="relative hidden shrink-0 sm:block"
+            className="relative shrink-0"
           >
             <button
               type="button"
@@ -407,7 +372,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               aria-expanded={langMenuOpen}
               aria-label={copy.languageMenuHeading}
               title={copy.languageMenuHeading}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors xl:px-2.5 xl:text-sm ${btnBorderClass} ${
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors sm:gap-1.5 sm:text-xs sm:font-medium xl:px-2.5 xl:text-sm ${btnBorderClass} ${
                 langMenuOpen
                   ? theme === 'dark'
                     ? 'bg-[#26221D]'
@@ -420,9 +385,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                   theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]'
                 }`}
               />
-              <span>{activeNativeLang}</span>
+              <span className="sm:hidden">{compactMobileLang}</span>
+              <span className="hidden sm:inline">{activeNativeLang}</span>
               <ChevronDown
-                className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                className={`h-3 w-3 shrink-0 transition-transform sm:h-3.5 sm:w-3.5 ${
                   langMenuOpen ? 'rotate-180' : ''
                 }`}
               />
