@@ -547,17 +547,26 @@ async function startServer() {
   })();
 
   const getRequestOrigin = (req: Request): string => {
+    const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https');
+    const proto = protoHeader.split(',')[0].trim() || 'https';
+    const rawHost = String(req.headers['x-forwarded-host'] || req.get('host') || '');
+    const host = rawHost.split(',')[0].trim();
+    const isLocalHost =
+      !host || host.startsWith('127.0.0.1') || host.startsWith('localhost');
     const envUrl = process.env.APP_URL?.trim();
+
+    if (host && (!isLocalHost || !envUrl)) {
+      const rawPrefix = String(req.headers['x-forwarded-prefix'] || '').trim();
+      const cleanPrefix =
+        rawPrefix && rawPrefix !== '/'
+          ? `/${rawPrefix.replace(/^\/+|\/+$/g, '')}`
+          : '';
+      return `${proto}://${host}${cleanPrefix}`;
+    }
     if (envUrl) {
       return envUrl.replace(/\/+$/, '');
     }
-    const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https');
-    const proto = protoHeader.split(',')[0].trim() || 'https';
-    const hostHeader = String(
-      req.headers['x-forwarded-host'] || req.get('host') || 'localhost:3000'
-    );
-    const host = hostHeader.split(',')[0].trim();
-    return `${proto}://${host}`;
+    return 'http://localhost:3000';
   };
 
   const resolveSeoForRequest = (req: Request) => {
