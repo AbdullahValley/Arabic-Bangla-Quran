@@ -13,6 +13,7 @@ import {
   getMukhtasarEntry,
   type MukhtasarTafsirResult,
 } from '../utils/mukhtasarTafsir';
+import { formatDigitsByLang } from '../utils/quranMerge';
 import { ArabicTafsirText } from './ArabicTafsirText';
 
 export interface AyahMeaningTarget {
@@ -123,7 +124,7 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
 
   const displayNumber =
     tafsirLanguage === 'bn'
-      ? ayah.displayNumber
+      ? formatDigitsByLang(ayah.displayNumber, lang)
       : formatAyahRangeByLang(partAyah, remoteEntry?.ayahKeys, lang);
 
   const displayedText =
