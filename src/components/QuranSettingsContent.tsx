@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAppLanguage } from '../contexts/AppLanguageContext';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
+import { resolveClientAppBaseUrl } from '../utils/seo';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { RECITERS, type ReciterId } from '../types/audio';
 import {
@@ -163,7 +164,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
   };
 
   const siteUrl =
-    typeof window !== 'undefined' ? window.location.origin : '';
+    typeof window !== 'undefined' ? resolveClientAppBaseUrl() : '';
 
   const handleCopySiteUrl = async () => {
     if (!siteUrl) return;
