@@ -878,6 +878,26 @@ function upsertHeadMeta(
   el.content = content;
 }
 
+export function resolveClientAppBaseUrl(): string {
+  if (typeof window === 'undefined' || !window.location) {
+    return '';
+  }
+  try {
+    const url = new URL(window.location.href);
+    const cleanPath = url.pathname
+      .replace(/\/index\.html$/i, '/')
+      .replace(/\/surah\/\d{1,3}\/?$/i, '/');
+    url.pathname = cleanPath.endsWith('/')
+      ? cleanPath
+      : cleanPath.slice(0, cleanPath.lastIndexOf('/') + 1) || '/';
+    url.search = '';
+    url.hash = '';
+    return url.href.replace(/\/+$/, '');
+  } catch {
+    return window.location.origin.replace(/\/+$/, '');
+  }
+}
+
 export function syncDocumentSeo(options: {
   lang: TafsirLanguage;
   surah?: SurahSeoSummary | null;
@@ -886,7 +906,7 @@ export function syncDocumentSeo(options: {
     return;
   }
 
-  const origin = new URL('./', window.location.href).href.replace(/\/+$/, '');
+  const origin = resolveClientAppBaseUrl();
   const meta = getSeoMetadata({
     origin,
     lang: options.lang,
@@ -922,6 +942,18 @@ export function syncDocumentSeo(options: {
     document.head.appendChild(canonicalLink);
   }
   canonicalLink.href = meta.canonicalUrl;
+
+  let llmsLink = document.head.querySelector<HTMLLinkElement>(
+    'link[rel="alternate"][type="text/plain"]'
+  );
+  if (!llmsLink) {
+    llmsLink = document.createElement('link');
+    llmsLink.rel = 'alternate';
+    llmsLink.type = 'text/plain';
+    llmsLink.title = 'LLMs Knowledge Index';
+    document.head.appendChild(llmsLink);
+  }
+  llmsLink.href = `${origin}/llms.txt`;
 
   document.head
     .querySelectorAll('link[rel="alternate"][hreflang]')
