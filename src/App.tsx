@@ -120,6 +120,14 @@ function parseInitialUrlIntent(): InitialUrlIntent {
 
 function detectBrowserPreferredLang(): TafsirLanguage {
   if (typeof navigator === 'undefined') return 'bn';
+  const ua = navigator.userAgent || '';
+  const isAutomatedCrawler =
+    Boolean((navigator as Navigator & { webdriver?: boolean }).webdriver) ||
+    /bot|crawl|spider|slurp|mediapartners|bingpreview|duckduckbot|baiduspider|yandex|facebot|ia_archiver|headless|lighthouse|gtmetrix|pagespeed/i.test(
+      ua
+    );
+  if (isAutomatedCrawler) return 'bn';
+
   const langs = [
     ...(Array.isArray(navigator.languages) ? navigator.languages : []),
     navigator.language,
