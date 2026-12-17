@@ -363,7 +363,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
             className={`inline-flex min-w-0 items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
           >
             <span className="truncate">
-              {copy.languageSelectedLabel(activeTafsirNativeLabel)}
+              {copy.ayahLanguageSelectedLabel(activeTafsirNativeLabel)}
             </span>
             <ChevronDown
               className={`h-3 w-3 shrink-0 transition-transform ${
@@ -375,7 +375,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
         {tafsirMenuOpen && (
           <div
             role="menu"
-            aria-label={copy.languageMenuHeading}
+            aria-label={copy.ayahModalLanguageHeading}
             className={`mt-2 rounded-md border p-1.5 ${
               theme === 'dark'
                 ? 'border-[#2D2823] bg-[#141210]'
@@ -393,7 +393,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
                     : 'border-[#DFD5C3]'
               }`}
             >
-              {copy.languageMenuHeading}
+              {copy.ayahModalLanguageHeading}
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {TAFSIR_LANGUAGES.map((opt) => {
