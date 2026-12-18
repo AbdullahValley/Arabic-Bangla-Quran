@@ -1114,11 +1114,34 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
             analysis.alAsrView.length > 0 &&
             (() => {
               const cols = analysis.alAsrView;
+              const getReasonKind = (col: (typeof cols)[number]): 'adad' | 'sabab' => {
+                if (col.reasonKind === 'adad' || col.reasonKind === 'sabab') {
+                  return col.reasonKind;
+                }
+                const highlight = col.reasonHighlight?.trim() ?? '';
+                if (
+                  highlight === 'مُفْرَدٌ' ||
+                  highlight === 'مُثَنًّى' ||
+                  highlight === 'جَمْعُ تَكْسِيرٍ' ||
+                  highlight === 'جَمْعُ الْمُذَكَّرِ السَّالِمُ' ||
+                  highlight === 'جَمْعُ الْمُؤَنَّثِ السَّالِمُ'
+                ) {
+                  return 'adad';
+                }
+                return 'sabab';
+              };
               const hasHal = cols.some((c) => Boolean(c.halAlKalimah?.trim()));
               const hasHukm = cols.some((c) => Boolean(c.hukmuha?.trim()));
               const hasAlamah = cols.some((c) => Boolean(c.alamatuha?.trim()));
-              const hasReason = cols.some((c) =>
-                Boolean(c.reasonPrefix?.trim() || c.reasonHighlight?.trim())
+              const hasAdad = cols.some(
+                (c) =>
+                  Boolean(c.reasonPrefix?.trim() || c.reasonHighlight?.trim()) &&
+                  getReasonKind(c) === 'adad'
+              );
+              const hasSabab = cols.some(
+                (c) =>
+                  Boolean(c.reasonPrefix?.trim() || c.reasonHighlight?.trim()) &&
+                  getReasonKind(c) === 'sabab'
               );
 
               return (
@@ -1274,8 +1297,8 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
                           </tr>
                         )}
 
-                        {/* Row 4: عددها / سببها */}
-                        {hasReason && (
+                        {/* Row 4: عددها (when grammatical number is shown) */}
+                        {hasAdad && (
                           <tr>
                             <th
                               scope="row"
@@ -1283,16 +1306,62 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
                                 theme === 'dark' ? 'bg-white/[0.03]' : 'bg-black/[0.025]'
                               }`}
                             >
-                              عَدَدُهَا / سَبَبُهَا
+                              عَدَدُهَا
                             </th>
                             {cols.map((col, idx) => {
                               const colStyle = getCaseColorStyle(col.grammaticalCase, theme);
+                              const showAdad =
+                                getReasonKind(col) === 'adad' &&
+                                Boolean(col.reasonPrefix || col.reasonHighlight);
                               return (
                                 <td
-                                  key={`reason-${idx}`}
+                                  key={`adad-${idx}`}
                                   className={`border-s px-3 py-2 text-xl font-normal leading-[2.0] sm:text-[24px] ${borderCol}`}
                                 >
-                                  {col.reasonPrefix || col.reasonHighlight ? (
+                                  {showAdad ? (
+                                    <span>
+                                      {col.reasonPrefix && <span>{col.reasonPrefix}</span>}
+                                      {col.reasonHighlight && (
+                                        <span
+                                          className={
+                                            col.grammaticalCase === 'none'
+                                              ? ''
+                                              : colStyle.badgeText
+                                          }
+                                        >
+                                          {col.reasonHighlight}
+                                        </span>
+                                      )}
+                                    </span>
+                                  ) : null}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        )}
+
+                        {/* Row 5: سببها (when grammatical reason is shown) */}
+                        {hasSabab && (
+                          <tr>
+                            <th
+                              scope="row"
+                              className={`w-[130px] px-3 py-2 text-right text-xl font-normal leading-[1.95] whitespace-nowrap sm:w-[165px] sm:text-2xl ${
+                                theme === 'dark' ? 'bg-white/[0.03]' : 'bg-black/[0.025]'
+                              }`}
+                            >
+                              سَبَبُهَا
+                            </th>
+                            {cols.map((col, idx) => {
+                              const colStyle = getCaseColorStyle(col.grammaticalCase, theme);
+                              const showSabab =
+                                getReasonKind(col) === 'sabab' &&
+                                Boolean(col.reasonPrefix || col.reasonHighlight);
+                              return (
+                                <td
+                                  key={`sabab-${idx}`}
+                                  className={`border-s px-3 py-2 text-xl font-normal leading-[2.0] sm:text-[24px] ${borderCol}`}
+                                >
+                                  {showSabab ? (
                                     <span>
                                       {col.reasonPrefix && <span>{col.reasonPrefix}</span>}
                                       {col.reasonHighlight && (
