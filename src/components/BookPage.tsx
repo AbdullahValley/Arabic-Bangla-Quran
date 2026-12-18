@@ -140,6 +140,26 @@ function buildRemoteMapForSurah(
   return out;
 }
 
+const STORAGE_AYAH_MEANING_HINT_SEEN = 'quran_book_ayah_meaning_hint_seen_v1';
+
+function readMeaningHintSeen(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return window.localStorage.getItem(STORAGE_AYAH_MEANING_HINT_SEEN) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeMeaningHintSeen(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_AYAH_MEANING_HINT_SEEN, '1');
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
 export const BookPage: React.FC<BookPageProps> = ({
   surah,
   totalSurahs,
@@ -189,6 +209,9 @@ export const BookPage: React.FC<BookPageProps> = ({
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
   const [meaningModalTarget, setMeaningModalTarget] =
     useState<AyahMeaningTarget | null>(null);
+  const [showMeaningHint, setShowMeaningHint] = useState<boolean>(
+    () => !readMeaningHintSeen()
+  );
   const [remoteMaps, setRemoteMaps] = useState<{
     en: RawMukhtasarMap | null;
     ar: RawMukhtasarMap | null;
@@ -248,11 +271,27 @@ export const BookPage: React.FC<BookPageProps> = ({
     []
   );
 
+  const dismissMeaningHint = useCallback(() => {
+    setShowMeaningHint((prev) => {
+      if (prev) writeMeaningHintSeen();
+      return false;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!showMeaningHint) return;
+    const timer = window.setTimeout(() => {
+      dismissMeaningHint();
+    }, 8500);
+    return () => window.clearTimeout(timer);
+  }, [showMeaningHint, dismissMeaningHint]);
+
   const handleOpenMeaningModal = useCallback(
     (ayah: MergedAyah, partAyah: number) => {
+      dismissMeaningHint();
       setMeaningModalTarget({ ayah, partAyah });
     },
-    []
+    [dismissMeaningHint]
   );
 
   const showBn = selectedTranslations.includes('bn');
@@ -993,11 +1032,12 @@ export const BookPage: React.FC<BookPageProps> = ({
             className="font-qpc-nastaleeq quran-text text-justify print:text-black"
             style={{ fontSize: `${arabicFontSize}px`, lineHeight: 2.3 }}
           >
-            {surah.ayahs.map((ayah) => {
+            {surah.ayahs.map((ayah, ayahIdx) => {
               const isHighlighted = highlightedAyah === ayah.ayah;
               return (
                 <span key={ayah.ayah} id={`ayah-${surah.id}-${ayah.ayah}`}>
                   {ayah.arabicParts?.map((part, pIdx) => {
+                    const isFirstMedallion = ayahIdx === 0 && pIdx === 0;
                     const isPartAudioActive =
                       activeAudioTarget?.surahId === surah.id &&
                       activeAudioTarget.ayah === part.ayah;
@@ -1089,6 +1129,8 @@ export const BookPage: React.FC<BookPageProps> = ({
                         tafsirLabel={tafsirLabel}
                         audioWordHighlightClass={audioWordHighlightClass}
                         medallionClass={medallionClass}
+                        showMeaningHint={showMeaningHint && isFirstMedallion}
+                        onDismissMeaningHint={dismissMeaningHint}
                         onPlayPart={handlePlayPart}
                         onSelectGrammarWord={handleSelectGrammarWord}
                         onOpenMeaningModal={handleOpenMeaningModal}
@@ -1121,7 +1163,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                 </button>
               </div>
             )}
-            {surah.ayahs.map((ayah) => {
+            {surah.ayahs.map((ayah, ayahIdx) => {
               const isBookmarked = bookmarks.some(
                 (b) => b.suraId === surah.id && b.ayah === ayah.ayah
               );
@@ -1256,6 +1298,10 @@ export const BookPage: React.FC<BookPageProps> = ({
                               tafsirLabel={tafsirLabel}
                               audioWordHighlightClass={audioWordHighlightClass}
                               medallionClass={medallionClass}
+                              showMeaningHint={
+                                showMeaningHint && ayahIdx === 0 && pIdx === 0
+                              }
+                              onDismissMeaningHint={dismissMeaningHint}
                               onPlayPart={handlePlayPart}
                               onSelectGrammarWord={handleSelectGrammarWord}
                               onOpenMeaningModal={handleOpenMeaningModal}
@@ -1334,6 +1380,10 @@ export const BookPage: React.FC<BookPageProps> = ({
                               tafsirLabel={tafsirLabel}
                               audioWordHighlightClass={audioWordHighlightClass}
                               medallionClass={medallionClass}
+                              showMeaningHint={
+                                showMeaningHint && ayahIdx === 0 && pIdx === 0
+                              }
+                              onDismissMeaningHint={dismissMeaningHint}
                               onPlayPart={handlePlayPart}
                               onSelectGrammarWord={handleSelectGrammarWord}
                               onOpenMeaningModal={handleOpenMeaningModal}
@@ -1653,6 +1703,8 @@ interface MemoizedArabicPartProps {
   tafsirLabel: string;
   audioWordHighlightClass: string;
   medallionClass: string;
+  showMeaningHint?: boolean;
+  onDismissMeaningHint?: () => void;
   onPlayPart: (surahId: number, partAyah: number) => void;
   onSelectGrammarWord: (
     surahId: number,
@@ -1689,11 +1741,48 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
     tafsirLabel,
     audioWordHighlightClass,
     medallionClass,
+    showMeaningHint = false,
+    onDismissMeaningHint,
     onPlayPart,
     onSelectGrammarWord,
     onOpenMeaningModal,
   }) => {
-    const { lang: uiLang, copy } = useAppLanguage();
+    const { lang: uiLang, uiFontClass, copy } = useAppLanguage();
+    const medallionWrapRef = useRef<HTMLSpanElement | null>(null);
+    const bubbleRef = useRef<HTMLButtonElement | null>(null);
+    const [bubbleShiftX, setBubbleShiftX] = useState(0);
+
+    useEffect(() => {
+      if (!showMeaningHint) {
+        setBubbleShiftX(0);
+        return;
+      }
+      const updatePosition = () => {
+        const wrapEl = medallionWrapRef.current;
+        const bubbleEl = bubbleRef.current;
+        if (!wrapEl || !bubbleEl) return;
+        const wrapRect = wrapEl.getBoundingClientRect();
+        const bubbleWidth = bubbleEl.offsetWidth;
+        if (!bubbleWidth) return;
+        const center = wrapRect.left + wrapRect.width / 2;
+        const desiredLeft = center - bubbleWidth / 2;
+        const desiredRight = center + bubbleWidth / 2;
+        const pad = 12;
+        let shift = 0;
+        if (desiredLeft < pad) {
+          shift = pad - desiredLeft;
+        } else if (desiredRight > window.innerWidth - pad) {
+          shift = window.innerWidth - pad - desiredRight;
+        }
+        setBubbleShiftX(Math.round(shift));
+      };
+      const raf = window.requestAnimationFrame(updatePosition);
+      window.addEventListener('resize', updatePosition);
+      return () => {
+        window.cancelAnimationFrame(raf);
+        window.removeEventListener('resize', updatePosition);
+      };
+    }, [showMeaningHint, uiLang, copy.ayahNumberHintShort]);
     const grammarWordTooltip =
       uiLang === 'en'
         ? "Click to inspect Arabic grammar (I'rab) for this word"
@@ -2117,23 +2206,69 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
           {renderInnerContent()}
         </span>
         <span className="select-none">{' '}</span>
-        <button
-          type="button"
-          dir={tafsirLanguage === 'ar' ? 'rtl' : 'ltr'}
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenMeaningModal(ayah, part.ayah);
-          }}
-          aria-label={copy.ayahNumberAria(medallionNumeral, tafsirLabel)}
-          title={copy.ayahNumberTooltip(tafsirLabel)}
-          className={`${medallionFontClass} inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal tabular-nums transition-transform hover:scale-105 ${
-            theme === 'dark'
-              ? 'hover:bg-white/[0.13]'
-              : 'hover:bg-neutral-200/80'
-          } print:border-black print:bg-transparent print:text-black print:shadow-none ${medallionSizeClass} ${medallionClass}`}
-        >
-          {medallionNumeral}
-        </button>
+        <span ref={medallionWrapRef} className="relative inline-flex items-center align-middle">
+          {showMeaningHint && (
+            <span
+              aria-hidden="true"
+              className={`no-print ayah-hint-ring pointer-events-none absolute inset-0 rounded-full border-2 ${
+                theme === 'dark' ? 'border-emerald-400/80' : 'border-[#14532D]/60'
+              }`}
+            />
+          )}
+          <button
+            type="button"
+            dir={tafsirLanguage === 'ar' ? 'rtl' : 'ltr'}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenMeaningModal(ayah, part.ayah);
+            }}
+            aria-label={copy.ayahNumberAria(medallionNumeral, tafsirLabel)}
+            title={copy.ayahNumberTooltip(tafsirLabel)}
+            className={`${medallionFontClass} relative z-[1] inline-flex cursor-pointer select-none items-center justify-center rounded-full border align-middle leading-none font-normal tabular-nums transition-transform hover:scale-105 ${
+              theme === 'dark'
+                ? 'hover:bg-white/[0.13]'
+                : 'hover:bg-neutral-200/80'
+            } print:border-black print:bg-transparent print:text-black print:shadow-none ${medallionSizeClass} ${medallionClass}`}
+          >
+            {medallionNumeral}
+          </button>
+          {showMeaningHint && (
+            <span
+              style={{
+                transform: `translateX(calc(-50% + ${bubbleShiftX}px))`,
+              }}
+              className="no-print absolute top-full left-1/2 z-30 mt-2 block"
+            >
+              <button
+                ref={bubbleRef}
+                type="button"
+                dir={uiLang === 'ar' ? 'rtl' : 'ltr'}
+                lang={uiLang}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDismissMeaningHint?.();
+                  onOpenMeaningModal(ayah, part.ayah);
+                }}
+                className={`${uiFontClass} ayah-hint-bubble relative block cursor-pointer whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium leading-tight shadow-md transition-opacity ${
+                  theme === 'dark'
+                    ? 'bg-emerald-600 text-white shadow-black/40 hover:bg-emerald-500'
+                    : 'bg-[#14532D] text-[#FAF6EE] shadow-black/20 hover:bg-[#166534]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    transform: `translateX(calc(-50% - ${bubbleShiftX}px)) rotate(45deg)`,
+                  }}
+                  className={`pointer-events-none absolute -top-1 left-1/2 h-2 w-2 ${
+                    theme === 'dark' ? 'bg-emerald-600' : 'bg-[#14532D]'
+                  }`}
+                />
+                <span className="relative z-[1]">{copy.ayahNumberHintShort}</span>
+              </button>
+            </span>
+          )}
+        </span>
         {hasTrailingSpace ? ' ' : null}
       </>
     );
