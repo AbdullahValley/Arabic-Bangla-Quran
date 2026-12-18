@@ -222,6 +222,7 @@ export interface AppCopy {
   copiedToast: string;
   ayahNumberTooltip: (langLabel: string) => string;
   ayahNumberAria: (ayahDisplay: string, langLabel: string) => string;
+  ayahNumberHintShort: string;
   playAyahLabel: string;
   pauseAyahLabel: string;
   prevSurahBtn: string;
@@ -580,6 +581,7 @@ const BN_COPY: AppCopy = {
   copiedToast: 'আয়াতটি ক্লিপবোর্ডে কপি হয়েছে',
   ayahNumberTooltip: (langLabel) => `${langLabel} তাফসীর / ব্যাখ্যা দেখতে ক্লিক করুন`,
   ayahNumberAria: (ayahDisplay, langLabel) => `আয়াত ${ayahDisplay} — ${langLabel} অনুবাদ দেখুন`,
+  ayahNumberHintShort: 'অর্থ দেখতে ট্যাপ করুন',
   playAyahLabel: 'শুনুন',
   pauseAyahLabel: 'বিরতি',
   prevSurahBtn: 'পূর্ববর্তী সূরা',
@@ -934,6 +936,7 @@ const EN_COPY: AppCopy = {
   copiedToast: 'Verse copied to clipboard',
   ayahNumberTooltip: (langLabel) => `Click to view ${langLabel} Tafsir & Translation`,
   ayahNumberAria: (ayahDisplay, langLabel) => `Ayah ${ayahDisplay} — view ${langLabel} meaning`,
+  ayahNumberHintShort: 'Tap for meaning',
   playAyahLabel: 'Listen',
   pauseAyahLabel: 'Pause',
   prevSurahBtn: 'Previous Surah',
@@ -1290,6 +1293,7 @@ const AR_COPY: AppCopy = {
   copiedToast: 'تم نسخ الآية إلى الحافظة',
   ayahNumberTooltip: (langLabel) => `انقر لعرض التفسير (${langLabel})`,
   ayahNumberAria: (ayahDisplay, langLabel) => `الآية ${ayahDisplay} — عرض المعنى (${langLabel})`,
+  ayahNumberHintShort: 'انقر لعرض المعنى',
   playAyahLabel: 'استماع',
   pauseAyahLabel: 'إيقاف',
   prevSurahBtn: 'السورة السابقة',
@@ -1648,6 +1652,7 @@ const ZH_COPY: AppCopy = {
   copiedToast: '经文已复制到剪贴板',
   ayahNumberTooltip: (langLabel) => `点击查看${langLabel}经注与译文`,
   ayahNumberAria: (ayahDisplay, langLabel) => `第 ${ayahDisplay} 节 — 查看${langLabel}译文`,
+  ayahNumberHintShort: '点击查看译文',
   playAyahLabel: '播放',
   pauseAyahLabel: '暂停',
   prevSurahBtn: '上一章',
