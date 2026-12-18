@@ -973,6 +973,7 @@ interface ResolvedSyntacticRole {
   roleAr: string;
   roleLocalized: string;
   caseArOverride?: string;
+  isMudaf?: boolean;
 }
 
 function findAyahClauseBounds(
@@ -1062,9 +1063,10 @@ function getSyntacticRoleDisplay(
     isDem?: boolean;
     isRel?: boolean;
     isAcc?: boolean;
+    isMudaf?: boolean;
   } = {}
 ): ResolvedSyntacticRole {
-  const { isAllah, isPron, isDem, isRel, isAcc } = options;
+  const { isAllah, isPron, isDem, isRel, isAcc, isMudaf } = options;
   const wrapSpecial = (baseAr: string): string => {
     if (isAllah) return `لَفْظُ الْجَلَالَةِ (${baseAr})`;
     if (isPron) return `ضَمِيرٌ مُنْفَصِلٌ (${baseAr})`;
@@ -1213,15 +1215,22 @@ function getSyntacticRoleDisplay(
   };
 
   const entry = dict[key];
+  const halAr = isMudaf
+    ? key === 'ism_majrur'
+      ? 'مُضَافٌ'
+      : `${entry.halAr}، مُضَافٌ`
+    : entry.halAr;
+  const roleAr = isMudaf ? `${entry.roleAr} وَهُوَ مُضَافٌ` : entry.roleAr;
   return {
     key,
-    halAr: entry.halAr,
-    roleAr: entry.roleAr,
+    halAr,
+    roleAr,
+    isMudaf,
     roleLocalized:
       lang === 'en'
         ? entry.en
         : lang === 'ar'
-          ? entry.roleAr
+          ? roleAr
           : lang === 'zh'
             ? entry.zh
             : entry.bn,
@@ -1840,12 +1849,36 @@ function resolveClauseSyntacticRole(
 
     if (w.idx === alignedIdx) {
       if (!roleKey) return undefined;
+      const nextW = words[wIdx + 1];
+      const stemForm = stripQpcDotGlyphs(
+        (ayahWords[w.idx] ?? []).find(([, , featStr]) => {
+          const fs = featStr ? featStr.split('|') : [];
+          return !fs.includes('PREF') && !fs.includes('SUFF');
+        })?.[0] ?? ''
+      );
+      const hasTanweenOnW = /[\u064B\u064C\u064D]/.test(stemForm);
+      const isMudafByNext = Boolean(
+        w.canTakeMudafIlayhi &&
+          !hasTanweenOnW &&
+          nextW &&
+          !nextW.hasConjPref &&
+          !nextW.hasPrepPref &&
+          !(nextW.specPos === 'ADJ' && !nextW.isDefinite) &&
+          ((nextW.isGen && !nextW.isNom && !nextW.isAcc) ||
+            ((nextW.isPron || nextW.isDem || nextW.isRel) &&
+              !nextW.isNom &&
+              !nextW.isAcc &&
+              !nextW.isGen))
+      );
+      const isMudaf =
+        Boolean(w.hasPronSuff && (w.pos === 'N' || w.isZarf)) || isMudafByNext;
       return getSyntacticRoleDisplay(roleKey, lang, {
         isAllah: w.isAllah,
         isPron: w.isPron,
         isDem: w.isDem,
         isRel: w.isRel,
         isAcc: w.isAcc,
+        isMudaf,
       });
     }
 
@@ -4180,6 +4213,20 @@ export async function analyzeWordHybrid(
               : isAcc
                 ? 'لَفْظُ الْجَلَالَةِ (مَنْصُوبٌ)'
                 : 'لَفْظُ الْجَلَالَةِ (مَجْرُورٌ)';
+          }
+
+          const hasNounPossessiveSuffix =
+            mainSeg.pos === 'N' &&
+            parsedSegs.some(
+              (s) => s.isSuff && (s.pos === 'PRON' || s.feats.includes('PRON'))
+            );
+          if (!syntacticRole && hasNounPossessiveSuffix) {
+            halNoun =
+              halNoun === 'اِسْمٌ مَجْرُورٌ'
+                ? 'مُضَافٌ'
+                : halNoun.includes('مُضَافٌ')
+                  ? halNoun
+                  : `${halNoun}، مُضَافٌ`;
           }
 
           const hukmNoun = isNom ? 'مَرْفُوعٌ' : isAcc ? 'مَنْصُوبٌ' : 'مَجْرُورٌ';
