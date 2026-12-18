@@ -32,7 +32,7 @@ interface ArabicGrammarModalProps {
   onClose: () => void;
 }
 
-const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v16';
+const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v17';
 const MAX_CACHED_WORDS = 300;
 const QPC_DOT_GLYPH_RE =
   /[۞●•\u0602-\u060B\u060D-\u061A\u061C-\u061E\u0620\u063B-\u063F\u0659-\u065B\u065D\u065F\u066A-\u066D\u066F\u06DF\u06E4\u06EA\u06EB\u06ED]/g;
