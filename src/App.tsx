@@ -118,6 +118,16 @@ function parseInitialUrlIntent(): InitialUrlIntent {
   };
 }
 
+function isBangladeshTimeZone(): boolean {
+  if (typeof Intl === 'undefined') return false;
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return tz === 'Asia/Dhaka' || tz === 'Asia/Dacca';
+  } catch {
+    return false;
+  }
+}
+
 function detectBrowserPreferredLang(): TafsirLanguage {
   if (typeof navigator === 'undefined') return 'bn';
   const ua = navigator.userAgent || '';
@@ -127,6 +137,8 @@ function detectBrowserPreferredLang(): TafsirLanguage {
       ua
     );
   if (isAutomatedCrawler) return 'bn';
+
+  if (isBangladeshTimeZone()) return 'bn';
 
   const langs = [
     ...(Array.isArray(navigator.languages) ? navigator.languages : []),
@@ -153,9 +165,11 @@ const STORAGE_SHOW_ARABIC = 'quran_book_show_arabic_v1';
 const STORAGE_SHOW_BENGALI_LEGACY = 'quran_book_show_bengali_v2';
 const STORAGE_TRANSLATION_MODE_LEGACY = 'quran_book_translation_mode_v1';
 const STORAGE_SELECTED_TRANSLATIONS = 'quran_book_selected_translations_v1';
+const STORAGE_TRANSLATIONS_EXPLICIT = 'quran_book_translations_explicit_v1';
 const STORAGE_TRANSLATION_ORDER = 'quran_book_translation_order_v1';
 const STORAGE_LAYOUT = 'quran_book_layout_v4';
 const STORAGE_TAFSIR_LANG = 'quran_book_tafsir_lang_v1';
+const STORAGE_APP_LANG_EXPLICIT = 'quran_book_app_lang_explicit_v1';
 const STORAGE_AYAH_TAFSIR_LANG = 'quran_book_ayah_tafsir_lang_v1';
 const STORAGE_TAJWEED = 'quran_book_tajweed_v1';
 const STORAGE_BOOKMARKS = 'quran_book_bookmarks_v1';
@@ -301,10 +315,21 @@ export default function App() {
       if (raw !== null) {
         const parsed = JSON.parse(raw) as unknown;
         if (Array.isArray(parsed)) {
-          return parsed.filter(
+          const valid = parsed.filter(
             (x): x is TranslationLanguage =>
               x === 'bn' || x === 'en' || x === 'ar' || x === 'zh'
           );
+          if (
+            isBangladeshTimeZone() &&
+            !initialUrlIntentRef.current.lang &&
+            !readStorageItem(STORAGE_TRANSLATIONS_EXPLICIT) &&
+            !readStorageItem(STORAGE_APP_LANG_EXPLICIT) &&
+            valid.length === 1 &&
+            valid[0] !== 'bn'
+          ) {
+            return [];
+          }
+          return valid;
         }
       }
     } catch {
@@ -366,6 +391,7 @@ export default function App() {
 
   const handleToggleTranslationLanguage = useCallback(
     (lang: TranslationLanguage) => {
+      writeStorageItem(STORAGE_TRANSLATIONS_EXPLICIT, '1');
       setSelectedTranslations((prev) => {
         const next = prev.includes(lang)
           ? prev.filter((item) => item !== lang)
@@ -378,6 +404,7 @@ export default function App() {
 
   const handleReorderTranslations = useCallback(
     (nextOrder: TranslationLanguage[]) => {
+      writeStorageItem(STORAGE_TRANSLATIONS_EXPLICIT, '1');
       setTranslationOrder(nextOrder);
       setSelectedTranslations((prev) =>
         nextOrder.filter((item) => prev.includes(item))
@@ -398,6 +425,9 @@ export default function App() {
     if (initialUrlIntentRef.current.lang) {
       return initialUrlIntentRef.current.lang;
     }
+    if (isBangladeshTimeZone() && !readStorageItem(STORAGE_APP_LANG_EXPLICIT)) {
+      return 'bn';
+    }
     const saved = readStorageItem(STORAGE_TAFSIR_LANG);
     if (saved === 'ar' || saved === 'en' || saved === 'bn' || saved === 'zh') {
       return saved;
@@ -417,6 +447,9 @@ export default function App() {
     if (initialUrlIntentRef.current.lang) {
       return initialUrlIntentRef.current.lang;
     }
+    if (isBangladeshTimeZone() && !readStorageItem(STORAGE_APP_LANG_EXPLICIT)) {
+      return 'bn';
+    }
     const savedApp = readStorageItem(STORAGE_TAFSIR_LANG);
     if (
       savedApp === 'ar' ||
@@ -429,6 +462,7 @@ export default function App() {
     return detectBrowserPreferredLang();
   });
   const handleChangeAppLanguage = useCallback((nextLang: TafsirLanguage) => {
+    writeStorageItem(STORAGE_APP_LANG_EXPLICIT, '1');
     setAppLanguage(nextLang);
     if (!readStorageItem(STORAGE_AYAH_TAFSIR_LANG)) {
       setAyahTafsirLanguage(nextLang);
@@ -1256,7 +1290,10 @@ export default function App() {
                 setActiveView('index');
               }}
               onEnableArabic={() => setShowArabic(true)}
-              onEnableTranslation={() => setSelectedTranslations([appLanguage])}
+              onEnableTranslation={() => {
+                writeStorageItem(STORAGE_TRANSLATIONS_EXPLICIT, '1');
+                setSelectedTranslations([appLanguage]);
+              }}
               grammarTarget={grammarTarget}
               onSelectGrammarTarget={setGrammarTarget}
               onCloseGrammarTarget={handleCloseGrammarTarget}
