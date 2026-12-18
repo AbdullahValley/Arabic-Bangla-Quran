@@ -1347,9 +1347,15 @@ function resolveClauseSyntacticRole(
       (s) =>
         s.isPref &&
         !s.feats.includes('DET') &&
-        (s.pos === 'P' ||
-          s.feats.includes('P') ||
-          (!isVerb && s.feats.includes('PRP')))
+        !s.feats.includes('CONJ') &&
+        !s.feats.includes('REM') &&
+        !s.feats.includes('RSLT') &&
+        !s.feats.includes('EMPH') &&
+        !s.feats.includes('FUT') &&
+        !s.feats.includes('INTG') &&
+        !s.feats.includes('VOC') &&
+        !s.feats.includes('NEG') &&
+        (s.feats.includes('P') || (!isVerb && s.feats.includes('PRP')))
     );
     const hasVocPref = parsed.some(
       (s) => s.isPref && (s.feats.includes('VOC') || s.pos === 'VOC')
@@ -1435,9 +1441,12 @@ function resolveClauseSyntacticRole(
       isRel ||
       isDem;
 
+    const hasTanweenOnStem = /[\u064B\u064C\u064D]/.test(main?.form ?? '');
     const canTakeMudafIlayhi =
       !isVerb &&
       !isStandaloneParticle &&
+      !hasTanweenOnStem &&
+      !feats.includes('INDEF') &&
       ((pos === 'N' && !isDefinite) || isZarf);
 
     words.push({
@@ -1766,7 +1775,7 @@ function resolveClauseSyntacticRole(
         ) {
           roleKey = 'maful_mutlaq';
         } else if (
-          w.specPos === 'ADJ' &&
+          (w.specPos === 'ADJ' || w.feats.includes('ADJ')) &&
           lastContentCase === 'ACC' &&
           w.isDefinite === lastContentDefinite
         ) {
@@ -1807,7 +1816,7 @@ function resolveClauseSyntacticRole(
         }
       } else if (w.isNom) {
         if (
-          w.specPos === 'ADJ' &&
+          (w.specPos === 'ADJ' || w.feats.includes('ADJ')) &&
           lastContentCase === 'NOM' &&
           w.isDefinite === lastContentDefinite
         ) {
@@ -1821,7 +1830,7 @@ function resolveClauseSyntacticRole(
         } else if (!foundKhabar) {
           roleKey = 'khabar';
           foundKhabar = true;
-        } else if (w.specPos === 'ADJ' || !w.isDefinite) {
+        } else if (w.specPos === 'ADJ' || w.feats.includes('ADJ') || !w.isDefinite) {
           roleKey = 'khabar';
         }
       }
@@ -1829,7 +1838,7 @@ function resolveClauseSyntacticRole(
 
     if (!roleKey && w.isGen) {
       if (
-        w.specPos === 'ADJ' &&
+        (w.specPos === 'ADJ' || w.feats.includes('ADJ')) &&
         lastContentCase === 'GEN' &&
         w.isDefinite === lastContentDefinite
       ) {
@@ -1841,7 +1850,11 @@ function resolveClauseSyntacticRole(
       }
     }
 
-    if (!roleKey && w.isAcc && (w.specPos === 'ADJ' || w.feats.includes('ACT_PCPL'))) {
+    if (
+      !roleKey &&
+      w.isAcc &&
+      (w.specPos === 'ADJ' || w.feats.includes('ADJ') || w.feats.includes('ACT_PCPL'))
+    ) {
       if (lastContentCase === 'ACC' && w.isDefinite === lastContentDefinite) {
         roleKey = 'nact';
       }
@@ -2991,7 +3004,18 @@ export async function analyzeWordHybrid(
   const isVerb = mainSeg.pos === 'V';
   const isPassive = mainFeats.includes('PASS');
   const hasPrepPrefix = parsedSegs.some(
-    (s) => s.isPref && (s.pos === 'P' || s.feats.includes('P'))
+    (s) =>
+      s.isPref &&
+      !s.feats.includes('DET') &&
+      !s.feats.includes('CONJ') &&
+      !s.feats.includes('REM') &&
+      !s.feats.includes('RSLT') &&
+      !s.feats.includes('EMPH') &&
+      !s.feats.includes('FUT') &&
+      !s.feats.includes('INTG') &&
+      !s.feats.includes('VOC') &&
+      !s.feats.includes('NEG') &&
+      (s.feats.includes('P') || (!isVerb && s.feats.includes('PRP')))
   );
   const hasDetPrefix = parsedSegs.some(
     (s) => s.isPref && (s.feats.includes('DET') || s.pos === 'DET')
@@ -3942,6 +3966,22 @@ export async function analyzeWordHybrid(
         halAlKalimah: halPref,
       });
     } else if (seg.isSuff) {
+      if (seg.feats.includes('DIST')) {
+        alAsrView.push({
+          segmentText: seg.form,
+          grammaticalCase: 'mabni',
+          halAlKalimah: 'لَامُ الْبُعْدِ (حَرْفٌ)',
+        });
+        continue;
+      }
+      if (seg.feats.includes('ADDR')) {
+        alAsrView.push({
+          segmentText: seg.form,
+          grammaticalCase: 'mabni',
+          halAlKalimah: 'كَافُ الْخِطَابِ (حَرْفٌ)',
+        });
+        continue;
+      }
       const bareSuff = normalizeBareArabic(seg.form.replace(/\u0670/g, 'ا'));
       const isImpfAfalKhamsah =
         isVerb &&
@@ -4180,15 +4220,31 @@ export async function analyzeWordHybrid(
             /ي$/.test(bareForm) &&
             !/[\u064E\u064F\u0650\u064B\u064C\u064D]$/.test(seg.form.trim());
 
+          const prevWordRawStem =
+            alignedIdx > 0
+              ? stripQpcDotGlyphs(
+                  (ayahWords[alignedIdx - 1] ?? []).find(([, , featStr]) => {
+                    const fs = featStr ? featStr.split('|') : [];
+                    return !fs.includes('PREF') && !fs.includes('SUFF');
+                  })?.[0] ?? ''
+                )
+              : '';
+          const prevWordHasTanween = /[\u064B\u064C\u064D]/.test(prevWordRawStem);
           const isMudafIlayhi =
             isGen &&
             !hasPrepPrefix &&
             !prevWordIsPrep &&
             specPos !== 'ADJ' &&
+            !mainFeats.includes('ADJ') &&
+            !prevWordHasTanween &&
             Boolean(
               prevWordMeta?.pos === 'N' &&
                 !prevWordHasDet &&
-                !prevWordMeta.feats.includes('PRON')
+                !prevWordMeta.feats.includes('PRON') &&
+                !prevWordMeta.feats.includes('PN') &&
+                !prevWordMeta.feats.includes('INDEF') &&
+                !prevWordMeta.feats.includes('DEM') &&
+                !prevWordMeta.feats.includes('REL')
             );
 
           let halNoun = isNom
@@ -4201,7 +4257,7 @@ export async function analyzeWordHybrid(
             halNoun = syntacticRole.halAr;
           } else if (isAcc && prevWordIsInna) {
             halNoun = 'اسْمُ إِنَّ';
-          } else if (specPos === 'ADJ') {
+          } else if (specPos === 'ADJ' || mainFeats.includes('ADJ')) {
             halNoun = 'نَعْتٌ (صِفَةٌ)';
           } else if (isMudafIlayhi) {
             halNoun = 'مُضَافٌ إِلَيْهِ';
@@ -4220,7 +4276,50 @@ export async function analyzeWordHybrid(
             parsedSegs.some(
               (s) => s.isSuff && (s.pos === 'PRON' || s.feats.includes('PRON'))
             );
-          if (!syntacticRole && hasNounPossessiveSuffix) {
+          const nextSegsForMudaf =
+            alignedIdx >= 0 && alignedIdx + 1 < ayahWords.length
+              ? ayahWords[alignedIdx + 1]
+              : [];
+          const nextMetaForMudaf = nextSegsForMudaf.length
+            ? getWordMainMeta(nextSegsForMudaf)
+            : null;
+          const nextHasBlockingPref = nextSegsForMudaf.some(([, , featStr]) => {
+            const fs = featStr ? featStr.split('|') : [];
+            return (
+              fs.includes('PREF') &&
+              (fs.includes('CONJ') ||
+                fs.includes('P') ||
+                fs.includes('PRP') ||
+                fs.includes('REM'))
+            );
+          });
+          const nextHasDet = nextSegsForMudaf.some(([, , featStr]) =>
+            (featStr ? featStr.split('|') : []).includes('DET')
+          );
+          const currHasTanween = /[\u064B\u064C\u064D]/.test(seg.form);
+          const isFallbackMudafByNext = Boolean(
+            mainSeg.pos === 'N' &&
+              !hasDetPrefix &&
+              !currHasTanween &&
+              !mainFeats.includes('INDEF') &&
+              !mainFeats.includes('PN') &&
+              !mainFeats.includes('PRON') &&
+              !mainFeats.includes('DEM') &&
+              !mainFeats.includes('REL') &&
+              nextMetaForMudaf &&
+              !nextHasBlockingPref &&
+              !(nextMetaForMudaf.feats.includes('ADJ') && !nextHasDet && !nextMetaForMudaf.feats.includes('PN')) &&
+              ((nextMetaForMudaf.feats.includes('GEN') &&
+                !nextMetaForMudaf.feats.includes('NOM') &&
+                !nextMetaForMudaf.feats.includes('ACC')) ||
+                ((nextMetaForMudaf.feats.includes('PRON') ||
+                  nextMetaForMudaf.feats.includes('DEM') ||
+                  nextMetaForMudaf.feats.includes('REL')) &&
+                  !nextMetaForMudaf.feats.includes('NOM') &&
+                  !nextMetaForMudaf.feats.includes('ACC') &&
+                  !nextMetaForMudaf.feats.includes('GEN')))
+          );
+          if (!syntacticRole && (hasNounPossessiveSuffix || isFallbackMudafByNext)) {
             halNoun =
               halNoun === 'اِسْمٌ مَجْرُورٌ'
                 ? 'مُضَافٌ'
@@ -4241,9 +4340,13 @@ export async function analyzeWordHybrid(
           let reasonHighlight = 'مُفْرَدٌ';
           let reasonKind: 'adad' | 'sabab' = 'adad';
 
-          if (numGender === 'MP') {
+          const isSoundMP = numGender === 'MP' && /(?:ون|ين|[وي])$/.test(bareForm);
+          if (isSoundMP) {
             signCell = isNom ? 'و' : 'ي';
             reasonHighlight = 'جَمْعُ الْمُذَكَّرِ السَّالِمُ';
+          } else if (numGender === 'MP') {
+            signCell = isNom ? 'ـُ' : isAcc ? 'ـَ' : 'ـِ';
+            reasonHighlight = 'جَمْعُ تَكْسِيرٍ';
           } else if (numGender === 'D') {
             signCell = isNom ? 'ا' : 'ي';
             reasonHighlight = 'مُثَنًّى';
