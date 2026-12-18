@@ -32,7 +32,7 @@ interface ArabicGrammarModalProps {
   onClose: () => void;
 }
 
-const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v15';
+const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v16';
 const MAX_CACHED_WORDS = 300;
 const QPC_DOT_GLYPH_RE =
   /[۞●•\u0602-\u060B\u060D-\u061A\u061C-\u061E\u0620\u063B-\u063F\u0659-\u065B\u065D\u065F\u066A-\u066D\u066F\u06DF\u06E4\u06EA\u06EB\u06ED]/g;
@@ -75,6 +75,147 @@ function writeCachedAnalysis(key: string, val: WordGrammarAnalysis): void {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+type HarakatKind = 'fatha' | 'kasra' | 'damma' | 'sukun';
+
+const HARAKAT_PREFIX_MAP: Array<{ token: string; kind: HarakatKind; label: string }> = [
+  { token: '\u0640\u064E', kind: 'fatha', label: 'فَتْحَة' },
+  { token: '\u0640\u0650', kind: 'kasra', label: 'كَسْرَة' },
+  { token: '\u0640\u064F', kind: 'damma', label: 'ضَمَّة' },
+  { token: '\u0640\u0652', kind: 'sukun', label: 'سُكُون' },
+];
+
+function DeletedCrossIcon() {
+  return (
+    <X
+      aria-hidden="true"
+      className="h-[14px] w-[14px] shrink-0 opacity-85 sm:h-[15px] sm:w-[15px]"
+      strokeWidth={2.2}
+    />
+  );
+}
+
+function HarakatSignSvg({ kind, label }: { kind: HarakatKind; label: string }) {
+  const baselineY = kind === 'kasra' ? 13 : kind === 'damma' ? 23 : kind === 'sukun' ? 22 : 21;
+  return (
+    <svg
+      role="img"
+      aria-label={label}
+      viewBox="0 0 52 34"
+      className="inline-block h-[30px] w-[46px] shrink-0 align-middle sm:h-[34px] sm:w-[52px]"
+      fill="none"
+    >
+      <line
+        x1="3"
+        y1={baselineY}
+        x2="49"
+        y2={baselineY}
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      {kind === 'fatha' && (
+        <line
+          x1="18"
+          y1="14"
+          x2="34"
+          y2="7"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+      )}
+      {kind === 'kasra' && (
+        <line
+          x1="18"
+          y1="27"
+          x2="34"
+          y2="20"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+      )}
+      {kind === 'damma' && (
+        <path
+          d="M27.5 13.6 C24.1 13.6 23.4 9.5 26.2 8.1 C28.8 6.8 30.8 9.2 29.8 12.5 C28.7 16 25.4 18.4 20.8 19.3"
+          stroke="currentColor"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+      {kind === 'sukun' && (
+        <circle
+          cx="26"
+          cy="11.5"
+          r="4.5"
+          stroke="currentColor"
+          strokeWidth="1.9"
+        />
+      )}
+    </svg>
+  );
+}
+
+function renderAlamahCell(raw: string): React.ReactNode {
+  const trimmed = raw.trim();
+
+  if (trimmed.includes('حَذْفُ النُّونِ')) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 align-middle" dir="rtl">
+        <span>حَذْفُ النُّونِ</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap" dir="rtl">
+          <span className="font-sans text-[18px] font-light leading-none opacity-55 sm:text-[20px]">(</span>
+          <DeletedCrossIcon />
+          <span className="-mt-0.5 text-[21px] leading-[1.2] sm:text-[23px]">ن</span>
+          <span className="font-sans text-[18px] font-light leading-none opacity-55 sm:text-[20px]">)</span>
+        </span>
+      </span>
+    );
+  }
+
+  if (trimmed.includes('حَذْفُ حَرْفِ الْعِلَّةِ')) {
+    const match = trimmed.match(/\(([^)]+)\)/);
+    const deletedLetter = match ? match[1].trim() : 'و/ا/ي';
+    const isMulti = deletedLetter.length > 1;
+    return (
+      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 align-middle" dir="rtl">
+        <span>حَذْفُ حَرْفِ الْعِلَّةِ</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap" dir="rtl">
+          <span className="font-sans text-[18px] font-light leading-none opacity-55 sm:text-[20px]">(</span>
+          <DeletedCrossIcon />
+          <span
+            className={
+              isMulti
+                ? 'font-sans text-[15px] leading-none sm:text-[16px]'
+                : '-mt-0.5 text-[21px] leading-[1.2] sm:text-[23px]'
+            }
+          >
+            {deletedLetter}
+          </span>
+          <span className="font-sans text-[18px] font-light leading-none opacity-55 sm:text-[20px]">)</span>
+        </span>
+      </span>
+    );
+  }
+
+  for (const entry of HARAKAT_PREFIX_MAP) {
+    if (trimmed.startsWith(entry.token)) {
+      const rest = trimmed.slice(entry.token.length).trim();
+      return (
+        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 align-middle" dir="rtl">
+          <HarakatSignSvg kind={entry.kind} label={entry.label} />
+          {rest ? (
+            <span className="text-xl leading-[1.9] sm:text-[23px]">{rest}</span>
+          ) : null}
+        </span>
+      );
+    }
+  }
+
+  return trimmed;
 }
 
 function getCaseColorStyle(
@@ -1288,7 +1429,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
                                           : colStyle.badgeText
                                       }`}
                                     >
-                                      {col.alamatuha}
+                                      {renderAlamahCell(col.alamatuha)}
                                     </span>
                                   ) : null}
                                 </td>
