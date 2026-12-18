@@ -946,19 +946,48 @@ function resolveWordGrammaticalCase(
   return { grammaticalCase: 'none', caseLabelBn: '' };
 }
 
-function detectSentenceClauseInfo(
-  ayahWords: MorphSegment[][],
-  target: ArabicWordTarget,
-  alignedIdx: number,
-  lang: TafsirLanguage = 'bn'
-): SentenceClauseInfo | undefined {
-  if (ayahWords.length === 0) return undefined;
+type SyntacticRoleKey =
+  | 'mubtada'
+  | 'mubtada_muakhkhar'
+  | 'khabar'
+  | 'ism_inna'
+  | 'ism_inna_muakhkhar'
+  | 'khabar_inna'
+  | 'ism_kaan'
+  | 'khabar_kaan'
+  | 'fail'
+  | 'naib_fail'
+  | 'maful_bihi'
+  | 'maful_mutlaq'
+  | 'hal'
+  | 'munada'
+  | 'nact'
+  | 'matuf'
+  | 'mudaf_ilayhi'
+  | 'ism_majrur'
+  | 'zarf';
 
-  const rawParts = target.fullAyahText.trim().split(/\s+/).filter(Boolean);
-  const allTokens = tokenizeArabicAyah(target.fullAyahText);
+interface ResolvedSyntacticRole {
+  key: SyntacticRoleKey;
+  halAr: string;
+  roleAr: string;
+  roleLocalized: string;
+  caseArOverride?: string;
+}
+
+function findAyahClauseBounds(
+  ayahWords: MorphSegment[][],
+  fullAyahText: string,
+  alignedIdx: number
+): {
+  clauseStart: number;
+  clauseEnd: number;
+  metas: ReturnType<typeof getWordMainMeta>[];
+  pauseAfterTokenIdx: Set<number>;
+} {
+  const allTokens = tokenizeArabicAyah(fullAyahText);
   const wordTokens = allTokens.filter((t) => !t.isWaqf);
 
-  // Track which corpus word indices are followed by a major pause waqf mark
   const pauseAfterTokenIdx = new Set<number>();
   let wCursor = -1;
   let prevBareWord = '';
@@ -1020,6 +1049,837 @@ function detectSentenceClauseInfo(
   while (clauseEnd + 1 < ayahWords.length && !isClauseOpener(clauseEnd + 1)) {
     clauseEnd += 1;
   }
+
+  return { clauseStart, clauseEnd, metas, pauseAfterTokenIdx };
+}
+
+function getSyntacticRoleDisplay(
+  key: SyntacticRoleKey,
+  lang: TafsirLanguage,
+  options: {
+    isAllah?: boolean;
+    isPron?: boolean;
+    isDem?: boolean;
+    isRel?: boolean;
+    isAcc?: boolean;
+  } = {}
+): ResolvedSyntacticRole {
+  const { isAllah, isPron, isDem, isRel, isAcc } = options;
+  const wrapSpecial = (baseAr: string): string => {
+    if (isAllah) return `لَفْظُ الْجَلَالَةِ (${baseAr})`;
+    if (isPron) return `ضَمِيرٌ مُنْفَصِلٌ (${baseAr})`;
+    if (isDem) return `اِسْمُ إِشَارَةٍ (${baseAr})`;
+    if (isRel) return `اِسْمٌ مَوْصُولٌ (${baseAr})`;
+    return baseAr;
+  };
+
+  const dict: Record<
+    SyntacticRoleKey,
+    { halAr: string; roleAr: string; bn: string; en: string; zh: string }
+  > = {
+    mubtada: {
+      halAr: wrapSpecial('مُبْتَدَأٌ'),
+      roleAr: isPron || isDem || isRel ? `${wrapSpecial('مُبْتَدَأٌ')} فِي مَحَلِّ رَفْعٍ` : 'مُبْتَدَأٌ مَرْفُوعٌ',
+      bn: 'মুবতাদা (বাক্যের উদ্দেশ্য / কর্তাপদ)',
+      en: 'Mubtada (Nominal Subject)',
+      zh: '起语 / 名词句主语（Mubtada）',
+    },
+    mubtada_muakhkhar: {
+      halAr: wrapSpecial('مُبْتَدَأٌ مُؤَخَّرٌ'),
+      roleAr: 'مُبْتَدَأٌ مُؤَخَّرٌ مَرْفُوعٌ',
+      bn: 'মুবতাদা মুআখখার (বিলম্বিত উদ্দেশ্য)',
+      en: 'Delayed Subject (Mubtada Mu’akhkhar)',
+      zh: '后置起语（Mubtada Mu’akhkhar）',
+    },
+    khabar: {
+      halAr: wrapSpecial('خَبَرٌ'),
+      roleAr: isPron || isDem || isRel ? `${wrapSpecial('خَبَرٌ')} فِي مَحَلِّ رَفْعٍ` : 'خَبَرٌ مَرْفُوعٌ',
+      bn: 'খবর (বিধেয়)',
+      en: 'Khabar (Predicate)',
+      zh: '谓语 / 述语（Khabar）',
+    },
+    ism_inna: {
+      halAr: wrapSpecial('اسْمُ إِنَّ'),
+      roleAr: 'اسْمُ إِنَّ مَنْصُوبٌ',
+      bn: 'ইসমু ইন্না (ইন্নার বিশেষ্য)',
+      en: 'Subject of Inna (Ism Inna)',
+      zh: 'إِنَّ 的名词（Ism Inna）',
+    },
+    ism_inna_muakhkhar: {
+      halAr: wrapSpecial('اسْمُ إِنَّ مُؤَخَّرٌ'),
+      roleAr: 'اسْمُ إِنَّ مُؤَخَّرٌ مَنْصُوبٌ',
+      bn: 'ইসমু ইন্না মুআখখার (বিলম্বিত ইসমু ইন্না)',
+      en: 'Delayed Subject of Inna',
+      zh: '后置的 إِنَّ 名词',
+    },
+    khabar_inna: {
+      halAr: wrapSpecial('خَبَرُ إِنَّ'),
+      roleAr: 'خَبَرُ إِنَّ مَرْفُوعٌ',
+      bn: 'খবরু ইন্না (ইন্নার বিধেয়)',
+      en: 'Predicate of Inna (Khabar Inna)',
+      zh: 'إِنَّ 的谓语（Khabar Inna）',
+    },
+    ism_kaan: {
+      halAr: wrapSpecial('اسْمُ كَانَ'),
+      roleAr: 'اسْمُ كَانَ مَرْفُوعٌ',
+      bn: 'ইসমু কানা (কানার বিশেষ্য)',
+      en: 'Subject of Kana (Ism Kana)',
+      zh: 'كَانَ 的名词（Ism Kana）',
+    },
+    khabar_kaan: {
+      halAr: wrapSpecial('خَبَرُ كَانَ'),
+      roleAr: 'خَبَرُ كَانَ مَنْصُوبٌ',
+      bn: 'খবরু কানা (কানার বিধেয়)',
+      en: 'Predicate of Kana (Khabar Kana)',
+      zh: 'كَانَ 的谓语（Khabar Kana）',
+    },
+    fail: {
+      halAr: wrapSpecial('فَاعِلٌ'),
+      roleAr: 'فَاعِلٌ مَرْفُوعٌ',
+      bn: "ফা'ইল (ক্রিয়ার কর্তা)",
+      en: "Subject / Doer (Fa'il)",
+      zh: "施事主语（Fa'il）",
+    },
+    naib_fail: {
+      halAr: wrapSpecial('نَائِبُ فَاعِلٍ'),
+      roleAr: 'نَائِبُ فَاعِلٍ مَرْفُوعٌ',
+      bn: "নায়েবে ফা'ইল (কর্মকর্তা)",
+      en: "Deputy Subject (Na'ib Fa'il)",
+      zh: "代主语（Na'ib Fa'il）",
+    },
+    maful_bihi: {
+      halAr: wrapSpecial('مَفْعُولٌ بِهِ'),
+      roleAr: isPron ? 'ضَمِيرٌ مُنْفَصِلٌ فِي مَحَلِّ نَصْبٍ مَفْعُولٌ بِهِ' : 'مَفْعُولٌ بِهِ مَنْصُوبٌ',
+      bn: "মাফ'উল বিহি (ক্রিয়ার কর্ম)",
+      en: "Direct Object (Maf'ul Bihi)",
+      zh: "直接宾语（Maf'ul Bihi）",
+    },
+    maful_mutlaq: {
+      halAr: 'مَفْعُولٌ مُطْلَقٌ',
+      roleAr: 'مَفْعُولٌ مُطْلَقٌ مَنْصُوبٌ',
+      bn: "মাফ'উল মুতলাক (ক্রিয়াজাত জোরালো কর্ম)",
+      en: "Cognate Accusative (Maf'ul Mutlaq)",
+      zh: "同源宾语（Maf'ul Mutlaq）",
+    },
+    hal: {
+      halAr: 'حَالٌ',
+      roleAr: 'حَالٌ مَنْصُوبٌ',
+      bn: 'হাল (অবস্থাবাচক পদ)',
+      en: 'Circumstantial Adverb (Hal)',
+      zh: '状语（Hal）',
+    },
+    munada: {
+      halAr: 'مُنَادًى',
+      roleAr: 'مُنَادًى',
+      bn: 'মুনাদা (সম্বোধিত পদ)',
+      en: 'Vocative Noun (Munada)',
+      zh: '呼格名词（Munada）',
+    },
+    nact: {
+      halAr: 'نَعْتٌ (صِفَةٌ)',
+      roleAr: 'نَعْتٌ (صِفَةٌ)',
+      bn: "না'ত / সিফাত (বিশেষণ)",
+      en: "Adjective (Na't / Sifah)",
+      zh: "定语形容词（Na't）",
+    },
+    matuf: {
+      halAr: 'مَعْطُوفٌ',
+      roleAr: 'مَعْطُوفٌ',
+      bn: "মা'তুফ (সংযোজিত পদ)",
+      en: "Conjoined Element (Ma'tuf)",
+      zh: "并列连接词（Ma'tuf）",
+    },
+    mudaf_ilayhi: {
+      halAr: isAllah ? 'لَفْظُ الْجَلَالَةِ (مُضَافٌ إِلَيْهِ)' : 'مُضَافٌ إِلَيْهِ',
+      roleAr: 'مُضَافٌ إِلَيْهِ مَجْرُورٌ',
+      bn: 'মুদাফ ইলাইহি (সম্বন্ধ পদ)',
+      en: 'Possessive / Genitive Construct (Mudaf Ilayhi)',
+      zh: '正偏组合后词（Mudaf Ilayhi）',
+    },
+    ism_majrur: {
+      halAr: wrapSpecial('اِسْمٌ مَجْرُورٌ'),
+      roleAr: 'اِسْمٌ مَجْرُورٌ',
+      bn: 'ইসম মাজরুর (অব্যয়শাসিত বিশেষ্য)',
+      en: 'Prepositional Object (Ism Majrur)',
+      zh: '介词宾语（Ism Majrur）',
+    },
+    zarf: {
+      halAr: isAcc ? 'ظَرْفٌ مَنْصُوبٌ' : 'ظَرْفٌ',
+      roleAr: isAcc ? 'ظَرْفٌ مَنْصُوبٌ' : 'ظَرْفٌ',
+      bn: 'যরফ (কাল বা স্থানবাচক পদ)',
+      en: 'Adverb of Time/Place (Zarf)',
+      zh: '时空状语（Zarf）',
+    },
+  };
+
+  const entry = dict[key];
+  return {
+    key,
+    halAr: entry.halAr,
+    roleAr: entry.roleAr,
+    roleLocalized:
+      lang === 'en'
+        ? entry.en
+        : lang === 'ar'
+          ? entry.roleAr
+          : lang === 'zh'
+            ? entry.zh
+            : entry.bn,
+  };
+}
+
+function resolveClauseSyntacticRole(
+  ayahWords: MorphSegment[][],
+  target: ArabicWordTarget,
+  alignedIdx: number,
+  lang: TafsirLanguage = 'bn'
+): ResolvedSyntacticRole | undefined {
+  if (ayahWords.length === 0 || alignedIdx < 0 || alignedIdx >= ayahWords.length) {
+    return undefined;
+  }
+
+  let { clauseStart, clauseEnd } = findAyahClauseBounds(
+    ayahWords,
+    target.fullAyahText,
+    alignedIdx
+  );
+
+  // If clauseStart stopped at a verb right after REL (e.g. كَفَرُوا in إِنَّ الَّذِينَ كَفَرُوا سَوَاءٌ),
+  // include the preceding REL (+ إِنَّ/أَنَّ if present) so خَبَرُ إِنَّ is resolved accurately.
+  if (clauseStart >= 2) {
+    const prevM = getWordMainMeta(ayahWords[clauseStart - 1]);
+    const prev2M = getWordMainMeta(ayahWords[clauseStart - 2]);
+    const prev2IsInna =
+      (prev2M.pos === 'P' && prev2M.feats.includes('ACC')) ||
+      prev2M.feats.includes('FAM:إِنّ');
+    if ((prevM.pos === 'REL' || prevM.feats.includes('REL')) && prev2IsInna) {
+      clauseStart -= 2;
+    }
+  }
+
+  interface RichWord {
+    idx: number;
+    pos: string;
+    feats: string[];
+    specPos: string;
+    rootTag: string;
+    lemBare: string;
+    bareForm: string;
+    pgnTag?: string;
+    hasDetPref: boolean;
+    hasPrepPref: boolean;
+    hasVocPref: boolean;
+    hasConjPref: boolean;
+    hasPronSuff: boolean;
+    hasVerbSubjSuff: boolean;
+    hasVerbObjSuff: boolean;
+    isVerb: boolean;
+    isPassive: boolean;
+    isInnaSister: boolean;
+    hasPrevKaffah: boolean;
+    isKaanSister: boolean;
+    isVocParticle: boolean;
+    isPrepStandalone: boolean;
+    isConjStandalone: boolean;
+    isStandaloneParticle: boolean;
+    isZarf: boolean;
+    isNom: boolean;
+    isAcc: boolean;
+    isGen: boolean;
+    isDefinite: boolean;
+    isPron: boolean;
+    isDem: boolean;
+    isRel: boolean;
+    isAllah: boolean;
+    canTakeMudafIlayhi: boolean;
+  }
+
+  const words: RichWord[] = [];
+  for (let i = clauseStart; i <= clauseEnd; i++) {
+    const segs = ayahWords[i] ?? [];
+    const parsed = segs.map(([rawForm, pos, featStr]) => {
+      const form = stripQpcDotGlyphs(rawForm);
+      const feats = featStr ? featStr.split('|').filter(Boolean) : [];
+      return {
+        form,
+        pos,
+        feats,
+        isPref: feats.includes('PREF'),
+        isSuff: feats.includes('SUFF'),
+      };
+    });
+    const main =
+      parsed.find((s) => !s.isPref && !s.isSuff) ??
+      parsed.find((s) => s.pos === 'V' || s.pos === 'N') ??
+      parsed[parsed.length - 1];
+    const pos = main?.pos ?? 'N';
+    const feats = main?.feats ?? [];
+    const specPos = getSpecificPosFromFeatures(pos, feats);
+    const rootTag = stripQpcDotGlyphs(
+      feats.find((f) => f.startsWith('ROOT:'))?.slice(5) ?? ''
+    );
+    const lemTag = stripQpcDotGlyphs(
+      feats.find((f) => f.startsWith('LEM:'))?.slice(4) ?? ''
+    );
+    const lemBare = normalizeBareArabic(lemTag);
+    const bareForm = normalizeBareArabic(main?.form ?? '');
+    const pgnTag = feats.find((f) => PGN_AR[f]);
+    const isVerb = pos === 'V';
+    const isPassive = feats.includes('PASS');
+    const isInnaSister =
+      (pos === 'P' && feats.includes('ACC')) || feats.includes('FAM:إِنّ');
+    const hasPrevKaffah = parsed.some((s) => s.feats.includes('PREV'));
+    const isKaanSister =
+      isVerb && feats.some((f) => f === 'FAM:كَان' || f === 'FAM:كَاد');
+    const hasDetPref = parsed.some(
+      (s) => s.isPref && (s.feats.includes('DET') || s.pos === 'DET')
+    );
+    const hasPrepPref = parsed.some(
+      (s) =>
+        s.isPref &&
+        !s.feats.includes('DET') &&
+        (s.pos === 'P' ||
+          s.feats.includes('P') ||
+          (!isVerb && s.feats.includes('PRP')))
+    );
+    const hasVocPref = parsed.some(
+      (s) => s.isPref && (s.feats.includes('VOC') || s.pos === 'VOC')
+    );
+    const hasConjPref = parsed.some(
+      (s) => s.isPref && s.feats.includes('CONJ')
+    );
+    const hasPronSuff = parsed.some(
+      (s) => s.isSuff && (s.feats.includes('PRON') || s.pos === 'PRON')
+    );
+
+    let hasVerbSubjSuff = false;
+    let hasVerbObjSuff = false;
+    if (isVerb) {
+      for (const s of parsed) {
+        if (!s.isSuff) continue;
+        const d = describeSuffixDetailed(
+          s.form,
+          s.feats,
+          'V',
+          isPassive,
+          false,
+          feats.includes('PERF'),
+          pgnTag,
+          lang
+        );
+        if (d.isSubjectPronoun) hasVerbSubjSuff = true;
+        else if (s.feats.includes('PRON') || s.pos === 'PRON') hasVerbObjSuff = true;
+      }
+    }
+
+    const isVocParticle =
+      pos === 'P' && (specPos === 'VOC' || feats.includes('VOC'));
+    const isConjStandalone =
+      pos === 'P' && (specPos === 'CONJ' || feats.includes('CONJ'));
+    const isPrepStandalone =
+      pos === 'P' &&
+      !isInnaSister &&
+      !isVocParticle &&
+      !isConjStandalone &&
+      (specPos === 'P' || feats.includes('P')) &&
+      !feats.includes('NEG') &&
+      !feats.includes('INTG') &&
+      !feats.includes('COND') &&
+      !feats.includes('SUB') &&
+      !feats.includes('REM') &&
+      !feats.includes('CERT');
+
+    const isZarf = specPos === 'T' || specPos === 'LOC';
+    const isPron = specPos === 'PRON' || feats.includes('PRON');
+    const isDem = specPos === 'DEM';
+    const isRel = specPos === 'REL';
+    const isParticle = pos === 'P';
+    const isStandaloneParticle =
+      isParticle ||
+      (!isVerb &&
+        !isZarf &&
+        !isPron &&
+        !isDem &&
+        !isRel &&
+        (specPos === 'NEG' ||
+          specPos === 'INTG' ||
+          specPos === 'COND' ||
+          specPos === 'SUB' ||
+          specPos === 'VOC' ||
+          specPos === 'CERT' ||
+          specPos === 'RET' ||
+          specPos === 'EXL' ||
+          specPos === 'EXP'));
+
+    const isNom = !isParticle && !isVerb && feats.includes('NOM');
+    const isAcc =
+      !isParticle &&
+      !isVerb &&
+      (feats.includes('ACC') || (isPron && bareForm.startsWith('ايا')));
+    const isGen = !isParticle && !isVerb && feats.includes('GEN');
+    const isAllah = specPos === 'PN' && lemBare === 'الله';
+    const isDefinite =
+      hasDetPref ||
+      hasPronSuff ||
+      specPos === 'PN' ||
+      isPron ||
+      isRel ||
+      isDem;
+
+    const canTakeMudafIlayhi =
+      !isVerb &&
+      !isStandaloneParticle &&
+      ((pos === 'N' && !isDefinite) || isZarf);
+
+    words.push({
+      idx: i,
+      pos,
+      feats,
+      specPos,
+      rootTag,
+      lemBare,
+      bareForm,
+      pgnTag,
+      hasDetPref,
+      hasPrepPref,
+      hasVocPref,
+      hasConjPref,
+      hasPronSuff,
+      hasVerbSubjSuff,
+      hasVerbObjSuff,
+      isVerb,
+      isPassive,
+      isInnaSister,
+      hasPrevKaffah,
+      isKaanSister,
+      isVocParticle,
+      isPrepStandalone,
+      isConjStandalone,
+      isStandaloneParticle,
+      isZarf,
+      isNom,
+      isAcc,
+      isGen,
+      isDefinite,
+      isPron,
+      isDem,
+      isRel,
+      isAllah,
+      canTakeMudafIlayhi,
+    });
+  }
+
+  let activeInna = false;
+  let isLaNafiya = false;
+  let shibhuJumlaAfterInna = false;
+  let foundIsmInna = false;
+  let foundKhabarInna = false;
+  let activeKaan = false;
+  let kaanHasSubj = false;
+  let foundKhabarKaan = false;
+  let activeVerb: RichWord | null = null;
+  let verbHasSubj = false;
+  let verbHasObj = false;
+  let foundMubtada = false;
+  let foundKhabar = false;
+  let openedWithShibhuJumla = false;
+  let insideRelClause = false;
+  let lastWasRel = false;
+  let lastContentCase: 'NOM' | 'ACC' | 'GEN' | null = null;
+  let lastContentDefinite: boolean | null = null;
+  let lastWasVocParticle = false;
+  let lastWasPrepStandalone = false;
+  let lastWasConjStandalone = false;
+  let lastCanTakeMudafIlayhi = false;
+
+  const resetClauseState = () => {
+    activeInna = false;
+    isLaNafiya = false;
+    shibhuJumlaAfterInna = false;
+    foundIsmInna = false;
+    foundKhabarInna = false;
+    activeKaan = false;
+    kaanHasSubj = false;
+    foundKhabarKaan = false;
+    activeVerb = null;
+    verbHasSubj = false;
+    verbHasObj = false;
+    foundMubtada = false;
+    foundKhabar = false;
+    openedWithShibhuJumla = false;
+    insideRelClause = false;
+    lastWasRel = false;
+    lastContentCase = null;
+    lastContentDefinite = null;
+    lastWasVocParticle = false;
+    lastWasPrepStandalone = false;
+    lastWasConjStandalone = false;
+    lastCanTakeMudafIlayhi = false;
+  };
+
+  for (let wIdx = 0; wIdx < words.length; wIdx++) {
+    const w = words[wIdx];
+
+    if (w.isStandaloneParticle) {
+      if (w.isInnaSister) {
+        if (!w.hasPrevKaffah) {
+          resetClauseState();
+          activeInna = true;
+          isLaNafiya = w.feats.includes('NEG');
+          if (w.hasPronSuff) {
+            foundIsmInna = true;
+          }
+        }
+      } else {
+        lastWasVocParticle = w.isVocParticle;
+        lastWasPrepStandalone = w.isPrepStandalone;
+        lastWasConjStandalone = w.isConjStandalone;
+        if (w.isPrepStandalone) {
+          if (activeInna && isLaNafiya && foundIsmInna) {
+            // Shibhu jumla (e.g. فِيهِ in لَا رَيْبَ فِيهِ) completes La's predicate
+            activeInna = false;
+            isLaNafiya = false;
+          } else if (activeInna && !foundIsmInna) {
+            shibhuJumlaAfterInna = true;
+          } else if (!foundMubtada && !activeVerb && !activeKaan && !activeInna) {
+            openedWithShibhuJumla = true;
+          }
+        }
+      }
+      lastCanTakeMudafIlayhi = false;
+      continue;
+    }
+
+    // Handle embedded nominal clause inside reported speech after قَالَ / قُلْ / يَقُولُ
+    if (
+      activeVerb &&
+      activeVerb.rootTag === 'قول' &&
+      (w.isPron || w.isDem) &&
+      !w.hasPrepPref &&
+      !lastWasPrepStandalone
+    ) {
+      resetClauseState();
+    }
+
+    // Handle conjunctive nominal opener (e.g. وَاللَّهُ عَلِيمٌ) after a completed clause
+    if (
+      !w.isVerb &&
+      w.hasConjPref &&
+      w.isNom &&
+      (activeVerb || foundKhabar || foundKhabarInna || foundKhabarKaan)
+    ) {
+      const nextW = words[wIdx + 1];
+      if (
+        nextW &&
+        (nextW.isVerb ||
+          (nextW.isNom && !nextW.isDefinite) ||
+          nextW.isPrepStandalone ||
+          nextW.hasPrepPref)
+      ) {
+        resetClauseState();
+      }
+    }
+
+    if (w.isVerb) {
+      if (lastWasRel || (activeInna && foundIsmInna && !foundKhabarInna)) {
+        insideRelClause = true;
+      }
+      if (w.isKaanSister) {
+        activeKaan = true;
+        kaanHasSubj =
+          w.hasVerbSubjSuff ||
+          Boolean(w.pgnTag && w.pgnTag !== '3MS' && w.pgnTag !== '3FS');
+        foundKhabarKaan = false;
+        activeVerb = null;
+      } else {
+        activeVerb = w;
+        verbHasSubj =
+          w.hasVerbSubjSuff ||
+          Boolean(w.pgnTag && w.pgnTag !== '3MS' && w.pgnTag !== '3FS');
+        verbHasObj = w.hasVerbObjSuff;
+        activeKaan = false;
+      }
+      lastWasVocParticle = false;
+      lastWasPrepStandalone = false;
+      lastWasConjStandalone = false;
+      lastCanTakeMudafIlayhi = false;
+      lastWasRel = false;
+      lastContentCase = null;
+      lastContentDefinite = null;
+      continue;
+    }
+
+    if (w.hasPrepPref) {
+      if (activeInna && isLaNafiya && foundIsmInna) {
+        activeInna = false;
+        isLaNafiya = false;
+      } else if (activeInna && !foundIsmInna) {
+        shibhuJumlaAfterInna = true;
+      } else if (!foundMubtada && !activeVerb && !activeKaan && !activeInna) {
+        openedWithShibhuJumla = true;
+      }
+    }
+
+    const hasUpcomingVerbBeforeNewClause = words
+      .slice(wIdx + 1)
+      .some((u) => u.isVerb && !u.isKaanSister);
+
+    let roleKey: SyntacticRoleKey | undefined;
+
+    if (w.hasVocPref || lastWasVocParticle) {
+      roleKey = 'munada';
+    } else if (w.isGen && (w.hasPrepPref || lastWasPrepStandalone)) {
+      roleKey = 'ism_majrur';
+    } else if (
+      (w.isPron || w.isDem || w.isRel) &&
+      (w.hasPrepPref || lastWasPrepStandalone)
+    ) {
+      roleKey = 'ism_majrur';
+    } else if (
+      (w.isGen || w.isPron || w.isDem || w.isRel) &&
+      lastCanTakeMudafIlayhi &&
+      !w.hasConjPref &&
+      !lastWasConjStandalone &&
+      !w.hasPrepPref &&
+      !lastWasPrepStandalone &&
+      !w.isNom &&
+      !w.isAcc
+    ) {
+      roleKey = 'mudaf_ilayhi';
+    } else if (w.isGen && lastCanTakeMudafIlayhi && !w.hasConjPref && !lastWasConjStandalone) {
+      roleKey = 'mudaf_ilayhi';
+    } else if (w.isZarf) {
+      roleKey = 'zarf';
+    } else if (activeInna) {
+      if (
+        !foundIsmInna &&
+        (w.isAcc || w.isRel || w.isDem || (w.isPron && !w.hasPrepPref)) &&
+        !w.hasConjPref &&
+        !lastWasConjStandalone
+      ) {
+        roleKey = shibhuJumlaAfterInna ? 'ism_inna_muakhkhar' : 'ism_inna';
+        foundIsmInna = true;
+      } else if (
+        foundIsmInna &&
+        w.isAcc &&
+        lastContentCase === 'ACC' &&
+        w.specPos === 'ADJ' &&
+        w.isDefinite === lastContentDefinite
+      ) {
+        roleKey = 'nact';
+      } else if (
+        foundIsmInna &&
+        w.isAcc &&
+        (w.hasConjPref || lastWasConjStandalone) &&
+        lastContentCase === 'ACC'
+      ) {
+        roleKey = 'matuf';
+      } else if (
+        foundIsmInna &&
+        !foundKhabarInna &&
+        w.isNom &&
+        !w.hasPrepPref &&
+        !lastWasPrepStandalone
+      ) {
+        roleKey = 'khabar_inna';
+        foundKhabarInna = true;
+        insideRelClause = false;
+      } else if (
+        foundKhabarInna &&
+        w.isNom &&
+        w.specPos === 'ADJ' &&
+        lastContentCase === 'NOM' &&
+        w.isDefinite === lastContentDefinite
+      ) {
+        roleKey = 'nact';
+      } else if (
+        foundKhabarInna &&
+        w.isNom &&
+        (w.hasConjPref || lastWasConjStandalone) &&
+        lastContentCase === 'NOM'
+      ) {
+        roleKey = 'matuf';
+      } else if (insideRelClause && w.isAcc) {
+        roleKey = 'maful_bihi';
+      }
+    } else if (activeKaan) {
+      if (!kaanHasSubj && w.isNom && !w.hasPrepPref && !lastWasPrepStandalone) {
+        roleKey = 'ism_kaan';
+        kaanHasSubj = true;
+      } else if (
+        kaanHasSubj &&
+        w.isNom &&
+        w.specPos === 'ADJ' &&
+        lastContentCase === 'NOM' &&
+        w.isDefinite === lastContentDefinite
+      ) {
+        roleKey = 'nact';
+      } else if (kaanHasSubj && w.isNom && (w.hasConjPref || lastWasConjStandalone) && lastContentCase === 'NOM') {
+        roleKey = 'matuf';
+      } else if (!foundKhabarKaan && w.isAcc) {
+        roleKey = 'khabar_kaan';
+        foundKhabarKaan = true;
+      } else if (
+        foundKhabarKaan &&
+        w.isAcc &&
+        w.specPos === 'ADJ' &&
+        lastContentCase === 'ACC' &&
+        w.isDefinite === lastContentDefinite
+      ) {
+        roleKey = 'nact';
+      } else if (
+        foundKhabarKaan &&
+        w.isAcc &&
+        (w.hasConjPref || lastWasConjStandalone) &&
+        lastContentCase === 'ACC'
+      ) {
+        roleKey = 'matuf';
+      }
+    } else if (activeVerb !== null) {
+      if (w.isNom) {
+        if (!verbHasSubj && !w.hasPrepPref && !lastWasPrepStandalone) {
+          roleKey = activeVerb.isPassive ? 'naib_fail' : 'fail';
+          verbHasSubj = true;
+        } else if (
+          w.specPos === 'ADJ' &&
+          lastContentCase === 'NOM' &&
+          w.isDefinite === lastContentDefinite
+        ) {
+          roleKey = 'nact';
+        } else if ((w.hasConjPref || lastWasConjStandalone) && lastContentCase === 'NOM') {
+          roleKey = 'matuf';
+        }
+      } else if (w.isAcc) {
+        if (
+          w.feats.includes('VN') &&
+          activeVerb.rootTag &&
+          w.rootTag === activeVerb.rootTag
+        ) {
+          roleKey = 'maful_mutlaq';
+        } else if (
+          w.specPos === 'ADJ' &&
+          lastContentCase === 'ACC' &&
+          w.isDefinite === lastContentDefinite
+        ) {
+          roleKey = 'nact';
+        } else if ((w.hasConjPref || lastWasConjStandalone) && lastContentCase === 'ACC') {
+          roleKey = 'matuf';
+        } else if (
+          !w.isDefinite &&
+          (w.specPos === 'ADJ' ||
+            w.feats.includes('ACT_PCPL') ||
+            w.feats.includes('PASS_PCPL')) &&
+          (verbHasObj || activeVerb.isPassive)
+        ) {
+          roleKey = 'hal';
+        } else {
+          roleKey = 'maful_bihi';
+          verbHasObj = true;
+        }
+      }
+    } else {
+      // Nominal clause (Jumla Ismiyyah) or pre-verb element
+      if (w.isAcc && hasUpcomingVerbBeforeNewClause) {
+        roleKey = 'maful_bihi';
+      } else if (!foundMubtada) {
+        if (openedWithShibhuJumla && w.isNom && !hasUpcomingVerbBeforeNewClause) {
+          roleKey = 'mubtada_muakhkhar';
+          foundMubtada = true;
+        } else if (
+          (w.isNom ||
+            (w.isPron && !w.bareForm.startsWith('ايا')) ||
+            w.isDem ||
+            w.isRel) &&
+          !w.hasPrepPref &&
+          !lastWasPrepStandalone
+        ) {
+          roleKey = 'mubtada';
+          foundMubtada = true;
+        }
+      } else if (w.isNom) {
+        if (
+          w.specPos === 'ADJ' &&
+          lastContentCase === 'NOM' &&
+          w.isDefinite === lastContentDefinite
+        ) {
+          roleKey = 'nact';
+        } else if (
+          (w.hasConjPref || lastWasConjStandalone) &&
+          lastContentCase === 'NOM' &&
+          foundKhabar
+        ) {
+          roleKey = 'matuf';
+        } else if (!foundKhabar) {
+          roleKey = 'khabar';
+          foundKhabar = true;
+        } else if (w.specPos === 'ADJ' || !w.isDefinite) {
+          roleKey = 'khabar';
+        }
+      }
+    }
+
+    if (!roleKey && w.isGen) {
+      if (
+        w.specPos === 'ADJ' &&
+        lastContentCase === 'GEN' &&
+        w.isDefinite === lastContentDefinite
+      ) {
+        roleKey = 'nact';
+      } else if ((w.hasConjPref || lastWasConjStandalone) && lastContentCase === 'GEN') {
+        roleKey = 'matuf';
+      } else if (w.hasPrepPref || lastWasPrepStandalone) {
+        roleKey = 'ism_majrur';
+      }
+    }
+
+    if (!roleKey && w.isAcc && (w.specPos === 'ADJ' || w.feats.includes('ACT_PCPL'))) {
+      if (lastContentCase === 'ACC' && w.isDefinite === lastContentDefinite) {
+        roleKey = 'nact';
+      }
+    }
+
+    if (w.idx === alignedIdx) {
+      if (!roleKey) return undefined;
+      return getSyntacticRoleDisplay(roleKey, lang, {
+        isAllah: w.isAllah,
+        isPron: w.isPron,
+        isDem: w.isDem,
+        isRel: w.isRel,
+        isAcc: w.isAcc,
+      });
+    }
+
+    lastWasVocParticle = false;
+    lastWasPrepStandalone = false;
+    lastWasConjStandalone = false;
+    lastWasRel = w.isRel;
+    lastCanTakeMudafIlayhi = w.canTakeMudafIlayhi;
+    lastContentCase = w.isNom ? 'NOM' : w.isAcc ? 'ACC' : w.isGen ? 'GEN' : null;
+    lastContentDefinite = w.isDefinite;
+  }
+
+  return undefined;
+}
+
+function detectSentenceClauseInfo(
+  ayahWords: MorphSegment[][],
+  target: ArabicWordTarget,
+  alignedIdx: number,
+  lang: TafsirLanguage = 'bn'
+): SentenceClauseInfo | undefined {
+  if (ayahWords.length === 0) return undefined;
+
+  const rawParts = target.fullAyahText.trim().split(/\s+/).filter(Boolean);
+  const allTokens = tokenizeArabicAyah(target.fullAyahText);
+  const wordTokens = allTokens.filter((t) => !t.isWaqf);
+
+  const { clauseStart, clauseEnd, metas } = findAyahClauseBounds(
+    ayahWords,
+    target.fullAyahText,
+    alignedIdx
+  );
+  const isInnaSister = (m: ReturnType<typeof getWordMainMeta>) =>
+    (m.pos === 'P' && m.feats.includes('ACC')) || m.feats.includes('FAM:إِنّ');
 
   // Build aligned IndoPak display tokens so even the 4 split-token ayahs slice cleanly
   const alignedDisplayTokens: string[] = [];
@@ -2178,11 +3038,21 @@ export async function analyzeWordHybrid(
             : 'মাসদার (ক্রিয়াবিশেষ্য)';
   }
 
+  const syntacticRole = resolveClauseSyntacticRole(
+    ayahWords,
+    target,
+    alignedIdx,
+    lang
+  );
+
   // Syntactic Role
   let grammaticalRoleBn = partOfSpeechBn;
   let grammaticalRoleAr = partOfSpeechAr;
 
-  if (hasPrepPrefix && grammaticalCase === 'majrur') {
+  if (!isVerb && syntacticRole) {
+    grammaticalRoleAr = syntacticRole.roleAr;
+    grammaticalRoleBn = syntacticRole.roleLocalized;
+  } else if (hasPrepPrefix && grammaticalCase === 'majrur') {
     grammaticalRoleAr = 'جَارٌّ وَمَجْرُورٌ';
     grammaticalRoleBn =
       lang === 'en'
@@ -2650,7 +3520,23 @@ export async function analyzeWordHybrid(
           'حَرْفُ تَوْكِيدٍ وَنَصْبٍ (مِنْ أَخَوَاتِ إِنَّ) يَنْصِبُ الِاسْمَ وَيَرْفَعُ الْخَبَرَ - مَبْنِيٌّ لَا مَحَلَّ لَهُ مِنَ الْإِعْرَابِ';
       } else if (mainFeats.includes('NOM')) {
         caseAr = 'مَرْفُوعٌ';
-        if (specPos === 'ADJ' && prevWordIsNom) {
+        if (syntacticRole?.key === 'mubtada') {
+          ajurRoleNoteAr = 'مُبْتَدَأٌ ';
+        } else if (syntacticRole?.key === 'mubtada_muakhkhar') {
+          ajurRoleNoteAr = 'مُبْتَدَأٌ مُؤَخَّرٌ ';
+        } else if (syntacticRole?.key === 'khabar') {
+          ajurRoleNoteAr = 'خَبَرٌ ';
+        } else if (syntacticRole?.key === 'khabar_inna') {
+          ajurRoleNoteAr = 'خَبَرُ إِنَّ ';
+        } else if (syntacticRole?.key === 'ism_kaan') {
+          ajurRoleNoteAr = 'اسْمُ كَانَ ';
+        } else if (syntacticRole?.key === 'fail') {
+          ajurRoleNoteAr = 'فَاعِلٌ ';
+        } else if (syntacticRole?.key === 'naib_fail') {
+          ajurRoleNoteAr = 'نَائِبُ فَاعِلٍ ';
+        } else if (syntacticRole?.key === 'matuf') {
+          ajurRoleNoteAr = 'مَعْطُوفٌ ';
+        } else if (syntacticRole?.key === 'nact' || (specPos === 'ADJ' && prevWordIsNom)) {
           ajurRoleNoteAr = 'نَعْتٌ (صِفَةٌ) ';
         }
         if (numGender === 'MP') {
@@ -2710,10 +3596,28 @@ export async function analyzeWordHybrid(
         }
       } else if (mainFeats.includes('ACC')) {
         caseAr = 'مَنْصُوبٌ';
-        if (prevWordIsInna) {
+        if (syntacticRole?.key === 'ism_inna') {
           ajurRoleNoteAr = 'اِسْمُ إِنَّ (أَوْ أَخَوَاتِهَا) ';
-        } else if (specPos === 'ADJ' && prevWordIsAcc) {
+        } else if (syntacticRole?.key === 'ism_inna_muakhkhar') {
+          ajurRoleNoteAr = 'اِسْمُ إِنَّ مُؤَخَّرٌ ';
+        } else if (syntacticRole?.key === 'khabar_kaan') {
+          ajurRoleNoteAr = 'خَبَرُ كَانَ ';
+        } else if (syntacticRole?.key === 'maful_bihi') {
+          ajurRoleNoteAr = 'مَفْعُولٌ بِهِ ';
+        } else if (syntacticRole?.key === 'maful_mutlaq') {
+          ajurRoleNoteAr = 'مَفْعُولٌ مُطْلَقٌ ';
+        } else if (syntacticRole?.key === 'hal') {
+          ajurRoleNoteAr = 'حَالٌ ';
+        } else if (syntacticRole?.key === 'munada') {
+          ajurRoleNoteAr = 'مُنَادًى ';
+        } else if (syntacticRole?.key === 'zarf') {
+          ajurRoleNoteAr = 'ظَرْفٌ ';
+        } else if (syntacticRole?.key === 'matuf') {
+          ajurRoleNoteAr = 'مَعْطُوفٌ ';
+        } else if (syntacticRole?.key === 'nact' || (specPos === 'ADJ' && prevWordIsAcc)) {
           ajurRoleNoteAr = 'نَعْتٌ (صِفَةٌ) ';
+        } else if (prevWordIsInna) {
+          ajurRoleNoteAr = 'اِسْمُ إِنَّ (أَوْ أَخَوَاتِهَا) ';
         }
         if (numGender === 'MP') {
           const nunNote = endsWithNun
@@ -2772,12 +3676,14 @@ export async function analyzeWordHybrid(
         }
       } else if (mainFeats.includes('GEN')) {
         caseAr = 'مَخْفُوضٌ (مَجْرُورٌ)';
-        if (hasPrepPrefix || prevWordIsPrep) {
+        if (syntacticRole?.key === 'ism_majrur' || hasPrepPrefix || prevWordIsPrep) {
           ajurRoleNoteAr = 'بِحَرْفِ الْخَفْضِ ';
-        } else if (specPos === 'ADJ' && prevWordIsGen) {
-          ajurRoleNoteAr = 'نَعْتٌ (صِفَةٌ) ';
-        } else if (prevWordMeta?.pos === 'N' && !prevWordHasDet && !prevWordMeta.feats.includes('PRON')) {
+        } else if (syntacticRole?.key === 'mudaf_ilayhi') {
           ajurRoleNoteAr = 'بِالْإِضَافَةِ (مُضَافٌ إِلَيْهِ) ';
+        } else if (syntacticRole?.key === 'nact' || (specPos === 'ADJ' && prevWordIsGen)) {
+          ajurRoleNoteAr = 'نَعْتٌ (صِفَةٌ) ';
+        } else if (syntacticRole?.key === 'matuf') {
+          ajurRoleNoteAr = 'مَعْطُوفٌ ';
         }
         if (numGender === 'MP') {
           const nunNote = endsWithNun
@@ -3240,7 +4146,9 @@ export async function analyzeWordHybrid(
               ? 'اِسْمٌ مَنْصُوبٌ'
               : 'اِسْمٌ مَجْرُورٌ';
 
-          if (isAcc && prevWordIsInna) {
+          if (syntacticRole) {
+            halNoun = syntacticRole.halAr;
+          } else if (isAcc && prevWordIsInna) {
             halNoun = 'اسْمُ إِنَّ';
           } else if (specPos === 'ADJ') {
             halNoun = 'نَعْتٌ (صِفَةٌ)';
@@ -3321,13 +4229,48 @@ export async function analyzeWordHybrid(
         } else if (mainFeats.includes('PRON') || specPos === 'PRON') {
           const barePron = normalizeBareArabic(seg.form);
           const isIyyaka = barePron.startsWith('ايا');
+          const pronHukm = isIyyaka
+            ? 'فِي مَحَلِّ نَصْبٍ'
+            : syntacticRole?.key === 'ism_majrur' || syntacticRole?.key === 'mudaf_ilayhi'
+              ? 'فِي مَحَلِّ جَرٍّ'
+              : syntacticRole?.key === 'maful_bihi' ||
+                  syntacticRole?.key === 'ism_inna' ||
+                  syntacticRole?.key === 'khabar_kaan'
+                ? 'فِي مَحَلِّ نَصْبٍ'
+                : 'فِي مَحَلِّ رَفْعٍ';
+          const pronCase: GrammaticalCaseType = isIyyaka
+            ? 'mansub'
+            : pronHukm === 'فِي مَحَلِّ جَرٍّ'
+              ? 'majrur'
+              : 'damir';
           alAsrView.push({
             segmentText: displaySegText,
-            grammaticalCase: isIyyaka ? 'mansub' : 'damir',
-            halAlKalimah: 'ضَمِيرٌ مُنْفَصِلٌ',
-            hukmuha: isIyyaka ? 'فِي مَحَلِّ نَصْبٍ' : 'فِي مَحَلِّ رَفْعٍ',
+            grammaticalCase: pronCase,
+            halAlKalimah: syntacticRole ? syntacticRole.halAr : 'ضَمِيرٌ مُنْفَصِلٌ',
+            hukmuha: pronHukm,
             reasonPrefix: 'لِأَنَّهُ ',
             reasonHighlight: 'ضَمِيرٌ مَبْنِيٌّ',
+            reasonKind: 'sabab',
+          });
+        } else if ((specPos === 'DEM' || specPos === 'REL') && syntacticRole) {
+          const mabniHukm =
+            syntacticRole.key === 'ism_majrur' || syntacticRole.key === 'mudaf_ilayhi'
+              ? 'فِي مَحَلِّ جَرٍّ'
+              : syntacticRole.key === 'maful_bihi' ||
+                  syntacticRole.key === 'ism_inna' ||
+                  syntacticRole.key === 'ism_inna_muakhkhar' ||
+                  syntacticRole.key === 'khabar_kaan' ||
+                  syntacticRole.key === 'munada'
+                ? 'فِي مَحَلِّ نَصْبٍ'
+                : 'فِي مَحَلِّ رَفْعٍ';
+          alAsrView.push({
+            segmentText: displaySegText,
+            grammaticalCase: 'mabni',
+            halAlKalimah: syntacticRole.halAr,
+            hukmuha: mabniHukm,
+            reasonPrefix: 'لِأَنَّهُ ',
+            reasonHighlight:
+              specPos === 'DEM' ? 'اِسْمُ إِشَارَةٍ مَبْنِيٌّ' : 'اِسْمٌ مَوْصُولٌ مَبْنِيٌّ',
             reasonKind: 'sabab',
           });
         } else {
@@ -3607,5 +4550,3 @@ export async function analyzeWordHybrid(
     },
   };
 }
-
-
