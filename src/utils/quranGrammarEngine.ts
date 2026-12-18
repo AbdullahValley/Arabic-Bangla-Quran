@@ -2255,6 +2255,24 @@ function isWeakLetter(ch: string): boolean {
   return ch === 'و' || ch === 'ي';
 }
 
+function getDeletedWeakLetter(
+  segForm: string,
+  lemTag: string,
+  rootNature: RootNatureInfo | null
+): string {
+  const cleaned = segForm.replace(/[\u0610-\u061A\u06D6-\u06ED]/g, '').trim();
+  const trailingMarksMatch = cleaned.match(/[\u064B-\u0652]+$/);
+  const trailingMarks = trailingMarksMatch ? trailingMarksMatch[0] : '';
+  if (trailingMarks.includes('\u064F')) return 'و';
+  if (trailingMarks.includes('\u0650')) return 'ي';
+  if (trailingMarks.includes('\u064E')) return 'ا';
+  const bareLem = normalizeBareArabic(lemTag);
+  if (/[ىا]$/.test(bareLem)) return 'ا';
+  if (rootNature?.weakLastLetter === 'و') return 'و';
+  if (rootNature?.weakLastLetter === 'ي') return 'ي';
+  return 'و/ا/ي';
+}
+
 interface RootNatureInfo {
   ar: string;
   bn: string;
@@ -3988,9 +4006,9 @@ export async function analyzeWordHybrid(
             halAlKalimah: 'فِعْلُ أَمْرٍ',
             hukmuha: 'مَجْزُومٌ (مَبْنِيٌّ)',
             alamatuha: isPluralImpv
-              ? 'حَذْفُ النُّونِ'
+              ? 'حَذْفُ النُّونِ (ن)'
               : rootNature?.isNaqis
-                ? 'حَذْفُ حَرْفِ الْعِلَّةِ'
+                ? `حَذْفُ حَرْفِ الْعِلَّةِ (${getDeletedWeakLetter(seg.form, lemTag, rootNature)})`
                 : 'ـْ',
             reasonPrefix: isPluralImpv ? 'لِأَنَّ مُضَارِعَهُ ' : 'لِأَنَّهُ ',
             reasonHighlight: isPluralImpv
@@ -4041,7 +4059,7 @@ export async function analyzeWordHybrid(
               halAlKalimah: verbHal,
               hukmuha: 'مَنْصُوبٌ',
               alamatuha: isAfalKhamsah
-                ? 'حَذْفُ النُّونِ'
+                ? 'حَذْفُ النُّونِ (ن)'
                 : endsWithWeakAlif
                   ? 'ـَ (مُقَدَّرَةٌ)'
                   : 'ـَ',
@@ -4060,9 +4078,9 @@ export async function analyzeWordHybrid(
               halAlKalimah: verbHal,
               hukmuha: 'مَجْزُومٌ',
               alamatuha: isAfalKhamsah
-                ? 'حَذْفُ النُّونِ'
+                ? 'حَذْفُ النُّونِ (ن)'
                 : rootNature?.isNaqis
-                  ? 'حَذْفُ حَرْفِ الْعِلَّةِ'
+                  ? `حَذْفُ حَرْفِ الْعِلَّةِ (${getDeletedWeakLetter(seg.form, lemTag, rootNature)})`
                   : 'ـْ',
               reasonPrefix: 'لِأَنَّهُ ',
               reasonHighlight: isAfalKhamsah
@@ -4550,3 +4568,5 @@ export async function analyzeWordHybrid(
     },
   };
 }
+
+
