@@ -222,6 +222,7 @@ export interface AlAsrColumn {
   alamatuha?: string;
   reasonPrefix?: string;
   reasonHighlight?: string;
+  reasonKind?: 'adad' | 'sabab';
 }
 
 export interface WordGrammarAnalysis {
