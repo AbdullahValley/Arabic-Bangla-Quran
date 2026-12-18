@@ -3045,6 +3045,7 @@ export async function analyzeWordHybrid(
         hukmuha: hukmSuff,
         reasonPrefix: 'لِأَنَّهُ ',
         reasonHighlight: 'ضَمِيرٌ مُتَّصِلٌ مَبْنِيٌّ',
+        reasonKind: 'sabab',
       });
     } else {
       const displaySegText = `${detPrefixBuffer}${seg.form}`;
@@ -3091,6 +3092,7 @@ export async function analyzeWordHybrid(
               : rootNature?.isNaqis
                 ? 'مُعْتَلُّ الْآخِرِ'
                 : 'صَحِيحُ الْآخِرِ',
+            reasonKind: 'sabab',
           });
         } else if (isImpf) {
           const verbHal = isPassive
@@ -3105,6 +3107,7 @@ export async function analyzeWordHybrid(
               alamatuha: 'ـْ',
               reasonPrefix: 'لِاتِّصَالِهِ ',
               reasonHighlight: 'بِنُونِ النِّسْوَةِ',
+              reasonKind: 'sabab',
             });
           } else if (mainFeats.includes('MOOD:IND')) {
             alAsrView.push({
@@ -3123,6 +3126,7 @@ export async function analyzeWordHybrid(
                 : isWeakImpf
                   ? 'مُعْتَلُّ الْآخِرِ'
                   : 'لَمْ يَتَّصِلْ بِآخِرِهِ شَيْءٌ',
+              reasonKind: 'sabab',
             });
           } else if (mainFeats.includes('MOOD:SUBJ')) {
             alAsrView.push({
@@ -3141,6 +3145,7 @@ export async function analyzeWordHybrid(
                 : endsWithWeakAlif
                   ? 'مُعْتَلُّ الْآخِرِ'
                   : 'صَحِيحُ الْآخِرِ',
+              reasonKind: 'sabab',
             });
           } else if (mainFeats.includes('MOOD:JUS')) {
             alAsrView.push({
@@ -3159,6 +3164,7 @@ export async function analyzeWordHybrid(
                 : rootNature?.isNaqis
                   ? 'مُعْتَلُّ الْآخِرِ'
                   : 'صَحِيحُ الْآخِرِ',
+              reasonKind: 'sabab',
             });
           } else {
             alAsrView.push({
@@ -3260,6 +3266,7 @@ export async function analyzeWordHybrid(
           let signCell = isNom ? 'ـُ' : isAcc ? 'ـَ' : 'ـِ';
           let reasonPrefix = 'لِأَنَّهُ ';
           let reasonHighlight = 'مُفْرَدٌ';
+          let reasonKind: 'adad' | 'sabab' = 'adad';
 
           if (numGender === 'MP') {
             signCell = isNom ? 'و' : 'ي';
@@ -3282,9 +3289,11 @@ export async function analyzeWordHybrid(
             signCell = isNom ? 'و' : isAcc ? 'ا' : 'ي';
             reasonPrefix = 'لِأَنَّهُ ';
             reasonHighlight = 'مِنَ الْأَسْمَاءِ الْخَمْسَةِ';
+            reasonKind = 'sabab';
           } else if (isDiptoteGen) {
             signCell = 'ـَ';
             reasonHighlight = 'مَمْنُوعٌ مِنَ الصَّرْفِ';
+            reasonKind = 'sabab';
           } else if (isMaqsur) {
             signCell = isNom
               ? 'ـُ (مُقَدَّرَةٌ)'
@@ -3292,9 +3301,11 @@ export async function analyzeWordHybrid(
                 ? 'ـَ (مُقَدَّرَةٌ)'
                 : 'ـِ (مُقَدَّرَةٌ)';
             reasonHighlight = 'اِسْمٌ مَقْصُورٌ';
+            reasonKind = 'sabab';
           } else if (isManqus && (isNom || isGen)) {
             signCell = isNom ? 'ـُ (مُقَدَّرَةٌ)' : 'ـِ (مُقَدَّرَةٌ)';
             reasonHighlight = 'اِسْمٌ مَنْقُوصٌ';
+            reasonKind = 'sabab';
           }
 
           alAsrView.push({
@@ -3305,6 +3316,7 @@ export async function analyzeWordHybrid(
             alamatuha: signCell,
             reasonPrefix,
             reasonHighlight,
+            reasonKind,
           });
         } else if (mainFeats.includes('PRON') || specPos === 'PRON') {
           const barePron = normalizeBareArabic(seg.form);
@@ -3316,6 +3328,7 @@ export async function analyzeWordHybrid(
             hukmuha: isIyyaka ? 'فِي مَحَلِّ نَصْبٍ' : 'فِي مَحَلِّ رَفْعٍ',
             reasonPrefix: 'لِأَنَّهُ ',
             reasonHighlight: 'ضَمِيرٌ مَبْنِيٌّ',
+            reasonKind: 'sabab',
           });
         } else {
           const halOther = hasInnaSister
