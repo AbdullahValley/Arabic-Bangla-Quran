@@ -61,10 +61,14 @@ interface DynamicWbwWord {
   audioUrl: string;
 }
 
+type SynonymMap = Record<string, string[]>;
+
 const surahMorphCache = new Map<number, SurahMorphMap>();
 const surahMorphPending = new Map<number, Promise<SurahMorphMap>>();
 let verbMapCache: VerbMap | null = null;
 let verbMapPending: Promise<VerbMap> | null = null;
+let synonymMapCache: SynonymMap | null = null;
+let synonymMapPending: Promise<SynonymMap> | null = null;
 
 const dynamicAyahCache = new Map<string, Map<number, DynamicWbwWord>>();
 const dynamicAyahPending = new Map<string, Promise<Map<number, DynamicWbwWord>>>();
@@ -398,6 +402,7 @@ function deriveStandardSarf(rootRaw: string, vf: string, lang: TafsirLanguage = 
 const APP_BASE =
   import.meta.env.BASE_URL === '/' ? './' : import.meta.env.BASE_URL || './';
 const MORPHOLOGY_BASE = `${APP_BASE}data/morphology`;
+const SYNONYMS_URL = `${APP_BASE}data/synonyms.json`;
 
 async function loadSurahMorphology(
   surahId: number,
@@ -463,6 +468,66 @@ async function loadVerbMap(): Promise<VerbMap> {
       });
   }
   return verbMapPending;
+}
+
+async function loadSynonymsMap(): Promise<SynonymMap> {
+  if (synonymMapCache) return synonymMapCache;
+  if (!synonymMapPending) {
+    synonymMapPending = fetch(SYNONYMS_URL)
+      .then(async (res) => {
+        if (!res.ok) return {};
+        const rawText = await res.text();
+        if (rawText.trimStart().startsWith('<')) return {};
+        const data = JSON.parse(rawText) as SynonymMap;
+        synonymMapCache = data;
+        return data;
+      })
+      .catch(() => ({}))
+      .finally(() => {
+        synonymMapPending = null;
+      });
+  }
+  return synonymMapPending;
+}
+
+function normalizeSynonymKeyPart(input: string): string {
+  return input
+    .replace(/[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .trim();
+}
+
+function lookupSynonyms(
+  map: SynonymMap,
+  pos: string,
+  feats: string[],
+  lemTag: string
+): string[] | undefined {
+  if (pos !== 'N' && pos !== 'V') return undefined;
+  if (!lemTag) return undefined;
+  if (
+    feats.some(
+      (f) => f === 'PRON' || f === 'REL' || f === 'DEM' || f === 'PN'
+    )
+  ) {
+    return undefined;
+  }
+
+  const exactLem = stripQpcDotGlyphs(lemTag)
+    .replace(/\u0671/g, 'ا')
+    .replace(/\u0640/g, '')
+    .replace(/([\u064B-\u0650])\u0651/g, '\u0651$1')
+    .trim();
+  const exactHit = map[`${pos}:${exactLem}`];
+  if (exactHit && exactHit.length > 0) return exactHit;
+
+  const normLem = normalizeSynonymKeyPart(exactLem);
+  if (normLem) {
+    const normHit = map[`${pos}:${normLem}`];
+    if (normHit && normHit.length > 0) return normHit;
+  }
+  return undefined;
 }
 
 async function fetchQuranComAyahWbw(
@@ -2905,10 +2970,11 @@ export async function analyzeWordHybrid(
   analysis: WordGrammarAnalysis;
   resolvedAudioUrl: string;
 }> {
-  const [surahMorph, verbMap, wbwMap] = await Promise.all([
+  const [surahMorph, verbMap, wbwMap, synonymMap] = await Promise.all([
     loadSurahMorphology(target.surahId, lang),
     loadVerbMap(),
     fetchQuranComAyahWbw(target.surahId, target.ayahNumber, lang),
+    loadSynonymsMap(),
   ]);
 
   const ayahWords = surahMorph[String(target.ayahNumber)] ?? [];
@@ -4688,6 +4754,8 @@ export async function analyzeWordHybrid(
   const sentenceEnd = lang === 'en' || lang === 'ar' ? '.' : lang === 'zh' ? '。' : '।';
   const sentenceJoiner = lang === 'en' || lang === 'ar' ? '. ' : lang === 'zh' ? '；' : '। ';
 
+  const synonyms = lookupSynonyms(synonymMap, mainSeg.pos, mainFeats, lemTag);
+
   return {
     resolvedAudioUrl,
     analysis: {
@@ -4715,6 +4783,7 @@ export async function analyzeWordHybrid(
           : undefined,
       clauseInfo,
       alAsrView: alAsrView.length > 0 ? alAsrView : undefined,
+      synonyms,
     },
   };
 }
