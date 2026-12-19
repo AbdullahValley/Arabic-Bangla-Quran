@@ -244,4 +244,5 @@ export interface WordGrammarAnalysis {
   morphologyExplanationBn?: string;
   clauseInfo?: SentenceClauseInfo;
   alAsrView?: AlAsrColumn[];
+  synonyms?: string[];
 }
