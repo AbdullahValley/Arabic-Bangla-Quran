@@ -140,8 +140,8 @@ function buildRemoteMapForSurah(
   return out;
 }
 
-const STORAGE_AYAH_MEANING_HINT_SEEN = 'quran_book_ayah_meaning_hint_seen_v1';
-const STORAGE_GRAMMAR_WORD_HINT_SEEN = 'quran_book_grammar_word_hint_seen_v1';
+const STORAGE_AYAH_MEANING_HINT_SEEN = 'quran_book_ayah_meaning_hint_seen_v2';
+const STORAGE_GRAMMAR_WORD_HINT_SEEN = 'quran_book_grammar_word_hint_seen_v2';
 
 function readMeaningHintSeen(): boolean {
   if (typeof window === 'undefined') return true;
@@ -271,10 +271,8 @@ export const BookPage: React.FC<BookPageProps> = ({
   }, []);
 
   const dismissGrammarHint = useCallback(() => {
-    setShowGrammarHint((prev) => {
-      if (prev) writeGrammarHintSeen();
-      return false;
-    });
+    writeGrammarHintSeen();
+    setShowGrammarHint(false);
   }, []);
 
   const handleSelectGrammarWord = useCallback(
@@ -302,10 +300,8 @@ export const BookPage: React.FC<BookPageProps> = ({
   );
 
   const dismissMeaningHint = useCallback(() => {
-    setShowMeaningHint((prev) => {
-      if (prev) writeMeaningHintSeen();
-      return false;
-    });
+    writeMeaningHintSeen();
+    setShowMeaningHint(false);
   }, []);
 
   const isGrammarModeActive = showArabic && readingLayout === 'book';
@@ -315,18 +311,18 @@ export const BookPage: React.FC<BookPageProps> = ({
   useEffect(() => {
     if (!activeMeaningHint) return;
     const timer = window.setTimeout(() => {
-      dismissMeaningHint();
+      setShowMeaningHint(false);
     }, 8500);
     return () => window.clearTimeout(timer);
-  }, [activeMeaningHint, dismissMeaningHint]);
+  }, [activeMeaningHint]);
 
   useEffect(() => {
     if (!activeGrammarHint) return;
     const timer = window.setTimeout(() => {
-      dismissGrammarHint();
+      setShowGrammarHint(false);
     }, 8500);
     return () => window.clearTimeout(timer);
-  }, [activeGrammarHint, dismissGrammarHint]);
+  }, [activeGrammarHint]);
 
   const handleOpenMeaningModal = useCallback(
     (ayah: MergedAyah, partAyah: number) => {
