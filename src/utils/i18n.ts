@@ -223,6 +223,7 @@ export interface AppCopy {
   ayahNumberTooltip: (langLabel: string) => string;
   ayahNumberAria: (ayahDisplay: string, langLabel: string) => string;
   ayahNumberHintShort: string;
+  grammarWordHintShort: string;
   playAyahLabel: string;
   pauseAyahLabel: string;
   prevSurahBtn: string;
@@ -582,6 +583,7 @@ const BN_COPY: AppCopy = {
   ayahNumberTooltip: (langLabel) => `${langLabel} তাফসীর / ব্যাখ্যা দেখতে ক্লিক করুন`,
   ayahNumberAria: (ayahDisplay, langLabel) => `আয়াত ${ayahDisplay} — ${langLabel} অনুবাদ দেখুন`,
   ayahNumberHintShort: 'অর্থ দেখতে ট্যাপ করুন',
+  grammarWordHintShort: 'গ্রামার দেখতে ট্যাপ করুন',
   playAyahLabel: 'শুনুন',
   pauseAyahLabel: 'বিরতি',
   prevSurahBtn: 'পূর্ববর্তী সূরা',
@@ -937,6 +939,7 @@ const EN_COPY: AppCopy = {
   ayahNumberTooltip: (langLabel) => `Click to view ${langLabel} Tafsir & Translation`,
   ayahNumberAria: (ayahDisplay, langLabel) => `Ayah ${ayahDisplay} — view ${langLabel} meaning`,
   ayahNumberHintShort: 'Tap for meaning',
+  grammarWordHintShort: 'Tap for grammar',
   playAyahLabel: 'Listen',
   pauseAyahLabel: 'Pause',
   prevSurahBtn: 'Previous Surah',
@@ -1294,6 +1297,7 @@ const AR_COPY: AppCopy = {
   ayahNumberTooltip: (langLabel) => `انقر لعرض التفسير (${langLabel})`,
   ayahNumberAria: (ayahDisplay, langLabel) => `الآية ${ayahDisplay} — عرض المعنى (${langLabel})`,
   ayahNumberHintShort: 'انقر لعرض المعنى',
+  grammarWordHintShort: 'انقر لعرض الإعراب',
   playAyahLabel: 'استماع',
   pauseAyahLabel: 'إيقاف',
   prevSurahBtn: 'السورة السابقة',
@@ -1653,6 +1657,7 @@ const ZH_COPY: AppCopy = {
   ayahNumberTooltip: (langLabel) => `点击查看${langLabel}经注与译文`,
   ayahNumberAria: (ayahDisplay, langLabel) => `第 ${ayahDisplay} 节 — 查看${langLabel}译文`,
   ayahNumberHintShort: '点击查看译文',
+  grammarWordHintShort: '点击查看语法',
   playAyahLabel: '播放',
   pauseAyahLabel: '暂停',
   prevSurahBtn: '上一章',
