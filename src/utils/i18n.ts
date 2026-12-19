@@ -251,6 +251,7 @@ export interface AppCopy {
   grammarRolePrefix: string;
   grammarLemmaLabel: string;
   grammarRootLabel: string;
+  grammarSynonymsLabel: string;
   grammarPlayVoiceAria: string;
   grammarListenVoiceMobile: string;
   grammarRetryBtn: string;
@@ -610,6 +611,7 @@ const BN_COPY: AppCopy = {
   grammarRolePrefix: 'বাক্যে ভূমিকা:',
   grammarLemmaLabel: 'মূল রূপ (Lemma)',
   grammarRootLabel: 'মাদ্দাহ',
+  grammarSynonymsLabel: 'সমার্থক শব্দ',
   grammarPlayVoiceAria: 'শব্দের আরবি উচ্চারণ শুনুন',
   grammarListenVoiceMobile: 'উচ্চারণ শুনুন',
   grammarRetryBtn: 'আবার চেষ্টা করুন',
@@ -966,6 +968,7 @@ const EN_COPY: AppCopy = {
   grammarRolePrefix: 'Grammatical Role:',
   grammarLemmaLabel: 'Lemma',
   grammarRootLabel: 'Root',
+  grammarSynonymsLabel: 'Synonyms',
   grammarPlayVoiceAria: 'Listen to Arabic pronunciation',
   grammarListenVoiceMobile: 'Pronounce',
   grammarRetryBtn: 'Try Again',
@@ -1324,6 +1327,7 @@ const AR_COPY: AppCopy = {
   grammarRolePrefix: 'الموقع الإعرابي:',
   grammarLemmaLabel: 'الصيغة الأصلية (Lemma)',
   grammarRootLabel: 'الجذر اللغوي',
+  grammarSynonymsLabel: 'المُتَرَادِفَاتُ',
   grammarPlayVoiceAria: 'الاستماع لنطق الكلمة بالعربية',
   grammarListenVoiceMobile: 'نطق الكلمة',
   grammarRetryBtn: 'إعادة المحاولة',
@@ -1684,6 +1688,7 @@ const ZH_COPY: AppCopy = {
   grammarRolePrefix: '句中成分：',
   grammarLemmaLabel: '原形词（Lemma）',
   grammarRootLabel: '词根（Root）',
+  grammarSynonymsLabel: '近义词',
   grammarPlayVoiceAria: '播放该词的阿拉伯语读音',
   grammarListenVoiceMobile: '听发音',
   grammarRetryBtn: '重试',
