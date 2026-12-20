@@ -603,40 +603,6 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
               {readingLayout === 'verse' ? copy.recitationSectionLabel : recitationOffLabel}
             </span>
           </button>
-          <button
-            type="button"
-            onClick={onToggleHarakat}
-            aria-pressed={showHarakat}
-            className={`inline-flex items-center justify-center gap-1.5 rounded border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
-              showHarakat
-                ? theme === 'dark'
-                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
-                  : 'border-[#14532D] bg-[#14532D] text-white'
-                : btnBorderClass
-            }`}
-          >
-            <HarakatIcon active={showHarakat} />
-            <span className="truncate">
-              {showHarakat ? copy.harakatOnLabel : copy.harakatOffLabel}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={onToggleTajweed}
-            aria-pressed={tajweedEnabled}
-            className={`inline-flex items-center justify-center gap-1.5 rounded border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
-              tajweedEnabled
-                ? theme === 'dark'
-                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
-                  : 'border-[#14532D] bg-[#14532D] text-white'
-                : btnBorderClass
-            }`}
-          >
-            <TajweedIcon active={tajweedEnabled} theme={theme} />
-            <span className="truncate">
-              {tajweedEnabled ? copy.tajweedColors : tajweedOffLabel}
-            </span>
-          </button>
         </div>
       </div>
 
@@ -697,6 +663,40 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={onToggleHarakat}
+            aria-pressed={showHarakat}
+            className={`inline-flex items-center justify-center gap-1.5 rounded border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+              showHarakat
+                ? theme === 'dark'
+                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                  : 'border-[#14532D] bg-[#14532D] text-white'
+                : btnBorderClass
+            }`}
+          >
+            <HarakatIcon active={showHarakat} />
+            <span className="truncate">
+              {showHarakat ? copy.harakatOnLabel : copy.harakatOffLabel}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onToggleTajweed}
+            aria-pressed={tajweedEnabled}
+            className={`inline-flex items-center justify-center gap-1.5 rounded border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+              tajweedEnabled
+                ? theme === 'dark'
+                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                  : 'border-[#14532D] bg-[#14532D] text-white'
+                : btnBorderClass
+            }`}
+          >
+            <TajweedIcon active={tajweedEnabled} theme={theme} />
+            <span className="truncate">
+              {tajweedEnabled ? copy.tajweedColors : tajweedOffLabel}
+            </span>
+          </button>
         </div>
       </div>
 
