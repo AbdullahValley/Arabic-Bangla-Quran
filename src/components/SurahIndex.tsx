@@ -1000,10 +1000,13 @@ export const SurahIndex: React.FC<SurahIndexProps> = ({
                   key={step.name}
                   className={`rounded-md border px-3.5 py-2.5 ${borderClass}`}
                 >
-                  <div className="text-xs font-semibold sm:text-sm">
-                    {n(idx + 1)}. {step.name}
+                  <div className={`${uiFontClass} flex items-baseline gap-1.5 text-xs font-semibold sm:text-sm`}>
+                    <span className={`shrink-0 text-sm font-bold tabular-nums sm:text-[15px] ${accentTextClass}`}>
+                      {n(idx + 1)}.
+                    </span>
+                    <span>{step.name}</span>
                   </div>
-                  <p className={`mt-1 text-xs leading-relaxed ${mutedClass}`}>
+                  <p className={`${uiFontClass} mt-1 text-xs leading-relaxed ${mutedClass}`}>
                     {step.text}
                   </p>
                 </li>
