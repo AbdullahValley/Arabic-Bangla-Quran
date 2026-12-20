@@ -531,8 +531,8 @@ const BN_COPY: AppCopy = {
   languageAppAndAyahHeading: 'অ্যাপের ভাষা',
   languageMenuHeading: 'অ্যাপের ভাষা নির্বাচন',
   languageSelectedLabel: (nativeLangName) => `অ্যাপের ভাষা: ${nativeLangName}`,
-  ayahModalLanguageHeading: 'আয়াত নম্বর ও ক্লিক মোডালের ভাষা',
-  ayahLanguageSelectedLabel: (nativeLangName) => `আয়াত ও মোডাল: ${nativeLangName}`,
+  ayahModalLanguageHeading: 'আয়াত নাম্বারে ক্লিকে অনুবাদ',
+  ayahLanguageSelectedLabel: (nativeLangName) => `আয়াত নাম্বারে: ${nativeLangName}`,
   smallLabel: 'ছোট',
   largeLabel: 'বড়',
   pageThemeHeading: 'আমার পৃষ্ঠার রঙ',
@@ -1886,6 +1886,34 @@ export function getTranslationOptionLabel(
   if (lang === 'ar') return opt.labelAr;
   if (lang === 'zh') return opt.labelZh;
   return opt.labelBn;
+}
+
+export function getTranslationFullLabel(
+  trId: TranslationLanguage,
+  lang: TafsirLanguage
+): string {
+  if (lang === 'en') {
+    if (trId === 'bn') return 'Bengali Meaning';
+    if (trId === 'en') return 'English Meaning';
+    if (trId === 'ar') return 'Arabic Meaning';
+    return 'Chinese Meaning';
+  }
+  if (lang === 'ar') {
+    if (trId === 'bn') return 'معنى بنغالي';
+    if (trId === 'en') return 'معنى إنجليزي';
+    if (trId === 'ar') return 'معنى عربي';
+    return 'معنى صيني';
+  }
+  if (lang === 'zh') {
+    if (trId === 'bn') return '孟加拉语释义';
+    if (trId === 'en') return '英语释义';
+    if (trId === 'ar') return '阿拉伯语释义';
+    return '中文释义';
+  }
+  if (trId === 'bn') return 'বাংলা অর্থ';
+  if (trId === 'en') return 'ইংরেজি অর্থ';
+  if (trId === 'ar') return 'আরবি অর্থ';
+  return 'চাইনিজ অর্থ';
 }
 
 export function getTafsirLanguageLabel(
