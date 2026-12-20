@@ -45,6 +45,7 @@ import {
   getTranslationOptionLabel,
 } from '../utils/i18n';
 import { DraggableTranslationCheckboxes } from './DraggableTranslationCheckboxes';
+import { HarakatIcon } from './HarakatIcon';
 import { TajweedIcon } from './TajweedIcon';
 
 export interface QuranSettingsContentProps {
@@ -58,6 +59,8 @@ export interface QuranSettingsContentProps {
   onToggleArabic: () => void;
   tajweedEnabled: boolean;
   onToggleTajweed: () => void;
+  showHarakat: boolean;
+  onToggleHarakat: () => void;
   selectedTranslations: TranslationLanguage[];
   translationOrder: TranslationLanguage[];
   onToggleTranslationLanguage: (lang: TranslationLanguage) => void;
@@ -123,6 +126,8 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
   onToggleArabic,
   tajweedEnabled,
   onToggleTajweed,
+  showHarakat,
+  onToggleHarakat,
   selectedTranslations,
   translationOrder,
   onToggleTranslationLanguage,
@@ -481,43 +486,24 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
             theme={theme}
           />
         )}
-        <div className="mt-2 grid grid-cols-[1.18fr_0.82fr] gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setTafsirMenuOpen((prev) => !prev);
-              setAppLangMenuOpen(false);
-            }}
-            aria-expanded={tafsirMenuOpen}
-            className={`inline-flex min-w-0 items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
-          >
-            <span className="truncate">
-              {copy.ayahLanguageSelectedLabel(activeTafsirNativeLabel)}
-            </span>
-            <ChevronDown
-              className={`h-3 w-3 shrink-0 transition-transform ${
-                tafsirMenuOpen ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-          <button
-            type="button"
-            onClick={onToggleTajweed}
-            aria-pressed={tajweedEnabled}
-            className={`inline-flex items-center justify-center gap-1.5 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${
-              tajweedEnabled
-                ? theme === 'dark'
-                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
-                  : 'border-[#14532D] bg-[#14532D] text-white'
-                : btnBorderClass
+        <button
+          type="button"
+          onClick={() => {
+            setTafsirMenuOpen((prev) => !prev);
+            setAppLangMenuOpen(false);
+          }}
+          aria-expanded={tafsirMenuOpen}
+          className={`mt-2 inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
+        >
+          <span className="truncate">
+            {`${copy.ayahModalLanguageHeading}${lang === 'zh' ? '：' : ': '}${activeTafsirNativeLabel}`}
+          </span>
+          <ChevronDown
+            className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+              tafsirMenuOpen ? 'rotate-180' : ''
             }`}
-          >
-            <TajweedIcon active={tajweedEnabled} theme={theme} />
-            <span className="truncate">
-              {tajweedEnabled ? copy.tajweedColors : tajweedOffLabel}
-            </span>
-          </button>
-        </div>
+          />
+        </button>
         {tafsirMenuOpen && (
           <div
             role="menu"
@@ -530,17 +516,6 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
                   : 'border-[#E2D8C5] bg-[#F4EFE3]'
             }`}
           >
-            <div
-              className={`mb-1.5 border-b px-1.5 pb-1 text-center text-[11px] font-medium ${mutedClass} ${
-                theme === 'dark'
-                  ? 'border-[#2D2823]'
-                  : theme === 'white'
-                    ? 'border-neutral-200'
-                    : 'border-[#DFD5C3]'
-              }`}
-            >
-              {copy.ayahModalLanguageHeading}
-            </div>
             <div className="grid grid-cols-2 gap-1.5">
               {TAFSIR_LANGUAGES.map((opt) => {
                 const active = tafsirLanguage === opt.id;
@@ -626,6 +601,40 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
             )}
             <span>
               {readingLayout === 'verse' ? copy.recitationSectionLabel : recitationOffLabel}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onToggleHarakat}
+            aria-pressed={showHarakat}
+            className={`inline-flex items-center justify-center gap-1.5 rounded border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+              showHarakat
+                ? theme === 'dark'
+                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                  : 'border-[#14532D] bg-[#14532D] text-white'
+                : btnBorderClass
+            }`}
+          >
+            <HarakatIcon active={showHarakat} />
+            <span className="truncate">
+              {showHarakat ? copy.harakatOnLabel : copy.harakatOffLabel}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onToggleTajweed}
+            aria-pressed={tajweedEnabled}
+            className={`inline-flex items-center justify-center gap-1.5 rounded border px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+              tajweedEnabled
+                ? theme === 'dark'
+                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                  : 'border-[#14532D] bg-[#14532D] text-white'
+                : btnBorderClass
+            }`}
+          >
+            <TajweedIcon active={tajweedEnabled} theme={theme} />
+            <span className="truncate">
+              {tajweedEnabled ? copy.tajweedColors : tajweedOffLabel}
             </span>
           </button>
         </div>

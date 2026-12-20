@@ -36,6 +36,8 @@ interface TopBarProps {
   onToggleArabic: () => void;
   tajweedEnabled: boolean;
   onToggleTajweed: () => void;
+  showHarakat: boolean;
+  onToggleHarakat: () => void;
   selectedTranslations: TranslationLanguage[];
   translationOrder: TranslationLanguage[];
   onToggleTranslationLanguage: (lang: TranslationLanguage) => void;
@@ -75,6 +77,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleArabic,
   tajweedEnabled,
   onToggleTajweed,
+  showHarakat,
+  onToggleHarakat,
   selectedTranslations,
   translationOrder,
   onToggleTranslationLanguage,
@@ -167,6 +171,8 @@ export const TopBar: React.FC<TopBarProps> = ({
     onToggleArabic,
     tajweedEnabled,
     onToggleTajweed,
+    showHarakat,
+    onToggleHarakat,
     selectedTranslations,
     translationOrder,
     onToggleTranslationLanguage,

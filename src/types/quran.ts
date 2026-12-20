@@ -1,3 +1,5 @@
+import { stripArabicHarakat } from '../utils/arabicWords';
+
 export interface RawSurah {
   সিরিয়াল_নম্বর: string;
   নাম: string;
@@ -94,13 +96,18 @@ export function isValidArabicFontId(value: unknown): value is ArabicFontId {
 
 export function formatArabicTextForFont(
   text: string,
-  fontId: ArabicFontId
+  fontId: ArabicFontId,
+  showHarakat = true
 ): string {
-  if (fontId === 'madina') {
-    // 11:41 uses subscript alef (U+0656) in IndoPak source; Hafs Madina Mushaf uses Imalah dot (U+065C).
-    return text.replace(/\u0656/g, '\u065C');
+  const formatted =
+    fontId === 'madina'
+      ? // 11:41 uses subscript alef (U+0656) in IndoPak source; Hafs Madina Mushaf uses Imalah dot (U+065C).
+        text.replace(/\u0656/g, '\u065C')
+      : text;
+  if (!showHarakat) {
+    return stripArabicHarakat(formatted);
   }
-  return text;
+  return formatted;
 }
 
 export interface TafsirOption {

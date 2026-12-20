@@ -12,6 +12,7 @@ interface TajweedSegmentsProps {
   theme: ThemeMode;
   suppressRuleColors?: boolean;
   arabicFont?: ArabicFontId;
+  showHarakat?: boolean;
 }
 
 export const TajweedSegments: React.FC<TajweedSegmentsProps> = React.memo(
@@ -20,11 +21,16 @@ export const TajweedSegments: React.FC<TajweedSegmentsProps> = React.memo(
     theme,
     suppressRuleColors = false,
     arabicFont = DEFAULT_ARABIC_FONT_ID,
+    showHarakat = true,
   }) => {
     return (
       <>
         {segments.map((seg, idx) => {
-          const displayText = formatArabicTextForFont(seg.text, arabicFont);
+          const displayText = formatArabicTextForFont(
+            seg.text,
+            arabicFont,
+            showHarakat
+          );
           const color = suppressRuleColors
             ? undefined
             : getTajweedRuleColor(seg.rule, theme);

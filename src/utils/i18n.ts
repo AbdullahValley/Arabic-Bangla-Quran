@@ -145,6 +145,8 @@ export interface AppCopy {
   // Settings Panel
   showOriginalArabic: string;
   tajweedColors: string;
+  harakatOnLabel: string;
+  harakatOffLabel: string;
   readingModeHeading: string;
   modeBookLabel: string;
   modeVerseLabel: string;
@@ -514,6 +516,8 @@ const BN_COPY: AppCopy = {
 
   showOriginalArabic: 'মূল আরবি চালু',
   tajweedColors: 'তাজউইদ রং চালু',
+  harakatOnLabel: 'হরকতসহ আরবি',
+  harakatOffLabel: 'হরকত ছাড়া আরবি',
   readingModeHeading: 'আমার পড়ার ধরন',
   modeBookLabel: 'কিতাবের মত',
   modeVerseLabel: 'আয়াত ধরে',
@@ -878,6 +882,8 @@ const EN_COPY: AppCopy = {
 
   showOriginalArabic: 'Arabic Script On',
   tajweedColors: 'Tajweed Colors On',
+  harakatOnLabel: 'With Harakat',
+  harakatOffLabel: 'Without Harakat',
   readingModeHeading: 'Reading Layout',
   modeBookLabel: 'Mushaf Book',
   modeVerseLabel: 'Verse by Verse',
@@ -1242,6 +1248,8 @@ const AR_COPY: AppCopy = {
 
   showOriginalArabic: 'إظهار النص القرآني',
   tajweedColors: 'تلوين التجويد',
+  harakatOnLabel: 'عربي بالتشكيل',
+  harakatOffLabel: 'عربي بدون تشكيل',
   readingModeHeading: 'نمط القراءة',
   modeBookLabel: 'نمط المصحف',
   modeVerseLabel: 'آية بآية',
@@ -1609,6 +1617,8 @@ const ZH_COPY: AppCopy = {
 
   showOriginalArabic: '显示阿拉伯语原文',
   tajweedColors: '泰吉威德诵读标色',
+  harakatOnLabel: '带音符原文',
+  harakatOffLabel: '无音符原文',
   readingModeHeading: '阅读模式',
   modeBookLabel: '经书排版',
   modeVerseLabel: '逐节对照',

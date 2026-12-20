@@ -25,6 +25,27 @@ export function stripArabicWaqf(text: string): string {
   return text.replace(WAQF_STRIP_REGEX, '').trim();
 }
 
+const HARAKAT_STRIP_REGEX =
+  /[\u064B-\u0653\u0656-\u065F\u0670\u06DF-\u06E8\u06EA-\u06ED]/g;
+
+/**
+ * Strips Arabic harakat/tashkeel marks (fatha, kasra, damma, tanween, shadda,
+ * sukun, maddah, dagger alef, small high/low marks, and stray tatweel) and
+ * normalizes alef wasla to plain alef, while preserving base letters, hamza
+ * carriers (ـٔ), small-letter carriers (ـۧ / ـۥ / ـۨ), and waqf pause marks
+ * for accurate unvowelled reading in both IndoPak and Madina fonts.
+ */
+export function stripArabicHarakat(text: string): string {
+  return text
+    .replace(/\u0640\u06E7/g, '\u064A') // e.g., إِبْرَٰهِـۧمَ -> إبرهيم, ٱلنَّبِيِّـۧنَ -> النبيين
+    .replace(/\u0640\u06E5/g, '\u0648') // e.g., لِيَسُـۥٓـُٔوا -> ليسوـٔوا
+    .replace(/\u0640\u06E8/g, '\u0646') // e.g., نُـۨجِى -> ننجى
+    .replace(/\u0670\u0654/g, '\u0640\u0654') // 2:72 فَٱدَّٰرَْٰٔتُمْ -> فادرـٔتم
+    .replace(/\u0640(?!\u0654)/g, '') // strip tatweel except when carrying hamza above (ـٔ)
+    .replace(HARAKAT_STRIP_REGEX, '')
+    .replace(/\u0671/g, '\u0627');
+}
+
 export function pad3(num: number): string {
   return String(num).padStart(3, '0');
 }

@@ -80,6 +80,7 @@ interface BookPageProps {
   arabicFont?: ArabicFontId;
   showArabic: boolean;
   tajweedEnabled: boolean;
+  showHarakat?: boolean;
   selectedTranslations: TranslationLanguage[];
   translationOrder: TranslationLanguage[];
   tafsirLanguage: TafsirLanguage;
@@ -194,6 +195,7 @@ export const BookPage: React.FC<BookPageProps> = ({
   arabicFont = DEFAULT_ARABIC_FONT_ID,
   showArabic,
   tajweedEnabled,
+  showHarakat = true,
   selectedTranslations,
   translationOrder,
   tafsirLanguage,
@@ -1021,7 +1023,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                     : 'border-[#383026] bg-[#211D18] text-[#DEC48C]'
               }`}
             >
-              {qcfBismillahReady ? (
+              {showHarakat && qcfBismillahReady ? (
                 <span
                   style={
                     {
@@ -1051,9 +1053,14 @@ export const BookPage: React.FC<BookPageProps> = ({
                   segments={bismillahTajweed.segments}
                   theme={theme}
                   arabicFont={arabicFont}
+                  showHarakat={showHarakat}
                 />
               ) : (
-                'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ'
+                formatArabicTextForFont(
+                  'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ',
+                  arabicFont,
+                  showHarakat
+                )
               )}
             </div>
             <span
@@ -1197,6 +1204,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                             : undefined
                         }
                         tajweedEnabled={tajweedEnabled}
+                        showHarakat={showHarakat}
                         arabicFont={arabicFont}
                         qcfAyah={qcfAyah}
                         qcfAyahReady={qcfAyahReady}
@@ -1370,6 +1378,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                                   : undefined
                               }
                               tajweedEnabled={tajweedEnabled}
+                              showHarakat={showHarakat}
                               arabicFont={arabicFont}
                               qcfAyah={qcfAyah}
                               qcfAyahReady={qcfAyahReady}
@@ -1447,6 +1456,7 @@ export const BookPage: React.FC<BookPageProps> = ({
                                   : undefined
                               }
                               tajweedEnabled={tajweedEnabled}
+                              showHarakat={showHarakat}
                               arabicFont={arabicFont}
                               qcfAyah={qcfAyah}
                               qcfAyahReady={qcfAyahReady}
@@ -1790,6 +1800,7 @@ interface MemoizedArabicPartProps {
   part: ArabicVersePart;
   tajweedAnalysis?: TajweedAnalysisResult;
   tajweedEnabled: boolean;
+  showHarakat?: boolean;
   arabicFont: ArabicFontId;
   qcfAyah?: QcfV4Ayah;
   qcfAyahReady: boolean;
@@ -1830,6 +1841,7 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
     part,
     tajweedAnalysis,
     tajweedEnabled,
+    showHarakat = true,
     arabicFont,
     qcfAyah,
     qcfAyahReady,
@@ -2009,7 +2021,8 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
         .map((tok) => ({ wordIndex: tok.wordIndex, text: tok.text }));
     }, [tokens]);
 
-    const useQcf = arabicFont === 'madina' && qcfAyahReady && Boolean(qcfAyah);
+    const useQcf =
+      showHarakat && arabicFont === 'madina' && qcfAyahReady && Boolean(qcfAyah);
 
     const renderInnerContent = () => {
       if (useQcf && qcfAyah) {
@@ -2199,7 +2212,9 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
             return (
               <React.Fragment key={`w-${part.ayah}-${tIdx}`}>
                 {tIdx > 0 ? ' ' : ''}
-                <span>{formatArabicTextForFont(tok.text, arabicFont)}</span>
+                <span>
+                  {formatArabicTextForFont(tok.text, arabicFont, showHarakat)}
+                </span>
               </React.Fragment>
             );
           }
@@ -2269,9 +2284,10 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
                   theme={theme}
                   suppressRuleColors={isAudioWordActive}
                   arabicFont={arabicFont}
+                  showHarakat={showHarakat}
                 />
               ) : (
-                formatArabicTextForFont(tok.text, arabicFont)
+                formatArabicTextForFont(tok.text, arabicFont, showHarakat)
               )}
             </span>
           );
@@ -2301,7 +2317,9 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
             return (
               <React.Fragment key={`aw-${part.ayah}-${tIdx}`}>
                 {tIdx > 0 ? ' ' : ''}
-                <span>{formatArabicTextForFont(tok.text, arabicFont)}</span>
+                <span>
+                  {formatArabicTextForFont(tok.text, arabicFont, showHarakat)}
+                </span>
               </React.Fragment>
             );
           }
@@ -2322,9 +2340,10 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
                     theme={theme}
                     suppressRuleColors={isAudioWordActive}
                     arabicFont={arabicFont}
+                    showHarakat={showHarakat}
                   />
                 ) : (
-                  formatArabicTextForFont(tok.text, arabicFont)
+                  formatArabicTextForFont(tok.text, arabicFont, showHarakat)
                 )}
               </span>
             </React.Fragment>
@@ -2338,11 +2357,12 @@ const MemoizedArabicPart: React.FC<MemoizedArabicPartProps> = React.memo(
             segments={tajweedAnalysis.segments}
             theme={theme}
             arabicFont={arabicFont}
+            showHarakat={showHarakat}
           />
         );
       }
 
-      return formatArabicTextForFont(part.text, arabicFont);
+      return formatArabicTextForFont(part.text, arabicFont, showHarakat);
     };
 
     const isTilawat = interactionMode === 'tilawat';

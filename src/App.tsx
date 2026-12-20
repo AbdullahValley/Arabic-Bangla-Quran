@@ -195,6 +195,7 @@ const STORAGE_TAFSIR_LANG = 'quran_book_tafsir_lang_v1';
 const STORAGE_APP_LANG_EXPLICIT = 'quran_book_app_lang_explicit_v1';
 const STORAGE_AYAH_TAFSIR_LANG = 'quran_book_ayah_tafsir_lang_v1';
 const STORAGE_TAJWEED = 'quran_book_tajweed_v1';
+const STORAGE_SHOW_HARAKAT = 'quran_book_show_harakat_v1';
 const STORAGE_BOOKMARKS = 'quran_book_bookmarks_v1';
 
 function readStorageItem(key: string): string | null {
@@ -332,6 +333,11 @@ export default function App() {
 
   const [tajweedEnabled, setTajweedEnabled] = useState<boolean>(() => {
     return readStorageItem(STORAGE_TAJWEED) === 'true';
+  });
+
+  const [showHarakat, setShowHarakat] = useState<boolean>(() => {
+    const saved = readStorageItem(STORAGE_SHOW_HARAKAT);
+    return saved === 'false' ? false : true;
   });
 
   const [selectedTranslations, setSelectedTranslations] = useState<
@@ -738,6 +744,10 @@ export default function App() {
   useEffect(() => {
     writeStorageItem(STORAGE_TAJWEED, String(tajweedEnabled));
   }, [tajweedEnabled]);
+
+  useEffect(() => {
+    writeStorageItem(STORAGE_SHOW_HARAKAT, String(showHarakat));
+  }, [showHarakat]);
 
   useEffect(() => {
     writeStorageItem(
@@ -1227,6 +1237,8 @@ export default function App() {
         onToggleArabic={() => setShowArabic((prev) => !prev)}
         tajweedEnabled={tajweedEnabled}
         onToggleTajweed={() => setTajweedEnabled((prev) => !prev)}
+        showHarakat={showHarakat}
+        onToggleHarakat={() => setShowHarakat((prev) => !prev)}
         selectedTranslations={selectedTranslations}
         translationOrder={translationOrder}
         onToggleTranslationLanguage={handleToggleTranslationLanguage}
@@ -1383,6 +1395,7 @@ export default function App() {
               arabicFont={arabicFont}
               showArabic={showArabic}
               tajweedEnabled={tajweedEnabled}
+              showHarakat={showHarakat}
               selectedTranslations={selectedTranslations}
               translationOrder={translationOrder}
               tafsirLanguage={ayahTafsirLanguage}
@@ -1588,6 +1601,8 @@ export default function App() {
         onToggleArabic={() => setShowArabic((prev) => !prev)}
         tajweedEnabled={tajweedEnabled}
         onToggleTajweed={() => setTajweedEnabled((prev) => !prev)}
+        showHarakat={showHarakat}
+        onToggleHarakat={() => setShowHarakat((prev) => !prev)}
         selectedTranslations={selectedTranslations}
         translationOrder={translationOrder}
         onToggleTranslationLanguage={handleToggleTranslationLanguage}
