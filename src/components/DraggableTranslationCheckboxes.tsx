@@ -5,7 +5,10 @@ import type {
   ThemeMode,
   TranslationLanguage,
 } from '../types/quran';
-import { getTranslationOptionLabel } from '../utils/i18n';
+import {
+  getTranslationFullLabel,
+  getTranslationOptionLabel,
+} from '../utils/i18n';
 
 interface DraggableTranslationCheckboxesProps {
   translationOrder: TranslationLanguage[];
@@ -159,15 +162,17 @@ export const DraggableTranslationCheckboxes: React.FC<
           const checked = selectedTranslations.includes(lang);
           const isDragging = draggingLang === lang;
           const label = getTranslationOptionLabel(lang, uiLang);
+          const fullLabel = getTranslationFullLabel(lang, uiLang);
           return (
             <label
               key={lang}
+              dir={uiLang === 'ar' ? 'rtl' : 'ltr'}
               draggable={false}
               onDragStart={(e) => e.preventDefault()}
               onPointerDown={(e) => handlePointerDown(e, lang)}
               onClickCapture={handleClickCapture}
               title={copy.reorderDragAria(label)}
-              className={`relative flex items-center justify-center gap-1 rounded border px-1 py-1.5 text-[11px] font-medium whitespace-nowrap transition-[transform,box-shadow,background-color,border-color] select-none sm:text-xs ${
+              className={`relative flex items-center justify-between gap-1 rounded-md border px-1.5 py-2 text-[12px] leading-tight font-medium whitespace-nowrap transition-[transform,box-shadow,background-color,border-color] select-none sm:text-[12.5px] ${
                 isDragging ? 'z-10 scale-[1.04] cursor-grabbing shadow-md' : 'cursor-grab'
               } ${
                 isDragging
@@ -193,10 +198,6 @@ export const DraggableTranslationCheckboxes: React.FC<
                 onChange={() => onToggleTranslationLanguage(lang)}
                 className="sr-only"
               />
-              <GripVertical
-                aria-hidden="true"
-                className="h-3 w-3 shrink-0 opacity-45"
-              />
               <span
                 aria-hidden="true"
                 className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] border transition-colors ${
@@ -211,7 +212,13 @@ export const DraggableTranslationCheckboxes: React.FC<
               >
                 {checked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
               </span>
-              <span>{label}</span>
+              <span className="min-w-0 flex-1 truncate text-center">
+                {fullLabel}
+              </span>
+              <GripVertical
+                aria-hidden="true"
+                className="h-3.5 w-3.5 shrink-0 opacity-40"
+              />
             </label>
           );
         })}
