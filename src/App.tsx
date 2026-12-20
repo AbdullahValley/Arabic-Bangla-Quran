@@ -59,12 +59,18 @@ interface GrammarDeepLink {
   wordNumber: number; // 1-based word number
 }
 
+interface MeaningDeepLink {
+  surahId: number;
+  ayahNumber: number;
+}
+
 interface InitialUrlIntent {
   lang: TafsirLanguage | null;
   surahId: number | null;
   ayahNumber: number | null;
   searchQuery: string;
   grammarDeepLink: GrammarDeepLink | null;
+  meaningDeepLink: MeaningDeepLink | null;
 }
 
 function parseInitialUrlIntent(): InitialUrlIntent {
@@ -75,6 +81,7 @@ function parseInitialUrlIntent(): InitialUrlIntent {
       ayahNumber: null,
       searchQuery: '',
       grammarDeepLink: null,
+      meaningDeepLink: null,
     };
   }
   const params = new URLSearchParams(window.location.search);
@@ -107,6 +114,14 @@ function parseInitialUrlIntent(): InitialUrlIntent {
       ? { surahId, ayahNumber, wordNumber: wordNum }
       : null;
 
+  const meaningDeepLink =
+    !grammarDeepLink &&
+    surahId !== null &&
+    ayahNumber !== null &&
+    params.get('modal') === 'meaning'
+      ? { surahId, ayahNumber }
+      : null;
+
   const searchQuery = (params.get('q') ?? '').trim();
 
   return {
@@ -115,6 +130,7 @@ function parseInitialUrlIntent(): InitialUrlIntent {
     ayahNumber,
     searchQuery,
     grammarDeepLink,
+    meaningDeepLink,
   };
 }
 
@@ -230,6 +246,10 @@ export default function App() {
   const [grammarTarget, setGrammarTarget] = useState<ArabicWordTarget | null>(null);
   const grammarTargetRef = useRef<ArabicWordTarget | null>(null);
   grammarTargetRef.current = grammarTarget;
+  const [meaningDeepLink, setMeaningDeepLink] = useState<MeaningDeepLink | null>(
+    () => initialUrlIntentRef.current.meaningDeepLink
+  );
+  const meaningDeepLinkOpenRef = useRef(false);
   const [headerVisible, setHeaderVisible] = useState(true);
   const [jumpToTopVisible, setJumpToTopVisible] = useState(false);
   const lastScrollYRef = useRef(0);
@@ -435,6 +455,12 @@ export default function App() {
     return detectBrowserPreferredLang();
   });
   const [ayahTafsirLanguage, setAyahTafsirLanguage] = useState<TafsirLanguage>(() => {
+    if (
+      initialUrlIntentRef.current.meaningDeepLink &&
+      initialUrlIntentRef.current.lang
+    ) {
+      return initialUrlIntentRef.current.lang;
+    }
     const savedAyah = readStorageItem(STORAGE_AYAH_TAFSIR_LANG);
     if (
       savedAyah === 'ar' ||
@@ -758,10 +784,16 @@ export default function App() {
   const clearDeepLinkParams = useCallback(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      if (params.has('surah') || params.has('ayah') || params.has('word')) {
+      if (
+        params.has('surah') ||
+        params.has('ayah') ||
+        params.has('word') ||
+        params.has('modal')
+      ) {
         params.delete('surah');
         params.delete('ayah');
         params.delete('word');
+        params.delete('modal');
         const nextSearch = params.toString();
         const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
         window.history.replaceState(window.history.state, '', nextUrl);
@@ -774,6 +806,18 @@ export default function App() {
   const handleCloseGrammarTarget = useCallback(() => {
     setGrammarTarget(null);
     clearDeepLinkParams();
+  }, [clearDeepLinkParams]);
+
+  const handleConsumeMeaningDeepLink = useCallback(() => {
+    meaningDeepLinkOpenRef.current = true;
+    setMeaningDeepLink(null);
+  }, []);
+
+  const handleCloseMeaningDeepLink = useCallback(() => {
+    if (meaningDeepLinkOpenRef.current) {
+      meaningDeepLinkOpenRef.current = false;
+      clearDeepLinkParams();
+    }
   }, [clearDeepLinkParams]);
 
   const handleDismissExitByBack = useCallback(() => {
@@ -811,7 +855,7 @@ export default function App() {
   useEffect(() => {
     const onPopState = () => {
       window.setTimeout(() => {
-        if (!grammarTargetRef.current) {
+        if (!grammarTargetRef.current && !meaningDeepLinkOpenRef.current) {
           clearDeepLinkParams();
         }
       }, 20);
@@ -1297,6 +1341,9 @@ export default function App() {
               grammarTarget={grammarTarget}
               onSelectGrammarTarget={setGrammarTarget}
               onCloseGrammarTarget={handleCloseGrammarTarget}
+              meaningDeepLink={meaningDeepLink}
+              onConsumeMeaningDeepLink={handleConsumeMeaningDeepLink}
+              onCloseMeaningDeepLink={handleCloseMeaningDeepLink}
             />
           ) : null}
         </main>
