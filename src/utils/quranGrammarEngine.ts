@@ -624,7 +624,10 @@ function resolveAlignedWordIndex(
 
 function getSpecificPosFromFeatures(pos: string, feats: string[]): string {
   for (const tag of feats) {
-    if (tag !== 'PREF' && tag !== 'SUFF' && POS_LABELS[tag]) {
+    if (tag === 'PREF' || tag === 'SUFF') continue;
+    // 'ACC' in POS_LABELS describes an Inna-sister particle; on nouns/adjectives it marks accusative case.
+    if (tag === 'ACC' && pos !== 'P') continue;
+    if (POS_LABELS[tag]) {
       return tag;
     }
   }
@@ -3622,13 +3625,16 @@ export async function analyzeWordHybrid(
               : '';
       const bareForm = normalizeBareArabic(seg.form);
       const bareLem = normalizeBareArabic(lemTag);
+      const isSoundMP = numGender === 'MP' && /(?:ون|ين|[وي])$/.test(bareForm);
       const endsWithNun = /ن$/.test(bareForm);
       const isAsmaKhamsah =
         !numGender &&
         (bareLem === 'ذو' || bareLem === 'اب' || bareLem === 'اخ' || bareLem === 'حم' || bareLem === 'فم' || bareLem === 'فو');
       const isDiptoteGen =
         mainFeats.includes('GEN') &&
-        !numGender &&
+        !isSoundMP &&
+        numGender !== 'D' &&
+        numGender !== 'FP' &&
         !hasDetPrefix &&
         /\u064E$/.test(seg.form.trim()) &&
         !/[\u064B\u064C\u064D\u0650]$/.test(seg.form.trim());
@@ -3680,7 +3686,7 @@ export async function analyzeWordHybrid(
         } else if (syntacticRole?.key === 'nact' || (specPos === 'ADJ' && prevWordIsNom)) {
           ajurRoleNoteAr = 'نَعْتٌ (صِفَةٌ) ';
         }
-        if (numGender === 'MP') {
+        if (isSoundMP) {
           const nunNote = endsWithNun
             ? ' - وَالنُّونُ عِوَضٌ عَنِ التَّنْوِينِ فِي الِاسْمِ الْمُفْرَدِ'
             : ' - وَحُذِفَتِ النُّونُ لِلْإِضَافَةِ';
@@ -3691,6 +3697,14 @@ export async function analyzeWordHybrid(
               : lang === 'zh'
                 ? '规则阳性复数，主格标志以 و 代替合口符（Damma）'
                 : 'জামা মুযাক্কার সালিম (নিয়মিত পুং-বহুবচন) হওয়ায় দম্মাহ-র পরিবর্তে রাফ-এর চিহ্ন ওয়াও (و)';
+        } else if (numGender === 'MP') {
+          signAr = 'وَعَلَامَةُ رَفْعِهِ الضَّمَّةُ الظَّاهِرَةُ فِي آخِرِهِ لِأَنَّهُ جَمْعُ تَكْسِيرٍ';
+          signBn =
+            lang === 'en'
+              ? 'broken plural, marked nominative by an explicit final Damma'
+              : lang === 'zh'
+                ? '破碎复数，主格标志为词尾显性合口符（Damma）'
+                : 'জামা তাকসীর (ভগ্ন বহুবচন) হওয়ায় রাফ-এর চিহ্ন স্পষ্ট দম্মাহ (পেশ)';
         } else if (numGender === 'D') {
           const nunNote = endsWithNun
             ? ' - وَالنُّونُ عِوَضٌ عَنِ التَّنْوِينِ فِي الِاسْمِ الْمُفْرَدِ'
@@ -3760,7 +3774,7 @@ export async function analyzeWordHybrid(
         } else if (prevWordIsInna) {
           ajurRoleNoteAr = 'اِسْمُ إِنَّ (أَوْ أَخَوَاتِهَا) ';
         }
-        if (numGender === 'MP') {
+        if (isSoundMP) {
           const nunNote = endsWithNun
             ? ' - وَالنُّونُ عِوَضٌ عَنِ التَّنْوِينِ فِي الِاسْمِ الْمُفْرَدِ'
             : ' - وَحُذِفَتِ النُّونُ لِلْإِضَافَةِ';
@@ -3771,6 +3785,14 @@ export async function analyzeWordHybrid(
               : lang === 'zh'
                 ? '规则阳性复数，宾格标志以 ي 代替开口符（Fatha）'
                 : 'জামা মুযাক্কার সালিম হওয়ায় ফাতহাহ-র পরিবর্তে নাসবের চিহ্ন ইয়া (ي)';
+        } else if (numGender === 'MP') {
+          signAr = 'وَعَلَامَةُ نَصْبِهِ الْفَتْحَةُ الظَّاهِرَةُ فِي آخِرِهِ لِأَنَّهُ جَمْعُ تَكْسِيرٍ';
+          signBn =
+            lang === 'en'
+              ? 'broken plural, marked accusative by an explicit final Fatha'
+              : lang === 'zh'
+                ? '破碎复数，宾格标志为词尾显性开口符（Fatha）'
+                : 'জামা তাকসীর (ভগ্ন বহুবচন) হওয়ায় নাসবের চিহ্ন স্পষ্ট ফাতহাহ (যবর)';
         } else if (numGender === 'FP') {
           signAr = 'وَعَلَامَةُ نَصْبِهِ الْكَسْرَةُ نِيَابَةً عَنِ الْفَتْحَةِ لِأَنَّهُ جَمْعُ مُؤَنَّثٍ سَالِمٌ';
           signBn =
@@ -3826,7 +3848,7 @@ export async function analyzeWordHybrid(
         } else if (syntacticRole?.key === 'matuf') {
           ajurRoleNoteAr = 'مَعْطُوفٌ ';
         }
-        if (numGender === 'MP') {
+        if (isSoundMP) {
           const nunNote = endsWithNun
             ? ' - وَالنُّونُ عِوَضٌ عَنِ التَّنْوِينِ فِي الِاسْمِ الْمُفْرَدِ'
             : ' - وَحُذِفَتِ النُّونُ لِلْإِضَافَةِ';
@@ -3837,6 +3859,22 @@ export async function analyzeWordHybrid(
               : lang === 'zh'
                 ? '规则阳性复数，属格标志以 ي 代替齐齿符（Kasra）'
                 : 'জামা মুযাক্কার সালিম হওয়ায় কাসরাহ-র পরিবর্তে খাফদ (জার)-এর চিহ্ন ইয়া (ي)';
+        } else if (isDiptoteGen) {
+          signAr = 'وَعَلَامَةُ خَفْضِهِ الْفَتْحَةُ نِيَابَةً عَنِ الْكَسْرَةِ لِأَنَّهُ اسْمٌ لَا يَنْصَرِفُ (مَمْنُوعٌ مِنَ الصَّرْفِ)';
+          signBn =
+            lang === 'en'
+              ? 'diptote noun (Mamnu min al-Sarf), marked genitive by Fatha instead of Kasra'
+              : lang === 'zh'
+                ? '二格变词（Mamnu min al-Sarf），属格标志以开口符（Fatha）代替齐齿符（Kasra）'
+                : 'গাইর মুনসারিফ (যার ওপর কাসরাহ বসে না) হওয়ায় কাসরাহ-র পরিবর্তে খাফদ (জার)-এর চিহ্ন ফাতহাহ (যবর)';
+        } else if (numGender === 'MP') {
+          signAr = 'وَعَلَامَةُ خَفْضِهِ الْكَسْرَةُ الظَّاهِرَةُ فِي آخِرِهِ لِأَنَّهُ جَمْعُ تَكْسِيرٍ';
+          signBn =
+            lang === 'en'
+              ? 'broken plural, marked genitive by an explicit final Kasra'
+              : lang === 'zh'
+                ? '破碎复数，属格标志为词尾显性齐齿符（Kasra）'
+                : 'জামা তাকসীর (ভগ্ন বহুবচন) হওয়ায় খাফদ (জার)-এর চিহ্ন স্পষ্ট কাসরাহ (যের)';
         } else if (numGender === 'D') {
           const nunNote = endsWithNun
             ? ' - وَالنُّونُ عِوَضٌ عَنِ التَّنْوِينِ فِي الِاسْمِ الْمُفْرَدِ'
@@ -3856,14 +3894,6 @@ export async function analyzeWordHybrid(
               : lang === 'zh'
                 ? '五大名词（Asma al-Khamsah）之一，属格标志为 ي'
                 : 'আসমা-উল খামসাহ হওয়ায় কাসরাহ-র পরিবর্তে খাফদ (জার)-এর চিহ্ন ইয়া (ي)';
-        } else if (isDiptoteGen) {
-          signAr = 'وَعَلَامَةُ خَفْضِهِ الْفَتْحَةُ نِيَابَةً عَنِ الْكَسْرَةِ لِأَنَّهُ اسْمٌ لَا يَنْصَرِفُ (مَمْنُوعٌ مِنَ الصَّرْفِ)';
-          signBn =
-            lang === 'en'
-              ? 'diptote noun (Mamnu min al-Sarf), marked genitive by Fatha instead of Kasra'
-              : lang === 'zh'
-                ? '二格变词（Mamnu min al-Sarf），属格标志以开口符（Fatha）代替齐齿符（Kasra）'
-                : 'গাইর মুনসারিফ (যার ওপর কাসরাহ বসে না) হওয়ায় কাসরাহ-র পরিবর্তে খাফদ (জার)-এর চিহ্ন ফাতহাহ (যবর)';
         } else if (isMaqsur) {
           signAr = 'وَعَلَامَةُ خَفْضِهِ الْكَسْرَةُ الْمُقَدَّرَةُ عَلَى الْأَلِفِ مَنَعَ مِنْ ظُهُورِهَا التَّعَذُّرُ (اِسْمٌ مَقْصُورٌ)';
           signBn =
@@ -3910,8 +3940,12 @@ export async function analyzeWordHybrid(
           `${seg.form} : ${partOfSpeechAr} ${caseAr} ${ajurRoleNoteAr}${signAr}`.replace(/\s+/g, ' ').trim()
         );
       } else {
+        const effectivePosAr =
+          specPos === 'ADJ' && ajurRoleNoteAr.trim().startsWith('نَعْتٌ')
+            ? ''
+            : partOfSpeechAr;
         irabClausesAr.push(
-          `${seg.form} : ${partOfSpeechAr} ${ajurRoleNoteAr}${caseAr} ${signAr}`.replace(/\s+/g, ' ').trim()
+          `${seg.form} : ${effectivePosAr} ${ajurRoleNoteAr}${caseAr} ${signAr}`.replace(/\s+/g, ' ').trim()
         );
       }
 
@@ -4254,6 +4288,7 @@ export async function analyzeWordHybrid(
                   : '';
           const bareForm = normalizeBareArabic(seg.form);
           const bareLem = normalizeBareArabic(lemTag);
+          const isSoundMP = numGender === 'MP' && /(?:ون|ين|[وي])$/.test(bareForm);
           const isAsmaKhamsah =
             !numGender &&
             (bareLem === 'ذو' ||
@@ -4264,7 +4299,9 @@ export async function analyzeWordHybrid(
               bareLem === 'فو');
           const isDiptoteGen =
             isGen &&
-            !numGender &&
+            !isSoundMP &&
+            numGender !== 'D' &&
+            numGender !== 'FP' &&
             !hasDetPrefix &&
             /\u064E$/.test(seg.form.trim()) &&
             !/[\u064B\u064C\u064D\u0650]$/.test(seg.form.trim());
@@ -4406,10 +4443,13 @@ export async function analyzeWordHybrid(
           let reasonHighlight = 'مُفْرَدٌ';
           let reasonKind: 'adad' | 'sabab' = 'adad';
 
-          const isSoundMP = numGender === 'MP' && /(?:ون|ين|[وي])$/.test(bareForm);
           if (isSoundMP) {
             signCell = isNom ? 'و' : 'ي';
             reasonHighlight = 'جَمْعُ الْمُذَكَّرِ السَّالِمُ';
+          } else if (isDiptoteGen) {
+            signCell = 'ـَ';
+            reasonHighlight = 'مَمْنُوعٌ مِنَ الصَّرْفِ';
+            reasonKind = 'sabab';
           } else if (numGender === 'MP') {
             signCell = isNom ? 'ـُ' : isAcc ? 'ـَ' : 'ـِ';
             reasonHighlight = 'جَمْعُ تَكْسِيرٍ';
@@ -4431,10 +4471,6 @@ export async function analyzeWordHybrid(
             signCell = isNom ? 'و' : isAcc ? 'ا' : 'ي';
             reasonPrefix = 'لِأَنَّهُ ';
             reasonHighlight = 'مِنَ الْأَسْمَاءِ الْخَمْسَةِ';
-            reasonKind = 'sabab';
-          } else if (isDiptoteGen) {
-            signCell = 'ـَ';
-            reasonHighlight = 'مَمْنُوعٌ مِنَ الصَّرْفِ';
             reasonKind = 'sabab';
           } else if (isMaqsur) {
             signCell = isNom
