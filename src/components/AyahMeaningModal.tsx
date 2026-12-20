@@ -61,7 +61,7 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
       window.clearTimeout(copyLinkTimerRef.current);
       copyLinkTimerRef.current = null;
     }
-  }, [target?.partAyah, surah.id, tafsirLanguage]);
+  }, [target?.partAyah, surah.id, tafsirLanguage, lang]);
 
   useEffect(() => {
     return () => {
@@ -228,8 +228,7 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
   };
 
   const handleCopyShareLink = async () => {
-    const langParam = tafsirLanguage !== 'bn' ? `&lang=${tafsirLanguage}` : '';
-    const shareUrl = `${resolveClientAppBaseUrl()}/?surah=${surah.id}&ayah=${partAyah}&modal=meaning${langParam}`;
+    const shareUrl = `${resolveClientAppBaseUrl()}/?surah=${surah.id}&ayah=${partAyah}&modal=meaning&lang=${lang}&tafsir=${tafsirLanguage}`;
     let ok = false;
     try {
       if (navigator.clipboard?.writeText) {
@@ -380,6 +379,8 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
             </div>
           ) : (
             <div
+              dir="ltr"
+              lang="bn"
               className="font-book-serif space-y-3 text-justify"
               style={{
                 fontSize: `${Math.max(16, Math.min(22, fontSize))}px`,
