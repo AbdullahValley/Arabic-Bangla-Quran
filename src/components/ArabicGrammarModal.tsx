@@ -622,7 +622,7 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
   );
 
   const handleCopyShareLink = async () => {
-    const shareUrl = `${resolveClientAppBaseUrl()}/?surah=${target.surahId}&ayah=${target.ayahNumber}&word=${target.wordIndex + 1}`;
+    const shareUrl = `${resolveClientAppBaseUrl()}/?surah=${target.surahId}&ayah=${target.ayahNumber}&word=${target.wordIndex + 1}&lang=${lang}`;
     let ok = false;
     try {
       if (navigator.clipboard?.writeText) {
