@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Bookmark, Check, Copy, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Bookmark, Check, Copy, Link2, X } from 'lucide-react';
 import { useAppLanguage } from '../contexts/AppLanguageContext';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import type {
@@ -14,6 +14,7 @@ import {
   type MukhtasarTafsirResult,
 } from '../utils/mukhtasarTafsir';
 import { formatDigitsByLang } from '../utils/quranMerge';
+import { resolveClientAppBaseUrl } from '../utils/seo';
 import { ArabicTafsirText } from './ArabicTafsirText';
 
 export interface AyahMeaningTarget {
@@ -44,6 +45,8 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
 }) => {
   const { lang, uiFontClass, copy, n, surahName } = useAppLanguage();
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const copyLinkTimerRef = useRef<number | null>(null);
   const [remoteEntry, setRemoteEntry] = useState<MukhtasarTafsirResult | null>(
     null
   );
@@ -53,7 +56,21 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
 
   useEffect(() => {
     setCopied(false);
+    setCopiedLink(false);
+    if (copyLinkTimerRef.current !== null) {
+      window.clearTimeout(copyLinkTimerRef.current);
+      copyLinkTimerRef.current = null;
+    }
   }, [target?.partAyah, surah.id, tafsirLanguage]);
+
+  useEffect(() => {
+    return () => {
+      if (copyLinkTimerRef.current !== null) {
+        window.clearTimeout(copyLinkTimerRef.current);
+        copyLinkTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!target || tafsirLanguage === 'bn') {
@@ -210,6 +227,44 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
     }
   };
 
+  const handleCopyShareLink = async () => {
+    const langParam = tafsirLanguage !== 'bn' ? `&lang=${tafsirLanguage}` : '';
+    const shareUrl = `${resolveClientAppBaseUrl()}/?surah=${surah.id}&ayah=${partAyah}&modal=meaning${langParam}`;
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        ok = true;
+      }
+    } catch {
+      // Fallback below
+    }
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = shareUrl;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setCopiedLink(true);
+      if (copyLinkTimerRef.current !== null) {
+        window.clearTimeout(copyLinkTimerRef.current);
+      }
+      copyLinkTimerRef.current = window.setTimeout(() => {
+        setCopiedLink(false);
+        copyLinkTimerRef.current = null;
+      }, 1800);
+    }
+  };
+
   return (
     <div
       className="no-print fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center sm:p-4"
@@ -340,9 +395,9 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
 
         {/* Footer actions */}
         <div
-          className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-5 py-3.5 ${borderCol}`}
+          className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3.5 sm:px-5 ${borderCol}`}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={onToggleBookmark}
@@ -371,6 +426,21 @@ export const AyahMeaningModal: React.FC<AyahMeaningModalProps> = ({
                 <Copy className="h-3.5 w-3.5" />
               )}
               <span>{copied ? copiedButtonLabel : copy.copyLabel}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleCopyShareLink()}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${btnBorder}`}
+            >
+              {copiedLink ? (
+                <Check className={`h-3.5 w-3.5 ${accentClass}`} />
+              ) : (
+                <Link2 className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {copiedLink ? copy.grammarLinkCopied : copy.grammarCopyLink}
+              </span>
             </button>
           </div>
 
