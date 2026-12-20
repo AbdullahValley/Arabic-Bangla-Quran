@@ -390,9 +390,14 @@ export const BookPage: React.FC<BookPageProps> = ({
 
   const tafsirLabel = getTafsirLanguageLabel(tafsirLanguage, uiLang);
 
+  const prevSurahIdRef = useRef(surah.id);
   useEffect(() => {
-    setMeaningModalTarget(null);
-  }, [surah.id]);
+    if (prevSurahIdRef.current !== surah.id) {
+      prevSurahIdRef.current = surah.id;
+      setMeaningModalTarget(null);
+      onCloseMeaningDeepLink?.();
+    }
+  }, [surah.id, onCloseMeaningDeepLink]);
 
   useEffect(() => {
     if (arabicFont !== 'madina' || !showArabic) {
