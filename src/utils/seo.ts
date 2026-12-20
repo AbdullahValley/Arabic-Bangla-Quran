@@ -78,9 +78,10 @@ const BASE_SEO_BY_LANG: Record<
     appDescription:
       'সূরা বাই সূরা পূর্ণাঙ্গ আল-কুরআন পাঠক, ৪ ভাষার মুখতাসার অনুবাদ, শব্দে শব্দে আরবি ব্যাকরণ (ইরাব ও সরফ), তিলাওয়াত অডিও প্লেয়ার এবং কাস্টম B5/A5/A4 প্রিন্ট-রেডি পিডিএফ বই নির্মাতা।',
     features: [
-      'নাস্তালিক ও মাদানী উসমানি স্ক্রিপ্টে রঙিন তাজউইদসহ পূর্ণাঙ্গ কুরআন',
+      'নাস্তালিক ও মাদানী উসমানি স্ক্রিপ্টে রঙিন তাজউইদসহ পূর্ণাঙ্গ ১১৪ সূরা ও ৬,২৩৬ আয়াতের কুরআন',
       'বাংলা, ইংরেজি, আরবি ও চাইনিজ মুখতাসার অনুবাদ ও তাফসির',
-      'শব্দে শব্দে আরবি গ্রামার (ইরাব, সরফ, মাদ্দাহ ও বাক্য বিশ্লেষণ)',
+      'শব্দে শব্দে আরবি গ্রামার (একনজরে ইরাব ছক, সরফ, মাদ্দাহ, জুমলা ইসমিয়া/ফেলিয়া বিশ্লেষণ)',
+      'অফলাইন আরবি সমার্থক শব্দ (المُتَرَادِفَاتُ — ৪৩০টি) ও বিপরীত শব্দ (الضِّدُّ — ২০৬টি) হরকতভেদে আলাদা',
       'কাস্টম B5, A5 ও A4 মাপে ইমেজ ও প্রিন্ট-রেডি টেক্সট PDF বই তৈরি ও ডাউনলোড',
       'একাধিক ক্বারীর তিলাওয়াত, অটো-স্ক্রল ও অফলাইন PWA সুবিধা',
     ],
@@ -95,9 +96,10 @@ const BASE_SEO_BY_LANG: Record<
     appDescription:
       'Interactive Holy Quran web application featuring Uthmani and Nastaleeq scripts, Tajweed color-coding, 4-language Mukhtasar translations (English, Arabic, Bengali, Chinese), word-by-word I\'rab grammar analysis, recitation audio, and custom B5/A5/A4 printable PDF book export.',
     features: [
-      'Complete 114-Surah Quran in Madinah Uthmani and Nastaleeq scripts with optional Tajweed colors',
+      'Complete 114-Surah (6,236-Ayah) Quran in Madinah Uthmani and Nastaleeq scripts with optional Tajweed colors',
       'Parallel Mukhtasar translations & commentary in English, Arabic, Bengali, and Simplified Chinese',
-      'Word-by-word Quranic Arabic grammar (I\'rab, Sarf morphology, root letters, and clause structure)',
+      'Word-by-word Quranic Arabic grammar (one-glance I\'rab table, Sarf morphology, root letters, Jumlah Ismiyyah/Fi\'liyyah clause detection)',
+      'Curated offline Arabic synonyms (430 lemma sets) and antonyms (206 lemma sets) with diacritic-sensitive homograph precision',
       'Custom printable Quran PDF book generator in B5, A5, and A4 (Image PDF & selectable Text Print PDF)',
       'Verse-by-verse audio recitation, auto-scroll, bookmarks, and offline PWA installation',
     ],
@@ -112,9 +114,10 @@ const BASE_SEO_BY_LANG: Record<
     appDescription:
       'تطبيق ويب شامل للقرآن الكريم يدعم مصحف المدينة العثماني وخط النستعليق مع ألوان التجويد، والتفسير المختصر بأربع لغات (العربية، الإنجليزية، البنغالية، الصينية)، وإعراب الكلمات وصرفها، والتلاوة الصوتية، وتوليد مصحف PDF قابل للطباعة.',
     features: [
-      'عرض المصحف الشريف بالرسم العثماني والخط النستعليق مع خيار التجويد الملون',
+      'عرض المصحف الشريف كاملاً (114 سورة و6236 آية) بالرسم العثماني والخط النستعليق مع خيار التجويد الملون',
       'التفسير المختصر والترجمات بالعربية والإنجليزية والبنغالية والصينية',
-      'تحليل نحوي وصرفي وإعراب تفصيلي لكل كلمة في الآية الكريمة',
+      'تحليل نحوي وصرفي وجدول إعراب مبسّط لكل كلمة مع تحديد الجملة الاسمية والفعلية',
+      'معجم غير متصل للمترادفات العربية (430 مدخلاً) والأضداد (206 مدخلاً) مع التمييز الدقيق بالتشكيل',
       'إنشاء وتنزيل مصحف PDF مخصص للطباعة بمقاسات B5 وA5 وA4 مع فهرس وترقيم صفحات',
       'استماع للتلاوات مع تمييز الكلمات، حفظ المفضلة، ودعم العمل دون إنترنت PWA',
     ],
@@ -129,9 +132,10 @@ const BASE_SEO_BY_LANG: Record<
     appDescription:
       '全功能古兰经在线阅读与学习平台，支持麦地那奥斯曼体和纳斯塔利格体阿文原文、泰吉威德彩色标注、中文/阿语/英语/孟加拉语简明经注、逐词语法解析、音频跟读，以及支持目录页码的 B5/A5/A4 定制 PDF 书本导出。',
     features: [
-      '支持麦地那奥斯曼体与纳斯塔利格体阿文原文，及可选泰吉威德彩色诵读标注',
+      '支持麦地那奥斯曼体与纳斯塔利格体 114 章 6236 节完整阿文原文，及可选泰吉威德彩色标注',
       '提供简体中文、阿拉伯语、英语、孟加拉语《简明古兰经》经注译文同屏对照',
-      '点击任意阿文词汇即可查看逐词词法、句法、词根与语法解析',
+      '点击任意阿文词汇即可查看一览式句法格位表、词法、词根及名词句/动词句分析',
+      '内置离线阿拉伯语近义词（430 组）与反义词（206 组）词典，按音符精确区分同形异义词',
       '支持定制生成并下载 B5、A5、A4 书籍版图像 PDF 与可复制打印版文本 PDF',
       '支持名家诵读音频逐节播放、自动滚屏、书签收藏与 PWA 离线安装',
     ],
@@ -158,7 +162,12 @@ export const FAQ_ITEMS_BY_LANG: Record<TafsirLanguage, readonly FaqEntry[]> = {
     {
       question: 'কুরআনের প্রতিটি শব্দের আরবি গ্রামার (ইরাব) কীভাবে দেখা যায়?',
       answer:
-        'রিডার মোডে যেকোনো আরবি শব্দের ওপর ক্লিক করলেই সেই শব্দের অর্থ, কালিমাহ, ইরাব অবস্থা (মারফু/মানসুব/মাজরুর/মাবনি), মূল ধাতু অক্ষর (মাদ্দাহ), সরফ রূপান্তর ও বাক্য কাঠামোর বিস্তারিত বিশ্লেষণ পপআপে খুলে যায়।',
+        'গ্রামার মোড চালু করে যেকোনো আরবি শব্দের ওপর ক্লিক করলেই একনজরে শব্দের ইরাব ছক (حَالُ الْكَلِمَةِ، حُكْمُهَا، عَلَامَتُهَا ও কারণ), মূলের রূপ, মাদ্দাহ, সরফ রূপান্তর, মমনূ মিনাস সরফ ও জুমলা ইসমিয়া/ফেলিয়া বিশ্লেষণ পপআপে খুলে যায়।',
+    },
+    {
+      question: 'কুরআনের শব্দের আরবি সমার্থক ও বিপরীত শব্দ কি অফলাইনে দেখা যায়?',
+      answer:
+        'হ্যাঁ, গ্রামার মডালে মূল রূপ ও মাদ্দাহর ঠিক উপরেই নির্বাচিত শব্দের ৩–৫টি কাছাকাছি আরবি সমার্থক শব্দ (المُتَرَادِفَاتُ — ৪৩০টি এন্ট্রি) এবং প্রযোজ্য ক্ষেত্রে ১–৩টি বিপরীত শব্দ (الضِّدُّ — ২০৬টি এন্ট্রি) সম্পূর্ণ অফলাইনে দেখানো হয়। হরকতভেদে ভিন্ন অর্থের শব্দ (যেমন جَنَّة বনাম جِنَّة, مَلِك বনাম مُلْك বনাম مَلَك) আলাদা রাখা হয়েছে এবং অব্যয়, সর্বনাম ও নামবাচক শব্দে এগুলো স্বয়ংক্রিয়ভাবে লুকিয়ে থাকে।',
     },
     {
       question: 'অ্যাপটি কি ইন্টারনেট ছাড়া অফলাইনে বা মোবাইল অ্যাপ হিসেবে ব্যবহার করা যায়?',
@@ -185,7 +194,12 @@ export const FAQ_ITEMS_BY_LANG: Record<TafsirLanguage, readonly FaqEntry[]> = {
     {
       question: 'How does word-by-word Arabic Quran grammar (I\'rab & Sarf) work?',
       answer:
-        'Click any Arabic word inside any ayah to open the interactive grammar modal displaying contextual meaning, grammatical case (Marfu, Mansub, Majrur, Majzum, Mabni), syntactic role, root letters, verb conjugation forms, and sentence clause analysis.',
+        'Enable Grammar Mode and tap any Arabic word inside any ayah to open the interactive grammar modal displaying a one-glance I\'rab table (role, case, diacritical/letter sign including diptotes and deleted letters), root letters, lemma, verb conjugation patterns, and Jumlah Ismiyyah/Fi\'liyyah clause analysis.',
+    },
+    {
+      question: 'Does Tadabbur Al Quran include offline Arabic synonyms and antonyms?',
+      answer:
+        'Yes. Inside the grammar modal, Tadabbur Al Quran displays curated offline Arabic synonyms (430 lemma sets) and antonyms (206 lemma sets) side by side on larger screens, with diacritic-sensitive homograph separation (such as مَلِك vs مُلْك vs مَلَك and جَنَّة vs جِنَّة). Particles, pronouns, and proper nouns automatically hide these cards.',
     },
     {
       question: 'Can I install Tadabbur Al Quran offline as an app and listen to audio?',
@@ -212,7 +226,12 @@ export const FAQ_ITEMS_BY_LANG: Record<TafsirLanguage, readonly FaqEntry[]> = {
     {
       question: 'كيف أستخدم ميزة إعراب القرآن الكريم كلمة بكلمة؟',
       answer:
-        'انقر على أي كلمة عربية داخل أي آية في وضع القراءة لتظهر نافذة الإعراب المفصل التي تعرض الموقع الإعرابي، والحالة النحوية، والجذر، والصرف، وتفصيل الجملة الاسمية أو الفعلية.',
+        'فعّل وضع الإعراب وانقر على أي كلمة عربية داخل أي آية لتظهر نافذة الإعراب المفصل التي تعرض جدول الإعراب السريع (حال الكلمة، حكمها، علامتها، والسبب بما في ذلك الممنوع من الصرف والمضاف)، والجذر، والصرف، وتفصيل الجملة الاسمية أو الفعلية.',
+    },
+    {
+      question: 'هل يعرض التطبيق المترادفات والأضداد العربية للكلمات القرآنية دون إنترنت؟',
+      answer:
+        'نعم، يعرض داخل نافذة الإعراب معجماً غير متصل للمترادفات العربية (430 مدخلاً) والأضداد (206 مدخلاً) جنباً إلى جنب على الشاشات الكبيرة مع التمييز الدقيق بين الكلمات المتشابهة في الرسم والمختلفة في التشكيل، وتُخفى تلقائياً مع الحروف والضمائر وأسماء العلم.',
     },
     {
       question: 'هل يعمل التطبيق كتطبيق مستقل (PWA) مع التلاوة الصوتية؟',
@@ -239,7 +258,12 @@ export const FAQ_ITEMS_BY_LANG: Record<TafsirLanguage, readonly FaqEntry[]> = {
     {
       question: '如何使用逐词阿拉伯语语法解析（I\'rab 与词法）功能？',
       answer:
-        '在阅读页面点击任意阿文单词，即可打开交互式语法解析弹窗，查看该词的词性、格位状态（主格/宾格/属格/切音格等）、词根字母、动词变位及句法分析。',
+        '开启语法模式并点击任意阿文单词，即可打开交互式语法解析弹窗，查看一览式格位解析表（词性地位、格位、标志及原因，含二格变词与正偏组合）、词根字母、动词变位及名词句/动词句分析。',
+    },
+    {
+      question: '是否支持离线查看阿拉伯语近义词与反义词？',
+      answer:
+        '支持。语法弹窗内内置离线词典，收录 430 组阿拉伯语近义词与 206 组反义词，在大屏幕上并排居中显示，并按音符精确区分同形异义词（如 جَنَّة 与 جِنَّة、مَلِك 与 مُلْك 与 مَلَك），虚词、代词与专有名词会自动隐藏。',
     },
     {
       question: '是否支持安装到手机桌面（PWA）及语音诵读？',
@@ -476,6 +500,7 @@ export function getSeoMetadata(options: {
         { '@type': 'Place', name: 'Worldwide' },
       ],
       featureList: base.features,
+      isAccessibleForFree: true,
       offers: {
         '@type': 'Offer',
         price: '0',
@@ -507,8 +532,18 @@ export function getSeoMetadata(options: {
       bookFormat: 'https://schema.org/EBook',
       inLanguage: ['ar', 'bn', 'en', 'zh'],
       numberOfPages: 604,
+      isAccessibleForFree: true,
       url: canonicalUrl,
       description: base.appDescription,
+    },
+    {
+      '@type': 'DefinedTermSet',
+      '@id': `${cleanOrigin}/#arabic-lexicon`,
+      name: 'Quranic Arabic Grammar, Synonyms & Antonyms Lexicon',
+      inLanguage: ['ar', 'bn', 'en', 'zh'],
+      url: canonicalUrl,
+      description:
+        'Offline diacritic-sensitive Quranic Arabic lexicon covering 430 synonym sets, 206 antonym sets, and full morphological I\'rab analysis across all 114 Surahs (6,236 Ayahs).',
     },
     {
       '@type': 'FAQPage',
@@ -651,6 +686,7 @@ export function injectSeoIntoHtml(
     `<meta name="twitter:title" content="${escapeHtmlAttr(meta.title)}" />`,
     `<meta name="twitter:description" content="${escapeHtmlAttr(meta.description)}" />`,
     `<meta name="twitter:image" content="${escapeHtmlAttr(meta.imageUrl)}" />`,
+    `<meta name="twitter:image:alt" content="${escapeHtmlAttr(meta.imageAlt)}" />`,
     `<script type="application/ld+json" id="seo-structured-data">${escapeJsonScript(meta.jsonLdGraph)}</script>`,
   ].join('\n    ');
 
@@ -698,7 +734,22 @@ export function buildRobotsTxt(origin: string): string {
     'User-agent: ClaudeBot',
     'Allow: /',
     '',
+    'User-agent: Claude-Web',
+    'Allow: /',
+    '',
     'User-agent: Google-Extended',
+    'Allow: /',
+    '',
+    'User-agent: Applebot-Extended',
+    'Allow: /',
+    '',
+    'User-agent: DuckAssistBot',
+    'Allow: /',
+    '',
+    'User-agent: Amazonbot',
+    'Allow: /',
+    '',
+    'User-agent: meta-externalagent',
     'Allow: /',
     '',
     `Sitemap: ${cleanOrigin}/sitemap.xml`,
@@ -809,8 +860,16 @@ export function buildLlmsTxt(
     '- **Complete 114-Surah Quran Reader**: Read in authentic Madinah Uthmani script or classic Nastaleeq script with optional color-coded Tajweed rules.',
     '- **4-Language Mukhtasar Translations & UI**: Switch seamlessly between English (`?lang=en`), Arabic (`?lang=ar`), Simplified Chinese (`?lang=zh`), and Bengali (`?lang=bn`), or display multiple translations side-by-side in custom order.',
     '- **Custom Printable Quran PDF Book Builder**: Generate and download complete 114-Surah Quran books with automatic Table of Contents, Surah running headers, and page numbers in **B5 (176×250 mm)**, **A5 (148×210 mm)**, or **A4 (210×297 mm)** sizes. Supports both high-DPI Image PDF (200/300/360 DPI) and selectable Print/Text PDF.',
-    '- **Word-by-Word Quranic Arabic Grammar (I\'rab & Sarf)**: Click any Arabic word in any verse to inspect its grammatical case (Marfu, Mansub, Majrur, Majzum, Mabni), syntactic role, root letters, verb conjugation patterns, and clause structure.',
+    '- **Word-by-Word Quranic Arabic Grammar (I\'rab & Sarf)**: Click any Arabic word in any verse to inspect a one-glance I\'rab table (role, case, sign, and reason including diptotes `مَمْنُوعٌ مِنَ الصَّرْفِ`, `مُضَافٌ`, and deleted weak/nun letters), root letters, verb conjugation patterns, and Jumlah Ismiyyah/Fi\'liyyah clause structure.',
+    '- **Offline Arabic Synonyms & Antonyms Lexicon**: Curated offline Arabic synonyms (`المُتَرَادِفَاتُ` — 430 lemma sets, ~63.9% of Quranic content nouns/verbs) and antonyms (`الضِّدُّ` — 206 lemma sets, ~31.7%) with diacritic-sensitive homograph separation (e.g., `مَلِك`/`مُلْك`/`مَلَك`, `جَنَّة`/`جِنَّة`, `بَرّ`/`بِرّ`).',
     '- **Audio Recitation & Offline PWA**: Listen to verse-by-verse or range-repeat recitations with synchronized word highlighting, auto-scroll, bookmarks, and offline Progressive Web App installation.',
+    '',
+    '## Key Verified Facts (AEO / GEO Quick Reference)',
+    '- Scope: 114 Surahs, 6,236 Ayahs (complete Quranic text & morphology offline)',
+    '- Price: Free (`isAccessibleForFree: true`), no account required',
+    '- Supported UI & Mukhtasar Tafsir languages: Bengali (`bn`), English (`en`), Arabic (`ar`), Simplified Chinese (`zh`)',
+    '- Offline Arabic grammar & lexicon: Zero external API key required for morphology, I\'rab, synonyms (430 sets), or antonyms (206 sets)',
+    '- Printable PDF formats: B5 (176×250 mm), A5 (148×210 mm), A4 (210×297 mm) at 200 / 300 / 360 DPI',
     '',
     '## Regional & Multilingual Entry URLs (GEO / hreflang)',
     `- United States / Global English: ${cleanOrigin}/?lang=en`,
@@ -958,11 +1017,21 @@ export function syncDocumentSeo(options: {
   upsertHeadMeta('property', 'og:description', displayMeta.description);
   upsertHeadMeta('property', 'og:url', canonicalMeta.canonicalUrl);
   upsertHeadMeta('property', 'og:locale', displayMeta.ogLocale);
+  document.head
+    .querySelectorAll('meta[property="og:locale:alternate"]')
+    .forEach((node) => node.remove());
+  for (const loc of displayMeta.ogLocaleAlternates) {
+    const metaEl = document.createElement('meta');
+    metaEl.setAttribute('property', 'og:locale:alternate');
+    metaEl.content = loc;
+    document.head.appendChild(metaEl);
+  }
   upsertHeadMeta('property', 'og:image', canonicalMeta.imageUrl);
   upsertHeadMeta('property', 'og:image:alt', displayMeta.imageAlt);
   upsertHeadMeta('name', 'twitter:title', displayMeta.title);
   upsertHeadMeta('name', 'twitter:description', displayMeta.description);
   upsertHeadMeta('name', 'twitter:image', canonicalMeta.imageUrl);
+  upsertHeadMeta('name', 'twitter:image:alt', displayMeta.imageAlt);
 
   let canonicalLink = document.head.querySelector<HTMLLinkElement>(
     'link[rel="canonical"]'
