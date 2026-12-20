@@ -115,6 +115,26 @@ function getTranslationButtonLabel(
   return uiLang === 'zh' ? labels.join('、') : labels.join(', ');
 }
 
+const STORAGE_TRANSLATION_DRAWER_OPEN = 'quran_book_translation_drawer_open_v1';
+
+function readTranslationDrawerOpen(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return window.localStorage.getItem(STORAGE_TRANSLATION_DRAWER_OPEN) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+function writeTranslationDrawerOpen(open: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_TRANSLATION_DRAWER_OPEN, String(open));
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
 export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
   theme,
   onChangeTheme,
@@ -152,7 +172,9 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
   compactButtons = false,
 }) => {
   const { lang, copy, n } = useAppLanguage();
-  const [translationMenuOpen, setTranslationMenuOpen] = useState(true);
+  const [translationMenuOpen, setTranslationMenuOpen] = useState<boolean>(
+    readTranslationDrawerOpen
+  );
   const [tafsirMenuOpen, setTafsirMenuOpen] = useState(false);
   const [appLangMenuOpen, setAppLangMenuOpen] = useState(false);
   const appLangRef = useRef<HTMLDivElement>(null);
@@ -430,7 +452,11 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
           <button
             type="button"
             onClick={() => {
-              setTranslationMenuOpen((prev) => !prev);
+              setTranslationMenuOpen((prev) => {
+                const next = !prev;
+                writeTranslationDrawerOpen(next);
+                return next;
+              });
               setTafsirMenuOpen(false);
             }}
             aria-expanded={translationMenuOpen}
