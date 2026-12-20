@@ -69,6 +69,8 @@ let verbMapCache: VerbMap | null = null;
 let verbMapPending: Promise<VerbMap> | null = null;
 let synonymMapCache: SynonymMap | null = null;
 let synonymMapPending: Promise<SynonymMap> | null = null;
+let antonymMapCache: SynonymMap | null = null;
+let antonymMapPending: Promise<SynonymMap> | null = null;
 
 const dynamicAyahCache = new Map<string, Map<number, DynamicWbwWord>>();
 const dynamicAyahPending = new Map<string, Promise<Map<number, DynamicWbwWord>>>();
@@ -403,6 +405,7 @@ const APP_BASE =
   import.meta.env.BASE_URL === '/' ? './' : import.meta.env.BASE_URL || './';
 const MORPHOLOGY_BASE = `${APP_BASE}data/morphology`;
 const SYNONYMS_URL = `${APP_BASE}data/synonyms.json`;
+const ANTONYMS_URL = `${APP_BASE}data/antonyms.json`;
 
 async function loadSurahMorphology(
   surahId: number,
@@ -488,6 +491,26 @@ async function loadSynonymsMap(): Promise<SynonymMap> {
       });
   }
   return synonymMapPending;
+}
+
+async function loadAntonymsMap(): Promise<SynonymMap> {
+  if (antonymMapCache) return antonymMapCache;
+  if (!antonymMapPending) {
+    antonymMapPending = fetch(ANTONYMS_URL)
+      .then(async (res) => {
+        if (!res.ok) return {};
+        const rawText = await res.text();
+        if (rawText.trimStart().startsWith('<')) return {};
+        const data = JSON.parse(rawText) as SynonymMap;
+        antonymMapCache = data;
+        return data;
+      })
+      .catch(() => ({}))
+      .finally(() => {
+        antonymMapPending = null;
+      });
+  }
+  return antonymMapPending;
 }
 
 function normalizeSynonymKeyPart(input: string): string {
@@ -2973,11 +2996,12 @@ export async function analyzeWordHybrid(
   analysis: WordGrammarAnalysis;
   resolvedAudioUrl: string;
 }> {
-  const [surahMorph, verbMap, wbwMap, synonymMap] = await Promise.all([
+  const [surahMorph, verbMap, wbwMap, synonymMap, antonymMap] = await Promise.all([
     loadSurahMorphology(target.surahId, lang),
     loadVerbMap(),
     fetchQuranComAyahWbw(target.surahId, target.ayahNumber, lang),
     loadSynonymsMap(),
+    loadAntonymsMap(),
   ]);
 
   const ayahWords = surahMorph[String(target.ayahNumber)] ?? [];
@@ -4791,6 +4815,7 @@ export async function analyzeWordHybrid(
   const sentenceJoiner = lang === 'en' || lang === 'ar' ? '. ' : lang === 'zh' ? '；' : '। ';
 
   const synonyms = lookupSynonyms(synonymMap, mainSeg.pos, mainFeats, lemTag);
+  const antonyms = lookupSynonyms(antonymMap, mainSeg.pos, mainFeats, lemTag);
 
   return {
     resolvedAudioUrl,
@@ -4820,6 +4845,7 @@ export async function analyzeWordHybrid(
       clauseInfo,
       alAsrView: alAsrView.length > 0 ? alAsrView : undefined,
       synonyms,
+      antonyms,
     },
   };
 }
