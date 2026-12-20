@@ -66,6 +66,7 @@ interface MeaningDeepLink {
 
 interface InitialUrlIntent {
   lang: TafsirLanguage | null;
+  tafsirLang: TafsirLanguage | null;
   surahId: number | null;
   ayahNumber: number | null;
   searchQuery: string;
@@ -73,10 +74,17 @@ interface InitialUrlIntent {
   meaningDeepLink: MeaningDeepLink | null;
 }
 
+function parseLangParam(raw: string | null): TafsirLanguage | null {
+  return raw === 'ar' || raw === 'en' || raw === 'bn' || raw === 'zh'
+    ? raw
+    : null;
+}
+
 function parseInitialUrlIntent(): InitialUrlIntent {
   if (typeof window === 'undefined') {
     return {
       lang: null,
+      tafsirLang: null,
       surahId: null,
       ayahNumber: null,
       searchQuery: '',
@@ -85,11 +93,8 @@ function parseInitialUrlIntent(): InitialUrlIntent {
     };
   }
   const params = new URLSearchParams(window.location.search);
-  const rawLang = params.get('lang');
-  const lang: TafsirLanguage | null =
-    rawLang === 'ar' || rawLang === 'en' || rawLang === 'bn' || rawLang === 'zh'
-      ? rawLang
-      : null;
+  const lang = parseLangParam(params.get('lang'));
+  const tafsirLang = parseLangParam(params.get('tafsir'));
 
   let surahNum = Number(params.get('surah'));
   if (!Number.isInteger(surahNum) || surahNum < 1 || surahNum > 114) {
@@ -126,6 +131,7 @@ function parseInitialUrlIntent(): InitialUrlIntent {
 
   return {
     lang,
+    tafsirLang,
     surahId,
     ayahNumber,
     searchQuery,
@@ -455,11 +461,13 @@ export default function App() {
     return detectBrowserPreferredLang();
   });
   const [ayahTafsirLanguage, setAyahTafsirLanguage] = useState<TafsirLanguage>(() => {
-    if (
-      initialUrlIntentRef.current.meaningDeepLink &&
-      initialUrlIntentRef.current.lang
-    ) {
-      return initialUrlIntentRef.current.lang;
+    if (initialUrlIntentRef.current.meaningDeepLink) {
+      if (initialUrlIntentRef.current.tafsirLang) {
+        return initialUrlIntentRef.current.tafsirLang;
+      }
+      if (initialUrlIntentRef.current.lang) {
+        return initialUrlIntentRef.current.lang;
+      }
     }
     const savedAyah = readStorageItem(STORAGE_AYAH_TAFSIR_LANG);
     if (
@@ -788,12 +796,14 @@ export default function App() {
         params.has('surah') ||
         params.has('ayah') ||
         params.has('word') ||
-        params.has('modal')
+        params.has('modal') ||
+        params.has('tafsir')
       ) {
         params.delete('surah');
         params.delete('ayah');
         params.delete('word');
         params.delete('modal');
+        params.delete('tafsir');
         const nextSearch = params.toString();
         const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
         window.history.replaceState(window.history.state, '', nextUrl);
