@@ -168,13 +168,13 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
           : {
               subtitle: 'ডাউনলোডের আগে ৬ সংখ্যার গোপন কুপন কোড দিন',
               waBtnShort: 'WhatsApp করুন',
-              featureToc: 'পৃষ্ঠা নম্বরসহ গোছানো সূচিপত্র',
-              featureB5: 'B5 সাইজের প্রিন্ট-রেডি PDF',
+              featureToc: 'সূচিপত্র পৃষ্ঠা নম্বরসহ',
+              featureB5: 'বই সাইজের প্রিন্ট-রেডি PDF',
               inputLabel: '৬ সংখ্যার কুপন কোড লিখুন',
               fontTitle: 'মূল আরবি (ফন্ট ও তাজউইদ বিকল্প)',
               fontDesc:
-                'প্রচলিত নাস্তালিক ফন্ট ও আরব দেশীয় মাদানী উসমানি—এই দুই ফন্টেই সাধারণ এবং রঙিন তাজউইদসহ কুরআন বেছে নেওয়ার সুবিধা রয়েছে।',
-              nastaliqName: 'প্রচলিত নাস্তালিক ফন্ট',
+                'জনপ্রিয় নাস্তালিক ফন্ট ও আরব দেশীয় মাদানী উসমানি—এই দুই ফন্টেই সাধারণ এবং রঙিন তাজউইদসহ কুরআন বেছে নেওয়ার সুবিধা রয়েছে।',
+              nastaliqName: 'জনপ্রিয় নাস্তালিক ফন্ট',
               madinaName: 'মাদানী উসমানি ফন্ট',
               variantPlain: 'সাধারণ',
               variantTajweed: 'রঙিন তাজউইদ',
@@ -368,13 +368,13 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
               </span>
             </div>
 
-            <div className="no-scrollbar mt-2 flex flex-nowrap items-center justify-center gap-4 overflow-x-auto text-[10.5px] font-semibold whitespace-nowrap sm:gap-5 sm:text-[11.5px]">
-              <span className="inline-flex shrink-0 items-center gap-1">
-                <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
+            <div className="no-scrollbar mt-2.5 flex flex-nowrap items-center justify-center gap-3.5 overflow-x-auto text-xs font-semibold whitespace-nowrap sm:gap-5 sm:text-[13.5px]">
+              <span className="inline-flex shrink-0 items-center gap-1.5">
+                <Check className={`h-4 w-4 shrink-0 ${accentTextClass}`} />
                 <span>{t.featureToc}</span>
               </span>
-              <span className="inline-flex shrink-0 items-center gap-1">
-                <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
+              <span className="inline-flex shrink-0 items-center gap-1.5">
+                <Check className={`h-4 w-4 shrink-0 ${accentTextClass}`} />
                 <span>{t.featureB5}</span>
               </span>
             </div>
@@ -522,15 +522,6 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
             </div>
 
             <div className={`mt-2.5 space-y-1.5 border-t pt-2.5 ${borderClass}`}>
-              <div className={`flex items-start gap-2 ${mutedClass}`}>
-                <span
-                  aria-hidden="true"
-                  className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-                    theme === 'dark' ? 'bg-emerald-400' : 'bg-[#14532D]'
-                  }`}
-                />
-                <span>{t.noGrammarBullet}</span>
-              </div>
               <div className={`flex items-start gap-2 ${mutedClass}`}>
                 <span
                   aria-hidden="true"
