@@ -75,24 +75,17 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
       ? {
           subtitle: 'Enter the 6-digit secret coupon code before downloading',
           waBtnShort: 'Message on WhatsApp',
-          featureToc: 'Indexed Table of Contents',
-          featureB5: 'Print-ready B5 PDF',
+          featureToc: 'Indexed Contents',
+          featureB5: 'Book-size Print PDF',
           inputLabel: 'Enter 6-digit coupon code',
-          fontTitle: 'Arabic Script (Font & Tajweed Options)',
-          fontDesc:
-            'Available in both Classic Nastaliq and Madani Uthmani scripts, with optional color-coded Tajweed.',
           nastaliqName: 'Classic Nastaliq Font',
           madinaName: 'Madani Uthmani Font',
           variantPlain: 'Plain',
           variantTajweed: 'Color Tajweed',
-          transTitle:
-            'Mukhtasar Translation / Tafsir (Bengali, English, Arabic, Chinese)',
-          transBn: 'Mukhtasar Bengali',
-          transEn: 'Mukhtasar English',
-          transAr: 'Mukhtasar Arabic',
-          transZh: 'Mukhtasar Chinese',
-          noGrammarBullet:
-            'The word-by-word Arabic grammar section is not included in the PDF.',
+          transBn: 'Bengali',
+          transEn: 'English',
+          transAr: 'Arabic',
+          transZh: 'Chinese',
           oneTimeBefore: 'One coupon code allows up to ',
           oneTimeStrong: '1 PDF download',
           oneTimeAfter: '.',
@@ -107,24 +100,17 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
         ? {
             subtitle: 'أدخل رمز القسيمة السري المكوّن من ٦ أرقام قبل التنزيل',
             waBtnShort: 'تواصل عبر واتساب',
-            featureToc: 'فهرس منسق بأرقام الصفحات',
-            featureB5: 'ملف PDF مقاس B5 للطباعة',
+            featureToc: 'فهرس بأرقام الصفحات',
+            featureB5: 'PDF جاهز للطباعة',
             inputLabel: 'أدخل رمز القسيمة (٦ أرقام)',
-            fontTitle: 'النص القرآني (خيارات الخط والتجويد)',
-            fontDesc:
-              'يتوفر كل من الخط النستعليق الشائع والخط المدني العثماني بالنسخة العادية أو بألوان التجويد.',
             nastaliqName: 'الخط النستعليق الشائع',
-            madinaName: 'المدني العثماني',
+            madinaName: 'الخط المدني العثماني',
             variantPlain: 'عادي',
             variantTajweed: 'تجويد ملون',
-            transTitle:
-              'التفسير المختصر (البنغالية والإنجليزية والعربية والصينية)',
-            transBn: 'المختصر البنغالي',
-            transEn: 'المختصر الإنجليزي',
-            transAr: 'المختصر العربي',
-            transZh: 'المختصر الصيني',
-            noGrammarBullet:
-              'قسم الإعراب التفصيلي للكلمات غير مضمّن في ملف PDF.',
+            transBn: 'معنى بنغالي',
+            transEn: 'معنى إنجليزي',
+            transAr: 'معنى عربي',
+            transZh: 'معنى صيني',
             oneTimeBefore: 'يسمح الرمز الواحد بتنزيل ملف PDF ',
             oneTimeStrong: 'مرة واحدة فقط',
             oneTimeAfter: '.',
@@ -139,22 +125,17 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
           ? {
               subtitle: '下载前请输入 6 位秘密兑换码',
               waBtnShort: '通过 WhatsApp 联系',
-              featureToc: '含页码清晰目录',
-              featureB5: '印刷级 B5 PDF',
+              featureToc: '含页码目录',
+              featureB5: '书本尺寸可打印 PDF',
               inputLabel: '输入 6 位兑换码',
-              fontTitle: '阿拉伯语原文（字体与泰吉威德选项）',
-              fontDesc:
-                '支持经典常用纳斯塔利格体与麦地那奥斯曼体两种字体，并可选择常规版或彩色泰吉威德诵读标注版。',
               nastaliqName: '常用纳斯塔利格字体',
               madinaName: '麦地那奥斯曼体',
               variantPlain: '常规',
               variantTajweed: '彩色泰吉威德',
-              transTitle: '简明经注 / 译文（孟加拉语、英语、阿拉伯语、中文）',
-              transBn: '简明孟加拉语译注',
-              transEn: '简明英语译注',
-              transAr: '简明阿拉伯语经注',
-              transZh: '简明中文译注',
-              noGrammarBullet: 'PDF 电子书中不包含逐词阿拉伯语语法解析部分。',
+              transBn: '孟加拉语译义',
+              transEn: '英语译义',
+              transAr: '阿语释义',
+              transZh: '中文译义',
               oneTimeBefore: '每个兑换码最多仅可下载 ',
               oneTimeStrong: '1 次 PDF',
               oneTimeAfter: '。',
@@ -171,9 +152,6 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
               featureToc: 'সূচিপত্র পৃষ্ঠা নম্বরসহ',
               featureB5: 'বই সাইজের প্রিন্ট-রেডি PDF',
               inputLabel: '৬ সংখ্যার কুপন কোড লিখুন',
-              fontTitle: 'মূল আরবি (ফন্ট ও তাজউইদ বিকল্প)',
-              fontDesc:
-                'জনপ্রিয় নাস্তালিক ফন্ট ও আরব দেশীয় মাদানী উসমানি—এই দুই ফন্টেই সাধারণ এবং রঙিন তাজউইদসহ কুরআন বেছে নেওয়ার সুবিধা রয়েছে।',
               nastaliqName: 'জনপ্রিয় নাস্তালিক ফন্ট',
               madinaName: 'মাদানী উসমানি ফন্ট',
               variantPlain: 'সাধারণ',
@@ -182,7 +160,6 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
               transEn: 'ইংরেজি অর্থ',
               transAr: 'আরবি অর্থ',
               transZh: 'চাইনিজ অর্থ',
-              noGrammarBullet: 'এই পিডিএফে আরবি গ্রামার অংশটি থাকবে না।',
               oneTimeBefore: 'একটি কুপন কোড দিয়ে সর্বোচ্চ ',
               oneTimeStrong: '১ বারই',
               oneTimeAfter: ' PDF ডাউনলোড করা যাবে।',
@@ -417,7 +394,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
                   <span className="inline-flex items-center gap-1 whitespace-nowrap">
                     <span
                       aria-hidden="true"
-                      className="inline-flex items-center -space-x-0.5"
+                      className="inline-flex items-center -space-x-0.5 rtl:space-x-reverse"
                     >
                       <span className="h-1.5 w-1.5 rounded-full bg-[#C81E1E]" />
                       <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
@@ -479,7 +456,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
                   <span className="inline-flex items-center gap-1 whitespace-nowrap">
                     <span
                       aria-hidden="true"
-                      className="inline-flex items-center -space-x-0.5"
+                      className="inline-flex items-center -space-x-0.5 rtl:space-x-reverse"
                     >
                       <span className="h-1.5 w-1.5 rounded-full bg-[#C81E1E]" />
                       <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
