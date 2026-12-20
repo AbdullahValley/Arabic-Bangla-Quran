@@ -314,7 +314,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
             {settingsOpen && (
               <div
-                className={`toc-scroll absolute end-0 mt-2 max-h-[calc(100vh-4.5rem)] w-80 overflow-y-auto rounded-md border p-4 shadow-xl ${popoverSurface}`}
+                className={`toc-scroll absolute end-0 mt-2 max-h-[calc(100vh-4.5rem)] w-[344px] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-md border p-4 shadow-xl ${popoverSurface}`}
               >
                 <QuranSettingsContent {...settingsPanelProps} />
               </div>
@@ -357,7 +357,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           {tabletMenuOpen && (
             <div
-              className={`toc-scroll absolute end-0 top-full z-50 mt-3 max-h-[calc(100vh-4.5rem)] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-md border p-4 shadow-xl ${popoverSurface}`}
+              className={`toc-scroll absolute end-0 top-full z-50 mt-3 max-h-[calc(100vh-4.5rem)] w-[344px] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-md border p-4 shadow-xl ${popoverSurface}`}
             >
               <QuranSettingsContent
                 {...settingsPanelProps}
