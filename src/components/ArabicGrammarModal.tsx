@@ -32,7 +32,7 @@ interface ArabicGrammarModalProps {
   onClose: () => void;
 }
 
-const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v20';
+const GRAMMAR_STORAGE_KEY = 'quran_word_grammar_hybrid_v22';
 const MAX_CACHED_WORDS = 300;
 const QPC_DOT_GLYPH_RE =
   /[۞●•\u0602-\u060B\u060D-\u061A\u061C-\u061E\u0620\u063B-\u063F\u0659-\u065B\u065D\u065F\u066A-\u066D\u066F\u06DF\u06E4\u06EA\u06EB\u06ED]/g;
@@ -924,48 +924,106 @@ export const ArabicGrammarModal: React.FC<ArabicGrammarModalProps> = ({
               )}
             </div>
 
-            {/* Offline Arabic Synonyms (simple form: 3–5 close Arabic words) */}
-            {!loading && analysis?.synonyms && analysis.synonyms.length > 0 && (
-              <div
-                className={`mb-2.5 flex flex-col items-center justify-center gap-1 rounded-lg border px-3.5 py-2.5 text-center ${subCardBg}`}
-              >
-                <span className={`text-[11px] font-medium ${muted}`}>
-                  {lang === 'ar' ? (
-                    copy.grammarSynonymsLabel
-                  ) : (
-                    <>
-                      {copy.grammarSynonymsLabel} ·{' '}
-                      <span className="font-qpc-nastaleeq text-base">
-                        المُتَرَادِفَاتُ
-                      </span>
-                    </>
-                  )}
-                </span>
+            {/* Offline Arabic Synonyms & Antonyms (side-by-side on larger screens when both exist) */}
+            {!loading &&
+              ((analysis?.synonyms && analysis.synonyms.length > 0) ||
+                (analysis?.antonyms && analysis.antonyms.length > 0)) && (
                 <div
-                  dir="rtl"
-                  lang="ar"
-                  className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5"
+                  className={`mb-2.5 grid gap-2.5 ${
+                    analysis.synonyms?.length && analysis.antonyms?.length
+                      ? 'grid-cols-1 sm:grid-cols-2'
+                      : 'grid-cols-1'
+                  }`}
                 >
-                  {analysis.synonyms.map((synWord, idx) => (
-                    <React.Fragment key={`${synWord}-${idx}`}>
-                      {idx > 0 && (
-                        <span
-                          aria-hidden="true"
-                          className={`select-none text-sm ${muted}`}
-                        >
-                          ·
-                        </span>
-                      )}
-                      <span
-                        className={`font-qpc-nastaleeq text-3xl font-normal leading-[1.95] sm:text-[32px] ${accentText}`}
-                      >
-                        {synWord}
+                  {analysis.synonyms && analysis.synonyms.length > 0 && (
+                    <div
+                      className={`flex h-full flex-col items-center justify-start gap-1.5 rounded-lg border px-3.5 py-2.5 text-center ${subCardBg}`}
+                    >
+                      <span className={`text-[11px] font-medium leading-tight ${muted}`}>
+                        {lang === 'ar' ? (
+                          copy.grammarSynonymsLabel
+                        ) : (
+                          <>
+                            {copy.grammarSynonymsLabel} ·{' '}
+                            <span className="font-qpc-nastaleeq text-base leading-none">
+                              المُتَرَادِفَاتُ
+                            </span>
+                          </>
+                        )}
                       </span>
-                    </React.Fragment>
-                  ))}
+                      <div
+                        dir="rtl"
+                        lang="ar"
+                        className="flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1.5"
+                      >
+                        {analysis.synonyms.map((synWord, idx) => (
+                          <React.Fragment key={`${synWord}-${idx}`}>
+                            {idx > 0 && (
+                              <span
+                                aria-hidden="true"
+                                className={`select-none text-sm leading-none ${muted}`}
+                              >
+                                ·
+                              </span>
+                            )}
+                            <span
+                              className={`font-qpc-nastaleeq whitespace-nowrap text-3xl font-normal leading-[1.9] sm:text-[32px] ${accentText}`}
+                            >
+                              {synWord}
+                            </span>
+                          </React.Fragment>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {analysis.antonyms && analysis.antonyms.length > 0 && (
+                    <div
+                      className={`flex h-full flex-col items-center justify-start gap-1.5 rounded-lg border px-3.5 py-2.5 text-center ${subCardBg}`}
+                    >
+                      <span className={`text-[11px] font-medium leading-tight ${muted}`}>
+                        {lang === 'ar' ? (
+                          copy.grammarAntonymsLabel
+                        ) : (
+                          <>
+                            {copy.grammarAntonymsLabel} ·{' '}
+                            <span className="font-qpc-nastaleeq text-base leading-none">
+                              الضِّدُّ
+                            </span>
+                          </>
+                        )}
+                      </span>
+                      <div
+                        dir="rtl"
+                        lang="ar"
+                        className="flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1.5"
+                      >
+                        {analysis.antonyms.map((antWord, idx) => (
+                          <React.Fragment key={`${antWord}-${idx}`}>
+                            {idx > 0 && (
+                              <span
+                                aria-hidden="true"
+                                className={`select-none text-sm leading-none ${muted}`}
+                              >
+                                ·
+                              </span>
+                            )}
+                            <span
+                              className={`font-qpc-nastaleeq whitespace-nowrap text-3xl font-normal leading-[1.9] sm:text-[32px] ${
+                                theme === 'dark'
+                                  ? 'text-amber-300'
+                                  : 'text-[#92400E]'
+                              }`}
+                            >
+                              {antWord}
+                            </span>
+                          </React.Fragment>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              )}
 
             {/* Section D (Voice Play Icon) & Section E (Root + Lemma beside voice button) */}
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_1fr_auto]">
