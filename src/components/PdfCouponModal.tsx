@@ -8,6 +8,13 @@ import {
   getWhatsAppPdfCouponMessage,
 } from '../utils/whatsappLink';
 import {
+  ensureQcfV4PageFontLoaded,
+  getQcfV4FontFamily,
+  getQcfV4PaletteName,
+  isQcfV4PageFontLoaded,
+  QCF_V4_BISMILLAH_WORDS,
+} from '../utils/qcfV4Font';
+import {
   sanitizeCouponDigits,
   validatePdfCoupon,
 } from '../utils/pdfCoupons';
@@ -28,11 +35,23 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
   const { lang, uiFontClass, copy } = useAppLanguage();
   const [code, setCode] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [qcfP1Ready, setQcfP1Ready] = useState<boolean>(() =>
+    isQcfV4PageFontLoaded(1)
+  );
 
   useEffect(() => {
     if (!open) return;
     setCode('');
     setErrorMsg(null);
+
+    let cancelled = false;
+    if (!isQcfV4PageFontLoaded(1)) {
+      void ensureQcfV4PageFontLoaded(1).then((ok) => {
+        if (ok && !cancelled) setQcfP1Ready(true);
+      });
+    } else {
+      setQcfP1Ready(true);
+    }
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -42,6 +61,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      cancelled = true;
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [open, onClose]);
@@ -55,13 +75,16 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
       ? {
           subtitle: 'Enter the 6-digit secret coupon code before downloading',
           waBtnShort: 'Message on WhatsApp',
+          featureToc: 'Indexed Table of Contents',
+          featureB5: 'Print-ready B5 PDF',
           inputLabel: 'Enter 6-digit coupon code',
           fontTitle: 'Arabic Script (Font & Tajweed Options)',
           fontDesc:
             'Available in both Classic Nastaliq and Madani Uthmani scripts, with optional color-coded Tajweed.',
           nastaliqName: 'Classic Nastaliq Font',
-          madinaName: 'Madani Uthmani',
-          scriptVariants: 'Plain · Color Tajweed',
+          madinaName: 'Madani Uthmani Font',
+          variantPlain: 'Plain',
+          variantTajweed: 'Color Tajweed',
           transTitle:
             'Mukhtasar Translation / Tafsir (Bengali, English, Arabic, Chinese)',
           transBn: 'Mukhtasar Bengali',
@@ -84,13 +107,16 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
         ? {
             subtitle: 'أدخل رمز القسيمة السري المكوّن من ٦ أرقام قبل التنزيل',
             waBtnShort: 'تواصل عبر واتساب',
+            featureToc: 'فهرس منسق بأرقام الصفحات',
+            featureB5: 'ملف PDF مقاس B5 للطباعة',
             inputLabel: 'أدخل رمز القسيمة (٦ أرقام)',
             fontTitle: 'النص القرآني (خيارات الخط والتجويد)',
             fontDesc:
               'يتوفر كل من الخط النستعليق الشائع والخط المدني العثماني بالنسخة العادية أو بألوان التجويد.',
             nastaliqName: 'الخط النستعليق الشائع',
             madinaName: 'المدني العثماني',
-            scriptVariants: 'عادي · تجويد ملون',
+            variantPlain: 'عادي',
+            variantTajweed: 'تجويد ملون',
             transTitle:
               'التفسير المختصر (البنغالية والإنجليزية والعربية والصينية)',
             transBn: 'المختصر البنغالي',
@@ -113,13 +139,16 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
           ? {
               subtitle: '下载前请输入 6 位秘密兑换码',
               waBtnShort: '通过 WhatsApp 联系',
+              featureToc: '含页码清晰目录',
+              featureB5: '印刷级 B5 PDF',
               inputLabel: '输入 6 位兑换码',
               fontTitle: '阿拉伯语原文（字体与泰吉威德选项）',
               fontDesc:
                 '支持经典常用纳斯塔利格体与麦地那奥斯曼体两种字体，并可选择常规版或彩色泰吉威德诵读标注版。',
               nastaliqName: '常用纳斯塔利格字体',
               madinaName: '麦地那奥斯曼体',
-              scriptVariants: '常规 · 彩色泰吉威德',
+              variantPlain: '常规',
+              variantTajweed: '彩色泰吉威德',
               transTitle: '简明经注 / 译文（孟加拉语、英语、阿拉伯语、中文）',
               transBn: '简明孟加拉语译注',
               transEn: '简明英语译注',
@@ -139,18 +168,20 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
           : {
               subtitle: 'ডাউনলোডের আগে ৬ সংখ্যার গোপন কুপন কোড দিন',
               waBtnShort: 'WhatsApp করুন',
+              featureToc: 'পৃষ্ঠা নম্বরসহ গোছানো সূচিপত্র',
+              featureB5: 'B5 সাইজের প্রিন্ট-রেডি PDF',
               inputLabel: '৬ সংখ্যার কুপন কোড লিখুন',
               fontTitle: 'মূল আরবি (ফন্ট ও তাজউইদ বিকল্প)',
               fontDesc:
                 'প্রচলিত নাস্তালিক ফন্ট ও আরব দেশীয় মাদানী উসমানি—এই দুই ফন্টেই সাধারণ এবং রঙিন তাজউইদসহ কুরআন বেছে নেওয়ার সুবিধা রয়েছে।',
               nastaliqName: 'প্রচলিত নাস্তালিক ফন্ট',
-              madinaName: 'মাদানী উসমানি',
-              scriptVariants: 'সাধারণ · রঙিন তাজউইদ',
-              transTitle: 'মুখতাসার অনুবাদ (বাংলা, ইংরেজি, আরবি, চাইনিজ)',
-              transBn: 'মুখতাসার বাংলা',
-              transEn: 'মুখতাসার ইংরেজি',
-              transAr: 'মুখতাসার আরবি',
-              transZh: 'মুখতাসার চাইনিজ',
+              madinaName: 'মাদানী উসমানি ফন্ট',
+              variantPlain: 'সাধারণ',
+              variantTajweed: 'রঙিন তাজউইদ',
+              transBn: 'বাংলা অর্থ',
+              transEn: 'ইংরেজি অর্থ',
+              transAr: 'আরবি অর্থ',
+              transZh: 'চাইনিজ অর্থ',
               noGrammarBullet: 'এই পিডিএফে আরবি গ্রামার অংশটি থাকবে না।',
               oneTimeBefore: 'একটি কুপন কোড দিয়ে সর্বোচ্চ ',
               oneTimeStrong: '১ বারই',
@@ -337,30 +368,125 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
               </span>
             </div>
 
+            <div className="no-scrollbar mt-2 flex flex-nowrap items-center justify-center gap-4 overflow-x-auto text-[10.5px] font-semibold whitespace-nowrap sm:gap-5 sm:text-[11.5px]">
+              <span className="inline-flex shrink-0 items-center gap-1">
+                <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
+                <span>{t.featureToc}</span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1">
+                <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
+                <span>{t.featureB5}</span>
+              </span>
+            </div>
+
             {/* Arabic Font & Tajweed Options */}
-            <div
-              className={`mt-3 rounded-md border p-2.5 ${
-                theme === 'dark'
-                  ? 'border-[#332E29] bg-[#161411]'
-                  : theme === 'white'
-                    ? 'border-neutral-200 bg-white'
-                    : 'border-[#E2D8C5] bg-[#FBF8F1]'
-              }`}
-            >
-              <div className={`text-[11px] font-bold tracking-wide ${accentTextClass}`}>
-                {t.fontTitle}
-              </div>
-              <p className="mt-1 font-medium leading-relaxed">
-                {t.fontDesc}
-              </p>
-              <div className={`mt-2 grid grid-cols-2 gap-2 border-t pt-2 text-[11px] ${borderClass}`}>
-                <div>
-                  <div className="font-semibold">{t.nastaliqName}</div>
-                  <div className={mutedClass}>{t.scriptVariants}</div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div
+                className={`flex flex-col items-center rounded-md border px-2.5 py-2.5 text-center transition-colors ${
+                  theme === 'dark'
+                    ? 'border-[#332E29] bg-[#161411]'
+                    : theme === 'white'
+                      ? 'border-neutral-200 bg-white'
+                      : 'border-[#E2D8C5] bg-[#FBF8F1]'
+                }`}
+              >
+                <div
+                  dir="rtl"
+                  lang="ar"
+                  className={`font-qpc-nastaleeq mb-1.5 flex h-[44px] w-full items-center justify-center border-b pb-1 text-center text-[22px] leading-none sm:text-[24px] ${borderClass} ${
+                    theme === 'dark' ? 'text-[#EAE4D7]' : 'text-[#1C1917]'
+                  }`}
+                >
+                  بِسْمِ اللّٰهِ
                 </div>
-                <div>
-                  <div className="font-semibold">{t.madinaName}</div>
-                  <div className={mutedClass}>{t.scriptVariants}</div>
+                <div className="text-[11px] leading-snug font-semibold">
+                  {t.nastaliqName}
+                </div>
+                <div
+                  className={`mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[10px] leading-tight ${mutedClass}`}
+                >
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        theme === 'dark' ? 'bg-[#A39A8C]' : 'bg-[#44403C]'
+                      }`}
+                    />
+                    {t.variantPlain}
+                  </span>
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex items-center -space-x-0.5"
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#C81E1E]" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
+                    </span>
+                    {t.variantTajweed}
+                  </span>
+                </div>
+              </div>
+
+              <div
+                className={`flex flex-col items-center rounded-md border px-2.5 py-2.5 text-center transition-colors ${
+                  theme === 'dark'
+                    ? 'border-[#332E29] bg-[#161411]'
+                    : theme === 'white'
+                      ? 'border-neutral-200 bg-white'
+                      : 'border-[#E2D8C5] bg-[#FBF8F1]'
+                }`}
+              >
+                <div
+                  dir="rtl"
+                  lang="ar"
+                  style={
+                    qcfP1Ready
+                      ? ({
+                          fontFamily: `'${getQcfV4FontFamily(1)}', var(--font-madina-mushaf)`,
+                          fontPalette: getQcfV4PaletteName(
+                            1,
+                            theme === 'dark' ? 'plain-dark' : 'plain-light'
+                          ),
+                        } as React.CSSProperties)
+                      : ({
+                          fontFamily: 'var(--font-madina-mushaf)',
+                        } as React.CSSProperties)
+                  }
+                  className={`mb-1.5 flex h-[44px] w-full items-center justify-center border-b pb-1 text-center text-[22px] leading-none sm:text-[24px] ${borderClass} ${
+                    theme === 'dark' ? 'text-[#EAE4D7]' : 'text-[#1C1917]'
+                  }`}
+                >
+                  {qcfP1Ready
+                    ? `${QCF_V4_BISMILLAH_WORDS[0].code} ${QCF_V4_BISMILLAH_WORDS[1].code}`
+                    : 'بِسْمِ ٱللَّهِ'}
+                </div>
+                <div className="text-[11px] leading-snug font-semibold">
+                  {t.madinaName}
+                </div>
+                <div
+                  className={`mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[10px] leading-tight ${mutedClass}`}
+                >
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        theme === 'dark' ? 'bg-[#A39A8C]' : 'bg-[#44403C]'
+                      }`}
+                    />
+                    {t.variantPlain}
+                  </span>
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex items-center -space-x-0.5"
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#C81E1E]" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
+                    </span>
+                    {t.variantTajweed}
+                  </span>
                 </div>
               </div>
             </div>
@@ -375,24 +501,21 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
                     : 'border-[#E2D8C5] bg-[#FBF8F1]'
               }`}
             >
-              <div className={`text-[11px] font-bold tracking-wide ${accentTextClass}`}>
-                {t.transTitle}
-              </div>
-              <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-medium">
-                <li className="flex items-center gap-1.5">
-                  <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
+              <ul className="no-scrollbar flex flex-nowrap items-center justify-between gap-2 overflow-x-auto text-[10.5px] font-medium whitespace-nowrap sm:text-[11.5px]">
+                <li className="flex shrink-0 items-center gap-1">
+                  <Check className={`h-3 w-3 shrink-0 ${accentTextClass}`} />
                   <span>{t.transBn}</span>
                 </li>
-                <li className="flex items-center gap-1.5">
-                  <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
-                  <span>{t.transEn}</span>
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
+                <li className="flex shrink-0 items-center gap-1">
+                  <Check className={`h-3 w-3 shrink-0 ${accentTextClass}`} />
                   <span>{t.transAr}</span>
                 </li>
-                <li className="flex items-center gap-1.5">
-                  <Check className={`h-3.5 w-3.5 shrink-0 ${accentTextClass}`} />
+                <li className="flex shrink-0 items-center gap-1">
+                  <Check className={`h-3 w-3 shrink-0 ${accentTextClass}`} />
+                  <span>{t.transEn}</span>
+                </li>
+                <li className="flex shrink-0 items-center gap-1">
+                  <Check className={`h-3 w-3 shrink-0 ${accentTextClass}`} />
                   <span>{t.transZh}</span>
                 </li>
               </ul>
