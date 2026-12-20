@@ -645,7 +645,10 @@ async function startServer() {
         .status(200)
         .set('Content-Type', 'text/html; charset=utf-8')
         .set('Content-Language', meta.lang)
-        .set('Link', `<${meta.canonicalUrl}>; rel="canonical"`)
+        .set(
+          'Link',
+          `<${meta.canonicalUrl}>; rel="canonical", <${getRequestOrigin(req)}/llms.txt>; rel="alternate"; type="text/plain"`
+        )
         .send(html);
     };
 
@@ -711,7 +714,10 @@ async function startServer() {
           .status(200)
           .set('Content-Type', 'text/html; charset=utf-8')
           .set('Content-Language', meta.lang)
-          .set('Link', `<${meta.canonicalUrl}>; rel="canonical"`)
+          .set(
+            'Link',
+            `<${meta.canonicalUrl}>; rel="canonical", <${getRequestOrigin(req)}/llms.txt>; rel="alternate"; type="text/plain"`
+          )
           .send(html);
       } catch (err) {
         next(err);
