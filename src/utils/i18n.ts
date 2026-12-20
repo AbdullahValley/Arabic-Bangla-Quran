@@ -1066,7 +1066,7 @@ const EN_COPY: AppCopy = {
   audioPlaybackError: 'Could not start recitation audio.',
 
   pdfCouponModalTitle: 'Get Customized Quran PDF',
-  pdfCouponDesc: 'Customize your personal Quran edition with an organized table of contents and page numbers. Print-ready B5 PDF compatible with any standard printer.',
+  pdfCouponDesc: 'Customize your Quran — read like a printed book — gift it to loved ones.',
   pdfCouponInputLabel: 'Enter Access Coupon Code',
   pdfCouponPlaceholder: 'Enter coupon code...',
   pdfCouponVerifyBtn: 'Verify Coupon & Open PDF Builder',
@@ -1435,7 +1435,7 @@ const AR_COPY: AppCopy = {
   audioPlaybackError: 'تعذّر بدء تشغيل التلاوة.',
 
   pdfCouponModalTitle: 'احصل على مصحف مخصص بصيغة PDF',
-  pdfCouponDesc: 'صمّم نسختك الخاصة من القرآن الكريم مع فهرس منسق وأرقام صفحات. ملف B5 جاهز للطباعة على أي طابعة عادية.',
+  pdfCouponDesc: 'صمّم مصحفك كما تحب — اقرأه كالكتاب — أهدِه لمن تحب.',
   pdfCouponInputLabel: 'أدخل رمز القسيمة السري',
   pdfCouponPlaceholder: 'أدخل الرمز هنا...',
   pdfCouponVerifyBtn: 'تحقق من الرمز وانتقل لصفحة الإنشاء',
@@ -1804,7 +1804,7 @@ const ZH_COPY: AppCopy = {
   audioPlaybackError: '无法开始音频播放。',
 
   pdfCouponModalTitle: '获取定制版古兰经 PDF',
-  pdfCouponDesc: '自由定制您的专属古兰经版本，内置清晰目录与页码。印刷级 B5 排版可直接用家用或商用打印机打印。',
+  pdfCouponDesc: '按喜好定制古兰经 — 如纸质书般阅读 — 馈赠亲友佳礼。',
   pdfCouponInputLabel: '输入访问兑换码',
   pdfCouponPlaceholder: '请输入兑换码...',
   pdfCouponVerifyBtn: '验证并进入 PDF 生成器',
