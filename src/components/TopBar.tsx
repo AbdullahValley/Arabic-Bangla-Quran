@@ -256,7 +256,11 @@ export const TopBar: React.FC<TopBarProps> = ({
                   : copy.quranWithTranslationModeLabel
               }
               className={`relative z-10 h-[34px] w-[34px] shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-md border transition-colors active:scale-95 ${
-                sidebarOpen ? 'hidden sm:inline-flex' : 'inline-flex'
+                searchOpen
+                  ? 'hidden'
+                  : sidebarOpen
+                    ? 'hidden sm:inline-flex'
+                    : 'inline-flex'
               } ${btnBorderClass} ${
                 selectedTranslations.length > 0
                   ? theme === 'dark'
