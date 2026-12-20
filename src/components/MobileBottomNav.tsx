@@ -2,12 +2,12 @@ import React from 'react';
 import {
   ChevronsDown,
   ChevronsLeft,
-  List,
+  Home,
   Minus,
   Pause,
   Play,
   Plus,
-  SlidersHorizontal,
+  Settings,
   X,
 } from 'lucide-react';
 import { useAppLanguage } from '../contexts/AppLanguageContext';
@@ -220,7 +220,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             indexActive ? activeItemClass : idleHoverClass
           }`}
         >
-          <List className="h-[19px] w-[19px] shrink-0" />
+          <Home
+            className="h-[19px] w-[19px] shrink-0"
+            strokeWidth={indexActive ? 2.1 : 1.85}
+          />
           <span className="font-book-serif text-[11px] leading-none font-medium whitespace-nowrap">
             {copy.navIndex}
           </span>
@@ -285,7 +288,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             settingsActive ? activeItemClass : idleHoverClass
           }`}
         >
-          <SlidersHorizontal className="h-[19px] w-[19px] shrink-0" />
+          <Settings className="h-[19px] w-[19px] shrink-0" />
           <span className="font-book-serif text-[11px] leading-none font-medium whitespace-nowrap">
             {copy.navSettings}
           </span>

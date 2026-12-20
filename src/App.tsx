@@ -187,6 +187,7 @@ const STORAGE_SHOW_ARABIC = 'quran_book_show_arabic_v1';
 const STORAGE_SHOW_BENGALI_LEGACY = 'quran_book_show_bengali_v2';
 const STORAGE_TRANSLATION_MODE_LEGACY = 'quran_book_translation_mode_v1';
 const STORAGE_SELECTED_TRANSLATIONS = 'quran_book_selected_translations_v1';
+const STORAGE_LAST_TRANSLATIONS = 'quran_book_last_translations_v1';
 const STORAGE_TRANSLATIONS_EXPLICIT = 'quran_book_translations_explicit_v1';
 const STORAGE_TRANSLATION_ORDER = 'quran_book_translation_order_v1';
 const STORAGE_LAYOUT = 'quran_book_layout_v4';
@@ -415,6 +416,27 @@ export default function App() {
     return [...DEFAULT_TRANSLATION_ORDER];
   });
 
+  const [lastSelectedTranslations, setLastSelectedTranslations] = useState<
+    TranslationLanguage[]
+  >(() => {
+    try {
+      const raw = readStorageItem(STORAGE_LAST_TRANSLATIONS);
+      if (raw !== null) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          const valid = parsed.filter(
+            (x): x is TranslationLanguage =>
+              x === 'bn' || x === 'en' || x === 'ar' || x === 'zh'
+          );
+          if (valid.length > 0) return valid;
+        }
+      }
+    } catch {
+      // Ignore malformed stored JSON
+    }
+    return selectedTranslations.length > 0 ? selectedTranslations : [];
+  });
+
   const handleToggleTranslationLanguage = useCallback(
     (lang: TranslationLanguage) => {
       writeStorageItem(STORAGE_TRANSLATIONS_EXPLICIT, '1');
@@ -514,6 +536,41 @@ export default function App() {
   copyRef.current = copy;
   const appLanguageRef = useRef(appLanguage);
   appLanguageRef.current = appLanguage;
+  const selectedTranslationsRef = useRef(selectedTranslations);
+  selectedTranslationsRef.current = selectedTranslations;
+  const modeNoticeTimerRef = useRef<number | null>(null);
+
+  const handleSetTranslationsVisible = useCallback(
+    (visible: boolean) => {
+      writeStorageItem(STORAGE_TRANSLATIONS_EXPLICIT, '1');
+      if (!visible) {
+        const current = selectedTranslationsRef.current;
+        if (current.length > 0) {
+          setLastSelectedTranslations(current);
+          writeStorageItem(STORAGE_LAST_TRANSLATIONS, JSON.stringify(current));
+        }
+        setSelectedTranslations([]);
+        setShowArabic(true);
+        setNotice(copyRef.current.quranOnlyModeLabel);
+      } else {
+        const orderedLast = translationOrder.filter((item) =>
+          lastSelectedTranslations.includes(item)
+        );
+        setSelectedTranslations(
+          orderedLast.length > 0 ? orderedLast : [appLanguageRef.current]
+        );
+        setNotice(copyRef.current.quranWithTranslationModeLabel);
+      }
+      if (modeNoticeTimerRef.current !== null) {
+        window.clearTimeout(modeNoticeTimerRef.current);
+      }
+      modeNoticeTimerRef.current = window.setTimeout(() => {
+        setNotice(null);
+        modeNoticeTimerRef.current = null;
+      }, 1800);
+    },
+    [translationOrder, lastSelectedTranslations]
+  );
 
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => {
     try {
@@ -687,6 +744,13 @@ export default function App() {
       STORAGE_SELECTED_TRANSLATIONS,
       JSON.stringify(selectedTranslations)
     );
+    if (selectedTranslations.length > 0) {
+      setLastSelectedTranslations(selectedTranslations);
+      writeStorageItem(
+        STORAGE_LAST_TRANSLATIONS,
+        JSON.stringify(selectedTranslations)
+      );
+    }
   }, [selectedTranslations]);
 
   useEffect(() => {
@@ -1167,6 +1231,7 @@ export default function App() {
         translationOrder={translationOrder}
         onToggleTranslationLanguage={handleToggleTranslationLanguage}
         onReorderTranslations={handleReorderTranslations}
+        onSetTranslationsVisible={handleSetTranslationsVisible}
         readingLayout={readingLayout}
         onChangeLayout={setReadingLayout}
         reciterId={audio.config.reciterId}
@@ -1348,6 +1413,7 @@ export default function App() {
                 writeStorageItem(STORAGE_TRANSLATIONS_EXPLICIT, '1');
                 setSelectedTranslations([appLanguage]);
               }}
+              onSetTranslationsVisible={handleSetTranslationsVisible}
               grammarTarget={grammarTarget}
               onSelectGrammarTarget={setGrammarTarget}
               onCloseGrammarTarget={handleCloseGrammarTarget}
@@ -1532,6 +1598,8 @@ export default function App() {
         onChangeReciter={audio.changeReciter}
         arabicFont={arabicFont}
         onChangeArabicFont={setArabicFont}
+        appLanguage={appLanguage}
+        onChangeAppLanguage={handleChangeAppLanguage}
         tafsirLanguage={ayahTafsirLanguage}
         onChangeTafsirLanguage={handleChangeAyahTafsirLanguage}
         bookmarkCount={bookmarks.length}

@@ -68,6 +68,7 @@ import { ArabicTafsirText } from './ArabicTafsirText';
 import { AyahMeaningModal, type AyahMeaningTarget } from './AyahMeaningModal';
 import { RevelationIcon } from './RevelationIcon';
 import { TajweedSegments } from './TajweedArabicText';
+import { TranslationModeToggle } from './TranslationModeToggle';
 
 interface BookPageProps {
   surah: MergedSurah;
@@ -101,6 +102,7 @@ interface BookPageProps {
   onGoIndex: () => void;
   onEnableArabic: () => void;
   onEnableTranslation: () => void;
+  onSetTranslationsVisible?: (visible: boolean) => void;
   grammarTarget: ArabicWordTarget | null;
   onSelectGrammarTarget: (target: ArabicWordTarget) => void;
   onCloseGrammarTarget: () => void;
@@ -214,6 +216,7 @@ export const BookPage: React.FC<BookPageProps> = ({
   onGoIndex,
   onEnableArabic,
   onEnableTranslation,
+  onSetTranslationsVisible,
   grammarTarget,
   onSelectGrammarTarget,
   onCloseGrammarTarget,
@@ -980,6 +983,17 @@ export const BookPage: React.FC<BookPageProps> = ({
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span>{copy.audioSettingsTitle}</span>
             </button>
+
+            {onSetTranslationsVisible && (
+              <TranslationModeToggle
+                translationsVisible={showTranslation}
+                theme={theme}
+                onSetTranslationsVisible={onSetTranslationsVisible}
+                rounded="full"
+                showLabels
+                className="inline-flex"
+              />
+            )}
           </div>
         </header>
 

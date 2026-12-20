@@ -11,6 +11,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Globe,
   Minus,
   Moon,
   Plus,
@@ -67,6 +68,8 @@ export interface QuranSettingsContentProps {
   onChangeReciter: (reciterId: ReciterId) => void;
   arabicFont: ArabicFontId;
   onChangeArabicFont: (font: ArabicFontId) => void;
+  appLanguage?: TafsirLanguage;
+  onChangeAppLanguage?: (lang: TafsirLanguage) => void;
   tafsirLanguage: TafsirLanguage;
   onChangeTafsirLanguage: (lang: TafsirLanguage) => void;
   showBookmarks?: boolean;
@@ -130,6 +133,8 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
   onChangeReciter,
   arabicFont,
   onChangeArabicFont,
+  appLanguage,
+  onChangeAppLanguage,
   tafsirLanguage,
   onChangeTafsirLanguage,
   showBookmarks = false,
@@ -142,7 +147,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
   compactButtons = false,
 }) => {
   const { lang, copy, n } = useAppLanguage();
-  const [translationMenuOpen, setTranslationMenuOpen] = useState(false);
+  const [translationMenuOpen, setTranslationMenuOpen] = useState(true);
   const [tafsirMenuOpen, setTafsirMenuOpen] = useState(false);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -228,6 +233,60 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
 
   return (
     <>
+      {appLanguage && onChangeAppLanguage && (
+        <div
+          className={`mb-4 border-b pb-4 ${
+            theme === 'dark'
+              ? 'border-[#2D2823]'
+              : theme === 'white'
+                ? 'border-neutral-200'
+                : 'border-[#E2D8C5]'
+          }`}
+        >
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold opacity-80">
+            <Globe
+              className={`h-3.5 w-3.5 shrink-0 ${
+                theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]'
+              }`}
+            />
+            <span>{copy.languageMenuHeading}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {TAFSIR_LANGUAGES.map((opt) => {
+              const code = opt.id;
+              const active = appLanguage === code;
+              const nativeLabel = getTafsirNativeLabel(code);
+              const langFont =
+                code === 'en'
+                  ? 'font-sans'
+                  : code === 'ar'
+                    ? 'font-arabic-ui'
+                    : code === 'zh'
+                      ? 'font-chinese-serif'
+                      : 'font-book-serif';
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => onChangeAppLanguage(code)}
+                  aria-pressed={active}
+                  className={`${langFont} flex items-center justify-center gap-1.5 rounded border px-2.5 py-2 text-xs font-medium transition-colors ${
+                    active
+                      ? theme === 'dark'
+                        ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                        : 'border-[#14532D] bg-[#14532D] text-white'
+                      : btnBorderClass
+                  }`}
+                >
+                  {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                  <span>{nativeLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {( (showBookmarks && onOpenBookmarks) || (showPdfDownload && onOpenPdfModal) ) && (
         <div
           className={`mb-4 space-y-2 border-b pb-4 ${
@@ -357,7 +416,6 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
             type="button"
             onClick={() => {
               setTafsirMenuOpen((prev) => !prev);
-              setTranslationMenuOpen(false);
             }}
             aria-expanded={tafsirMenuOpen}
             className={`inline-flex min-w-0 items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
