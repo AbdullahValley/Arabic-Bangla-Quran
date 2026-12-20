@@ -703,7 +703,7 @@ const BN_COPY: AppCopy = {
   audioPlaybackError: 'তিলাওয়াত অডিও চালু করা যায়নি।',
 
   pdfCouponModalTitle: 'কাস্টমাইজ কুরআন সংগ্রহ করুন',
-  pdfCouponDesc: 'আপনার নিজের পছন্দমতো কুরআন সাজিয়ে নিন। যেকোনো স্থান থেকে প্রিন্ট করে বইয়ের মতো পড়তে পারবেন।',
+  pdfCouponDesc: 'পছন্দমতো কুরআন সাজিয়ে নিন - বইয়ের মতো পড়ুন - প্রিয়জনকে উপহার দিন।',
   pdfCouponInputLabel: 'গোপন কুপন কোড লিখুন',
   pdfCouponPlaceholder: 'গোপন কোড লিখুন...',
   pdfCouponVerifyBtn: 'কুপন যাচাই করে ডাউনলোড পেজে যান',
