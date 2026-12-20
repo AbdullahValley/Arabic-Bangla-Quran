@@ -245,4 +245,5 @@ export interface WordGrammarAnalysis {
   clauseInfo?: SentenceClauseInfo;
   alAsrView?: AlAsrColumn[];
   synonyms?: string[];
+  antonyms?: string[];
 }
