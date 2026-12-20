@@ -104,6 +104,9 @@ interface BookPageProps {
   grammarTarget: ArabicWordTarget | null;
   onSelectGrammarTarget: (target: ArabicWordTarget) => void;
   onCloseGrammarTarget: () => void;
+  meaningDeepLink?: { surahId: number; ayahNumber: number } | null;
+  onConsumeMeaningDeepLink?: () => void;
+  onCloseMeaningDeepLink?: () => void;
 }
 
 interface InlineRemoteTranslationItem {
@@ -214,6 +217,9 @@ export const BookPage: React.FC<BookPageProps> = ({
   grammarTarget,
   onSelectGrammarTarget,
   onCloseGrammarTarget,
+  meaningDeepLink,
+  onConsumeMeaningDeepLink,
+  onCloseMeaningDeepLink,
 }) => {
   const {
     lang: uiLang,
@@ -228,6 +234,26 @@ export const BookPage: React.FC<BookPageProps> = ({
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
   const [meaningModalTarget, setMeaningModalTarget] =
     useState<AyahMeaningTarget | null>(null);
+
+  useEffect(() => {
+    if (!meaningDeepLink || meaningDeepLink.surahId !== surah.id) return;
+    const matchedAyah = surah.ayahs.find(
+      (a) =>
+        a.ayah === meaningDeepLink.ayahNumber ||
+        a.arabicParts?.some((p) => p.ayah === meaningDeepLink.ayahNumber)
+    );
+    if (matchedAyah) {
+      const matchedPart =
+        matchedAyah.arabicParts?.find(
+          (p) => p.ayah === meaningDeepLink.ayahNumber
+        ) ?? matchedAyah.arabicParts?.[0];
+      setMeaningModalTarget({
+        ayah: matchedAyah,
+        partAyah: matchedPart?.ayah ?? matchedAyah.ayah,
+      });
+    }
+    onConsumeMeaningDeepLink?.();
+  }, [meaningDeepLink, surah, onConsumeMeaningDeepLink]);
   const [showMeaningHint, setShowMeaningHint] = useState<boolean>(
     () => !readMeaningHintSeen()
   );
@@ -1719,7 +1745,10 @@ export const BookPage: React.FC<BookPageProps> = ({
             targetAyah.text || targetAyah.arabicText || ''
           );
         }}
-        onClose={() => setMeaningModalTarget(null)}
+        onClose={() => {
+          setMeaningModalTarget(null);
+          onCloseMeaningDeepLink?.();
+        }}
       />
 
       <ArabicGrammarModal
