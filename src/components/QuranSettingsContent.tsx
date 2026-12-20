@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Bookmark,
@@ -149,12 +149,35 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
   const { lang, copy, n } = useAppLanguage();
   const [translationMenuOpen, setTranslationMenuOpen] = useState(true);
   const [tafsirMenuOpen, setTafsirMenuOpen] = useState(false);
+  const [appLangMenuOpen, setAppLangMenuOpen] = useState(false);
+  const appLangRef = useRef<HTMLDivElement>(null);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
 
   useModalBackHandler(installGuideOpen, () => setInstallGuideOpen(false));
+
+  useEffect(() => {
+    if (!appLangMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        appLangRef.current &&
+        !appLangRef.current.contains(e.target as Node)
+      ) {
+        setAppLangMenuOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAppLangMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [appLangMenuOpen]);
 
   const handleInstallShortcutClick = async () => {
     if (isInstallable) {
@@ -235,7 +258,8 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
     <>
       {appLanguage && onChangeAppLanguage && (
         <div
-          className={`mb-4 border-b pb-4 ${
+          ref={appLangRef}
+          className={`relative mb-3.5 border-b pb-3.5 ${
             theme === 'dark'
               ? 'border-[#2D2823]'
               : theme === 'white'
@@ -243,46 +267,109 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
                 : 'border-[#E2D8C5]'
           }`}
         >
-          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold opacity-80">
-            <Globe
-              className={`h-3.5 w-3.5 shrink-0 ${
-                theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]'
-              }`}
-            />
-            <span>{copy.languageMenuHeading}</span>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            {TAFSIR_LANGUAGES.map((opt) => {
-              const code = opt.id;
-              const active = appLanguage === code;
-              const nativeLabel = getTafsirNativeLabel(code);
-              const langFont =
-                code === 'en'
-                  ? 'font-sans'
-                  : code === 'ar'
-                    ? 'font-arabic-ui'
-                    : code === 'zh'
-                      ? 'font-chinese-serif'
-                      : 'font-book-serif';
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => onChangeAppLanguage(code)}
-                  aria-pressed={active}
-                  className={`${langFont} flex items-center justify-center gap-1.5 rounded border px-2.5 py-2 text-xs font-medium transition-colors ${
-                    active
-                      ? theme === 'dark'
-                        ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
-                        : 'border-[#14532D] bg-[#14532D] text-white'
-                      : btnBorderClass
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold opacity-85">
+              <Globe
+                className={`h-4 w-4 shrink-0 ${
+                  theme === 'dark' ? 'text-emerald-400' : 'text-[#14532D]'
+                }`}
+              />
+              <span className="truncate">{copy.languageMenuHeading}</span>
+            </div>
+
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setAppLangMenuOpen((prev) => !prev);
+                  setTafsirMenuOpen(false);
+                }}
+                aria-haspopup="menu"
+                aria-expanded={appLangMenuOpen}
+                className={`relative inline-flex min-w-[126px] items-center justify-center rounded-md border px-7 py-1.5 text-center text-xs font-medium transition-colors ${btnBorderClass} ${
+                  theme === 'dark'
+                    ? 'bg-[#171512]'
+                    : theme === 'white'
+                      ? 'bg-neutral-50/80'
+                      : 'bg-[#F4EFE3]/70'
+                }`}
+              >
+                <span
+                  className={
+                    appLanguage === 'en'
+                      ? 'font-sans'
+                      : appLanguage === 'ar'
+                        ? 'font-arabic-ui'
+                        : appLanguage === 'zh'
+                          ? 'font-chinese-serif'
+                          : 'font-book-serif'
+                  }
+                >
+                  {getTafsirNativeLabel(appLanguage)}
+                </span>
+                <ChevronDown
+                  className={`absolute end-2 top-1/2 h-3.5 w-3.5 shrink-0 -translate-y-1/2 opacity-70 transition-transform ${
+                    appLangMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {appLangMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label={copy.languageMenuHeading}
+                  className={`absolute end-0 top-full z-30 mt-1.5 min-w-[152px] rounded-lg border p-1 shadow-xl ${
+                    theme === 'dark'
+                      ? 'border-[#332E29] bg-[#1F1C19] text-[#EAE4D7]'
+                      : theme === 'white'
+                        ? 'border-neutral-200 bg-white text-neutral-900'
+                        : 'border-[#DFD5C3] bg-[#FBF8F1] text-[#1C1917]'
                   }`}
                 >
-                  {active && <Check className="h-3.5 w-3.5 shrink-0" />}
-                  <span>{nativeLabel}</span>
-                </button>
-              );
-            })}
+                  {TAFSIR_LANGUAGES.map((opt) => {
+                    const code = opt.id;
+                    const active = appLanguage === code;
+                    const nativeLabel = getTafsirNativeLabel(code);
+                    const langFont =
+                      code === 'en'
+                        ? 'font-sans'
+                        : code === 'ar'
+                          ? 'font-arabic-ui'
+                          : code === 'zh'
+                            ? 'font-chinese-serif'
+                            : 'font-book-serif';
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        onClick={() => {
+                          onChangeAppLanguage(code);
+                          setAppLangMenuOpen(false);
+                        }}
+                        className={`${langFont} relative flex w-full items-center justify-center rounded-md px-7 py-2 text-center text-xs font-medium transition-colors ${
+                          active
+                            ? theme === 'dark'
+                              ? 'bg-emerald-950/75 text-emerald-300'
+                              : 'bg-[#14532D]/10 text-[#14532D]'
+                            : theme === 'dark'
+                              ? 'hover:bg-[#2A2621]'
+                              : theme === 'white'
+                                ? 'hover:bg-neutral-100'
+                                : 'hover:bg-[#EFE8D8]'
+                        }`}
+                      >
+                        <span>{nativeLabel}</span>
+                        {active && (
+                          <Check className="absolute end-2.5 top-1/2 h-3.5 w-3.5 shrink-0 -translate-y-1/2" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -334,28 +421,7 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
 
       {/* Arabic / Translation & Tafsir/App Language Visibility */}
       <div className="mb-4">
-        <div className="grid grid-cols-[0.82fr_1.18fr] gap-2">
-          <button
-            type="button"
-            onClick={onToggleArabic}
-            aria-pressed={showArabic}
-            className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${
-              showArabic
-                ? theme === 'dark'
-                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
-                  : 'border-[#14532D] bg-[#14532D] text-white'
-                : btnBorderClass
-            }`}
-          >
-            {showArabic ? (
-              <Eye className="h-3.5 w-3.5 shrink-0" />
-            ) : (
-              <EyeOff className="h-3.5 w-3.5 shrink-0" />
-            )}
-            <span className="truncate">
-              {showArabic ? copy.showOriginalArabic : showArabicOffLabel}
-            </span>
-          </button>
+        <div className="grid grid-cols-[1.18fr_0.82fr] gap-2">
           <button
             type="button"
             onClick={() => {
@@ -384,6 +450,27 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
               }`}
             />
           </button>
+          <button
+            type="button"
+            onClick={onToggleArabic}
+            aria-pressed={showArabic}
+            className={`inline-flex items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${
+              showArabic
+                ? theme === 'dark'
+                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                  : 'border-[#14532D] bg-[#14532D] text-white'
+                : btnBorderClass
+            }`}
+          >
+            {showArabic ? (
+              <Eye className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <EyeOff className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span className="truncate">
+              {showArabic ? copy.showOriginalArabic : showArabicOffLabel}
+            </span>
+          </button>
         </div>
         {translationMenuOpen && (
           <DraggableTranslationCheckboxes
@@ -394,7 +481,25 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
             theme={theme}
           />
         )}
-        <div className="mt-2 grid grid-cols-[0.82fr_1.18fr] gap-2">
+        <div className="mt-2 grid grid-cols-[1.18fr_0.82fr] gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setTafsirMenuOpen((prev) => !prev);
+              setAppLangMenuOpen(false);
+            }}
+            aria-expanded={tafsirMenuOpen}
+            className={`inline-flex min-w-0 items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
+          >
+            <span className="truncate">
+              {copy.ayahLanguageSelectedLabel(activeTafsirNativeLabel)}
+            </span>
+            <ChevronDown
+              className={`h-3 w-3 shrink-0 transition-transform ${
+                tafsirMenuOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
           <button
             type="button"
             onClick={onToggleTajweed}
@@ -411,23 +516,6 @@ export const QuranSettingsContent: React.FC<QuranSettingsContentProps> = ({
             <span className="truncate">
               {tajweedEnabled ? copy.tajweedColors : tajweedOffLabel}
             </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTafsirMenuOpen((prev) => !prev);
-            }}
-            aria-expanded={tafsirMenuOpen}
-            className={`inline-flex min-w-0 items-center justify-center gap-1 rounded border px-1.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:text-xs ${btnBorderClass}`}
-          >
-            <span className="truncate">
-              {copy.ayahLanguageSelectedLabel(activeTafsirNativeLabel)}
-            </span>
-            <ChevronDown
-              className={`h-3 w-3 shrink-0 transition-transform ${
-                tafsirMenuOpen ? 'rotate-180' : ''
-              }`}
-            />
           </button>
         </div>
         {tafsirMenuOpen && (
