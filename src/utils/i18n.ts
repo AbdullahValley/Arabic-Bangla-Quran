@@ -703,7 +703,7 @@ const BN_COPY: AppCopy = {
   audioPlaybackError: 'তিলাওয়াত অডিও চালু করা যায়নি।',
 
   pdfCouponModalTitle: 'কাস্টমাইজ কুরআন সংগ্রহ করুন',
-  pdfCouponDesc: 'পছন্দমতো কুরআন সাজিয়ে নিন - বইয়ের মতো পড়ুন - প্রিয়জনকে উপহার দিন।',
+  pdfCouponDesc: 'পছন্দমতো সাজিয়ে নিন - বইয়ের মতো পড়ুন - প্রিয়জনকে উপহার দিন।',
   pdfCouponInputLabel: 'গোপন কুপন কোড লিখুন',
   pdfCouponPlaceholder: 'গোপন কোড লিখুন...',
   pdfCouponVerifyBtn: 'কুপন যাচাই করে ডাউনলোড পেজে যান',
@@ -1066,7 +1066,7 @@ const EN_COPY: AppCopy = {
   audioPlaybackError: 'Could not start recitation audio.',
 
   pdfCouponModalTitle: 'Get Customized Quran PDF',
-  pdfCouponDesc: 'Customize your Quran — read like a printed book — gift it to loved ones.',
+  pdfCouponDesc: 'Customize it your way — read like a book — gift it to loved ones.',
   pdfCouponInputLabel: 'Enter Access Coupon Code',
   pdfCouponPlaceholder: 'Enter coupon code...',
   pdfCouponVerifyBtn: 'Verify Coupon & Open PDF Builder',
@@ -1435,7 +1435,7 @@ const AR_COPY: AppCopy = {
   audioPlaybackError: 'تعذّر بدء تشغيل التلاوة.',
 
   pdfCouponModalTitle: 'احصل على مصحف مخصص بصيغة PDF',
-  pdfCouponDesc: 'صمّم مصحفك كما تحب — اقرأه كالكتاب — أهدِه لمن تحب.',
+  pdfCouponDesc: 'صمّمه كما تحب — اقرأه كالكتاب — أهدِه لمن تحب.',
   pdfCouponInputLabel: 'أدخل رمز القسيمة السري',
   pdfCouponPlaceholder: 'أدخل الرمز هنا...',
   pdfCouponVerifyBtn: 'تحقق من الرمز وانتقل لصفحة الإنشاء',
@@ -1804,7 +1804,7 @@ const ZH_COPY: AppCopy = {
   audioPlaybackError: '无法开始音频播放。',
 
   pdfCouponModalTitle: '获取定制版古兰经 PDF',
-  pdfCouponDesc: '按喜好定制古兰经 — 如纸质书般阅读 — 馈赠亲友佳礼。',
+  pdfCouponDesc: '按喜好定制 — 如纸质书般阅读 — 馈赠亲友佳礼。',
   pdfCouponInputLabel: '输入访问兑换码',
   pdfCouponPlaceholder: '请输入兑换码...',
   pdfCouponVerifyBtn: '验证并进入 PDF 生成器',
