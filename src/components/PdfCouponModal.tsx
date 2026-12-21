@@ -73,7 +73,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
   const t =
     lang === 'en'
       ? {
-          subtitle: 'Enter the 6-digit secret coupon code before downloading',
+          subtitle: 'Enter the secret coupon code before downloading',
           waBtnShort: 'Message on WhatsApp',
           featureToc: 'Indexed Contents',
           featureB5: 'Book-size Print PDF',
@@ -98,7 +98,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
         }
       : lang === 'ar'
         ? {
-            subtitle: 'أدخل رمز القسيمة السري المكوّن من ٦ أرقام قبل التنزيل',
+            subtitle: 'أدخل رمز القسيمة السري قبل التنزيل',
             waBtnShort: 'تواصل عبر واتساب',
             featureToc: 'فهرس بأرقام الصفحات',
             featureB5: 'PDF جاهز للطباعة',
@@ -123,7 +123,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
           }
         : lang === 'zh'
           ? {
-              subtitle: '下载前请输入 6 位秘密兑换码',
+              subtitle: '下载前请输入秘密兑换码',
               waBtnShort: '通过 WhatsApp 联系',
               featureToc: '含页码目录',
               featureB5: '书本尺寸可打印 PDF',
@@ -147,7 +147,7 @@ export const PdfCouponModal: React.FC<PdfCouponModalProps> = ({
                 '兑换码无效。请输入正确的 6 位兑换码，或通过上方 WhatsApp 链接获取。',
             }
           : {
-              subtitle: 'ডাউনলোডের আগে ৬ সংখ্যার গোপন কুপন কোড দিন',
+              subtitle: 'ডাউনলোডের আগে গোপন কুপন কোড দিন',
               waBtnShort: 'WhatsApp করুন',
               featureToc: 'সূচিপত্র পৃষ্ঠা নম্বরসহ',
               featureB5: 'বই সাইজের প্রিন্ট-রেডি PDF',
