@@ -322,6 +322,7 @@ export interface AppCopy {
   audioPlayBtn: string;
   audioSliderAria: string;
   audioQueuePosition: (cur: number, total: number) => string;
+  audioBismillahLabel: string;
   audioCachedProgress: (done: number, total: number) => string;
   audioPauseAria: string;
   audioPlayAria: string;
@@ -690,6 +691,7 @@ const BN_COPY: AppCopy = {
   audioSliderAria: 'অডিও অগ্রগতি',
   audioQueuePosition: (cur, total) =>
     `${formatDigitsByLang(cur, 'bn')} / ${formatDigitsByLang(total, 'bn')}`,
+  audioBismillahLabel: 'বিসমিল্লাহ',
   audioCachedProgress: (done, total) =>
     `সংরক্ষণ ${formatDigitsByLang(done, 'bn')}/${formatDigitsByLang(total, 'bn')}`,
   audioPauseAria: 'বিরতি',
@@ -1054,6 +1056,7 @@ const EN_COPY: AppCopy = {
   audioPlayBtn: 'Play',
   audioSliderAria: 'Audio progress',
   audioQueuePosition: (cur, total) => `${cur} / ${total}`,
+  audioBismillahLabel: 'Bismillah',
   audioCachedProgress: (done, total) => `Cached ${done}/${total}`,
   audioPauseAria: 'Pause',
   audioPlayAria: 'Play',
@@ -1422,6 +1425,7 @@ const AR_COPY: AppCopy = {
   audioSliderAria: 'تقدم التلاوة',
   audioQueuePosition: (cur, total) =>
     `${formatDigitsByLang(cur, 'ar')} / ${formatDigitsByLang(total, 'ar')}`,
+  audioBismillahLabel: 'البسملة',
   audioCachedProgress: (done, total) =>
     `تم الحفظ ${formatDigitsByLang(done, 'ar')}/${formatDigitsByLang(total, 'ar')}`,
   audioPauseAria: 'إيقاف مؤقت',
@@ -1791,6 +1795,7 @@ const ZH_COPY: AppCopy = {
   audioSliderAria: '播放进度',
   audioQueuePosition: (cur, total) =>
     `${formatDigitsByLang(cur, 'zh')} / ${formatDigitsByLang(total, 'zh')}`,
+  audioBismillahLabel: '太斯米',
   audioCachedProgress: (done, total) =>
     `已缓存 ${formatDigitsByLang(done, 'zh')}/${formatDigitsByLang(total, 'zh')}`,
   audioPauseAria: '暂停',

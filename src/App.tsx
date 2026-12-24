@@ -1045,7 +1045,7 @@ export default function App() {
   });
 
   useEffect(() => {
-    if (audio.activeTarget) {
+    if (audio.activeTarget && audio.activeTarget.ayah > 0) {
       recordLastReadAyah(audio.activeTarget.surahId, audio.activeTarget.ayah);
     }
   }, [audio.activeTarget, recordLastReadAyah]);

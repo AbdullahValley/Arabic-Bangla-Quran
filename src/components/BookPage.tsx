@@ -10,7 +10,11 @@ import {
   SlidersHorizontal,
   Volume2,
 } from 'lucide-react';
-import type { AudioPlayMode, AudioTarget } from '../types/audio';
+import {
+  BISMILLAH_AYAH,
+  type AudioPlayMode,
+  type AudioTarget,
+} from '../types/audio';
 import {
   DEFAULT_ARABIC_FONT_ID,
   formatArabicTextForFont,
@@ -801,6 +805,9 @@ export const BookPage: React.FC<BookPageProps> = ({
     showArabic && !showTranslation && readingLayout === 'read';
   const isThisSurahRangeActive =
     audioMode === 'range' && activeAudioTarget?.surahId === surah.id;
+  const isBismillahAudioActive =
+    activeAudioTarget?.surahId === surah.id &&
+    activeAudioTarget.ayah === BISMILLAH_AYAH;
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
     if (grammarTarget || meaningModalTarget || e.touches.length !== 1) {
@@ -1015,12 +1022,19 @@ export const BookPage: React.FC<BookPageProps> = ({
             <div
               dir="rtl"
               lang="ar"
-              className={`font-qpc-nastaleeq quran-text shrink-0 rounded-lg border px-5 py-0.5 text-center text-[22px] leading-[1.85] sm:text-[25px] print:border-neutral-400 print:bg-transparent print:text-black ${
-                theme === 'paper'
-                  ? 'border-[#DFD2BA] bg-[#F4ECDC]/75 text-[#5C3F15]'
-                  : theme === 'white'
-                    ? 'border-neutral-200 bg-neutral-50 text-neutral-800'
-                    : 'border-[#383026] bg-[#211D18] text-[#DEC48C]'
+              data-audio-ayah={`${surah.id}:${BISMILLAH_AYAH}`}
+              className={`font-qpc-nastaleeq quran-text shrink-0 rounded-lg border px-5 py-0.5 text-center text-[22px] leading-[1.85] transition-colors sm:text-[25px] print:border-neutral-400 print:bg-transparent print:text-black ${
+                isBismillahAudioActive
+                  ? theme === 'paper'
+                    ? 'border-[#1F6B3B]/60 bg-[#E6EFE5] text-[#14532D] ring-1 ring-[#1F6B3B]/25'
+                    : theme === 'white'
+                      ? 'border-[#1F6B3B]/55 bg-[#ECF5EE] text-[#14532D] ring-1 ring-[#1F6B3B]/20'
+                      : 'border-emerald-500/60 bg-emerald-950/55 text-emerald-200 ring-1 ring-emerald-500/30'
+                  : theme === 'paper'
+                    ? 'border-[#DFD2BA] bg-[#F4ECDC]/75 text-[#5C3F15]'
+                    : theme === 'white'
+                      ? 'border-neutral-200 bg-neutral-50 text-neutral-800'
+                      : 'border-[#383026] bg-[#211D18] text-[#DEC48C]'
               }`}
             >
               {showHarakat && qcfBismillahReady ? (

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { SlidersHorizontal, SkipBack, SkipForward, X } from 'lucide-react';
 import { useAppLanguage } from '../contexts/AppLanguageContext';
 import {
+  BISMILLAH_AYAH,
   getReciterInfo,
   type AudioPlayMode,
   type AudioTarget,
@@ -20,7 +21,13 @@ interface AudioMiniPlayerProps {
   isBuffering: boolean;
   progress: number;
   subscribeProgress: (listener: (ratio: number) => void) => () => void;
-  queuePosition: { index: number; total: number; rangePass: number };
+  queuePosition: {
+    index: number;
+    total: number;
+    rangePass: number;
+    ayahIndex?: number;
+    ayahTotal?: number;
+  };
   prefetchProgress: { done: number; total: number } | null;
   playbackRate: number;
   reciterId: ReciterId;
@@ -134,19 +141,27 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
             </span>
             <span>·</span>
             <span className="shrink-0">
-              {copy.ayahWord} {n(activeTarget.ayah)}
+              {activeTarget.ayah === BISMILLAH_AYAH
+                ? copy.audioBismillahLabel
+                : `${copy.ayahWord} ${n(activeTarget.ayah)}`}
             </span>
           </div>
           <div className={`flex items-center gap-1.5 truncate text-[11px] ${muted}`}>
             <span className="truncate">{getReciterLabel(reciter, lang, 'full')}</span>
-            {queuePosition.total > 0 && (
-              <>
-                <span>·</span>
-                <span className="shrink-0 tabular-nums">
-                  {copy.audioQueuePosition(queuePosition.index + 1, queuePosition.total)}
-                </span>
-              </>
-            )}
+            {activeTarget.ayah !== BISMILLAH_AYAH &&
+              (queuePosition.ayahTotal ?? queuePosition.total) > 0 && (
+                <>
+                  <span>·</span>
+                  <span className="shrink-0 tabular-nums">
+                    {copy.audioQueuePosition(
+                      queuePosition.ayahTotal != null
+                        ? queuePosition.ayahIndex ?? 1
+                        : queuePosition.index + 1,
+                      queuePosition.ayahTotal ?? queuePosition.total
+                    )}
+                  </span>
+                </>
+              )}
             {playbackRate !== 1 && (
               <>
                 <span>·</span>

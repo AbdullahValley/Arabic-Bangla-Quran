@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BISMILLAH_AYAH,
   DEFAULT_RECITER_ID,
   getReciterInfo,
   isValidReciterId,
@@ -29,7 +30,23 @@ export function getReciterAyahUrl(
   ayah: number
 ): string {
   const reciter = getReciterInfo(reciterId);
+  if (ayah === BISMILLAH_AYAH) {
+    return `https://everyayah.com/data/${reciter.everyAyahFolder}/001001.mp3`;
+  }
   return `https://everyayah.com/data/${reciter.everyAyahFolder}/${pad3(surahId)}${pad3(ayah)}.mp3`;
+}
+
+function getQueuePosition(queue: AudioTarget[], index: number, rangePass: number) {
+  const total = queue.length;
+  let ayahTotal = 0;
+  let ayahIndex = 0;
+  for (let i = 0; i < total; i++) {
+    if (queue[i].ayah > 0) {
+      ayahTotal += 1;
+      if (i <= index) ayahIndex += 1;
+    }
+  }
+  return { index, total, rangePass, ayahIndex, ayahTotal };
 }
 
 function buildRangeQueue(
@@ -48,6 +65,13 @@ function buildRangeQueue(
     const total = surah.ayahCount || surah.ayahs.length;
     const first = surah.id === sStart ? Math.max(1, Math.min(startAyah, total)) : 1;
     const last = surah.id === sEnd ? Math.max(first, Math.min(endAyah, total)) : total;
+    const shouldPrependBismillah =
+      surah.hasBismillah &&
+      first === 1 &&
+      (surah.id !== sStart || last === total);
+    if (shouldPrependBismillah) {
+      queue.push({ surahId: surah.id, ayah: BISMILLAH_AYAH });
+    }
     for (let a = first; a <= last; a++) {
       queue.push({ surahId: surah.id, ayah: a });
     }
@@ -114,7 +138,13 @@ export function useQuranAudio({
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [queuePosition, setQueuePosition] = useState({ index: 0, total: 0, rangePass: 1 });
+  const [queuePosition, setQueuePosition] = useState({
+    index: 0,
+    total: 0,
+    rangePass: 1,
+    ayahIndex: 0,
+    ayahTotal: 0,
+  });
   const [prefetchProgress, setPrefetchProgress] = useState<{ done: number; total: number } | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -181,7 +211,7 @@ export function useQuranAudio({
         return;
       }
       const target = targetOverride !== undefined ? targetOverride : activeTargetRef.current;
-      if (!target) {
+      if (!target || target.ayah === BISMILLAH_AYAH) {
         setActiveWordIndex((prev) => (prev === null ? prev : null));
         return;
       }
@@ -310,7 +340,7 @@ export function useQuranAudio({
     setIsBuffering(false);
     setProgress(0);
     emitProgress(0);
-    setQueuePosition({ index: 0, total: 0, rangePass: 1 });
+    setQueuePosition({ index: 0, total: 0, rangePass: 1, ayahIndex: 0, ayahTotal: 0 });
   }, [emitProgress]);
 
   const ensureSurahSegments = useCallback(
@@ -348,7 +378,9 @@ export function useQuranAudio({
       setProgress(0);
       emitProgress(0);
 
-      ensureSurahSegments(target.surahId);
+      if (target.ayah !== BISMILLAH_AYAH) {
+        ensureSurahSegments(target.surahId);
+      }
 
       if (shouldScroll) {
         scrollRef.current(target.surahId, target.ayah);
@@ -428,7 +460,7 @@ export function useQuranAudio({
         if (queueIdxRef.current + 1 < queue.length) {
           queueIdxRef.current += 1;
           const nextTarget = queue[queueIdxRef.current];
-          setQueuePosition({ index: queueIdxRef.current, total: queue.length, rangePass: 1 });
+          setQueuePosition(getQueuePosition(queue, queueIdxRef.current, 1));
           void playTargetAt(nextTarget, false);
         } else {
           stopAudio();
@@ -438,7 +470,8 @@ export function useQuranAudio({
 
       // Range / Surah playback
       const cfg = configRef.current;
-      if (ayahPassRef.current < cfg.ayahRepeat) {
+      const isBismillah = activeTargetRef.current?.ayah === BISMILLAH_AYAH;
+      if (!isBismillah && ayahPassRef.current < cfg.ayahRepeat) {
         ayahPassRef.current += 1;
         audio.currentTime = 0;
         audio.playbackRate = cfg.playbackRate;
@@ -451,11 +484,7 @@ export function useQuranAudio({
       if (queueIdxRef.current + 1 < queue.length) {
         queueIdxRef.current += 1;
         const nextTarget = queue[queueIdxRef.current];
-        setQueuePosition({
-          index: queueIdxRef.current,
-          total: queue.length,
-          rangePass: rangePassRef.current,
-        });
+        setQueuePosition(getQueuePosition(queue, queueIdxRef.current, rangePassRef.current));
         void playTargetAt(nextTarget, cfg.scrollWhilePlaying);
         return;
       }
@@ -466,11 +495,7 @@ export function useQuranAudio({
         rangePassRef.current += 1;
         queueIdxRef.current = 0;
         const firstTarget = queue[0];
-        setQueuePosition({
-          index: 0,
-          total: queue.length,
-          rangePass: rangePassRef.current,
-        });
+        setQueuePosition(getQueuePosition(queue, 0, rangePassRef.current));
         void playTargetAt(firstTarget, cfg.scrollWhilePlaying);
         return;
       }
@@ -583,7 +608,7 @@ export function useQuranAudio({
       modeRef.current = 'single';
       setMode('single');
       setShowSingleMiniPlayer(showMiniPlayer);
-      setQueuePosition({ index: 0, total: targets.length, rangePass: 1 });
+      setQueuePosition(getQueuePosition(targets, 0, 1));
       void playTargetAt(targets[0], false);
     },
     [playTargetAt]
@@ -644,7 +669,7 @@ export function useQuranAudio({
       modeRef.current = 'range';
       setMode('range');
       setShowSingleMiniPlayer(false);
-      setQueuePosition({ index: 0, total: queue.length, rangePass: 1 });
+      setQueuePosition(getQueuePosition(queue, 0, 1));
 
       if (!activeCfg.streamWithoutDownload) {
         void prefetchQueue(queue, activeCfg.reciterId);
@@ -679,11 +704,7 @@ export function useQuranAudio({
     const prevIdx = Math.max(0, queueIdxRef.current - 1);
     queueIdxRef.current = prevIdx;
     ayahPassRef.current = 1;
-    setQueuePosition({
-      index: prevIdx,
-      total: queue.length,
-      rangePass: rangePassRef.current,
-    });
+    setQueuePosition(getQueuePosition(queue, prevIdx, rangePassRef.current));
     void playTargetAt(queue[prevIdx], configRef.current.scrollWhilePlaying);
   }, [playTargetAt]);
 
@@ -694,11 +715,7 @@ export function useQuranAudio({
       const nextIdx = queueIdxRef.current + 1;
       queueIdxRef.current = nextIdx;
       ayahPassRef.current = 1;
-      setQueuePosition({
-        index: nextIdx,
-        total: queue.length,
-        rangePass: rangePassRef.current,
-      });
+      setQueuePosition(getQueuePosition(queue, nextIdx, rangePassRef.current));
       void playTargetAt(queue[nextIdx], configRef.current.scrollWhilePlaying);
     } else {
       stopAudio();

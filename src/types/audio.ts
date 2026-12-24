@@ -63,9 +63,11 @@ export function getReciterDisplayName(
   return variant === 'full' ? reciter.fullNameBn : reciter.shortNameBn;
 }
 
+export const BISMILLAH_AYAH = 0;
+
 export interface AudioTarget {
   surahId: number;
-  ayah: number;
+  ayah: number; // BISMILLAH_AYAH (0) represents Bismillah recited before a Surah
 }
 
 export interface AudioConfig {
