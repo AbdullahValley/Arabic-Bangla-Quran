@@ -1,4 +1,5 @@
 const CACHE_NAME = 'al-quran-shell-v1';
+const PRESERVED_CACHE_PREFIX = 'mukhtasar-quran-';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
@@ -9,7 +10,10 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter(
+            (key) =>
+              key !== CACHE_NAME && !key.startsWith(PRESERVED_CACHE_PREFIX)
+          )
           .map((key) => caches.delete(key))
       )
     ).then(() => self.clients.claim())
