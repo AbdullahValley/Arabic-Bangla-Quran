@@ -1,4 +1,5 @@
 let lastNavScrollStartedAt = 0;
+let programmaticScrollUntil = 0;
 
 export function markAudioNavScroll(): void {
   lastNavScrollStartedAt = Date.now();
@@ -6,6 +7,21 @@ export function markAudioNavScroll(): void {
 
 export function getLastAudioNavScrollAt(): number {
   return lastNavScrollStartedAt;
+}
+
+export function markAudioProgrammaticScroll(durationMs = 1100): void {
+  programmaticScrollUntil = Math.max(
+    programmaticScrollUntil,
+    Date.now() + durationMs
+  );
+}
+
+export function isAudioProgrammaticScrollActive(): boolean {
+  return Date.now() < programmaticScrollUntil;
+}
+
+export function clearAudioProgrammaticScroll(): void {
+  programmaticScrollUntil = 0;
 }
 
 /**
@@ -60,10 +76,11 @@ export function scrollElementStartIntoReadingZone(
   );
   const targetY = Math.max(0, window.scrollY + startRect.top - desiredTop);
 
-  if (Math.abs(targetY - window.scrollY) < 6) {
+  if (Math.abs(targetY - window.scrollY) < 18) {
     return false;
   }
 
+  markAudioProgrammaticScroll(behavior === 'smooth' ? 1150 : 250);
   window.scrollTo({
     top: targetY,
     behavior,
