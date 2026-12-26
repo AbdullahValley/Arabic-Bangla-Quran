@@ -659,12 +659,12 @@ export const BookPage: React.FC<BookPageProps> = ({
     }
     const now = Date.now();
     // Avoid fighting an ongoing ayah-level navigation scroll animation.
-    if (now - getLastAudioNavScrollAt() < 650) {
+    if (now - getLastAudioNavScrollAt() < 950) {
       return;
     }
     const ayahKey = `${surah.id}:${activeAudioTarget.ayah}`;
     const isSameAyah = lastAudioScrollRef.current.ayahKey === ayahKey;
-    if (isSameAyah && now - lastAudioScrollRef.current.time < 650) {
+    if (isSameAyah && now - lastAudioScrollRef.current.time < 750) {
       return;
     }
 
@@ -672,8 +672,8 @@ export const BookPage: React.FC<BookPageProps> = ({
     if (!el) return;
     if (
       scrollElementStartIntoReadingZone(el, {
-        topClearance: 102,
-        bottomClearance: 116,
+        topClearance: audioMode === 'range' ? 32 : 102,
+        bottomClearance: audioMode === 'range' ? 96 : 116,
         preferredRatio: 0.28,
       })
     ) {
@@ -682,6 +682,7 @@ export const BookPage: React.FC<BookPageProps> = ({
   }, [
     scrollWhilePlaying,
     isAudioPlaying,
+    audioMode,
     activeAudioWordIndex,
     activeAudioTarget?.surahId,
     activeAudioTarget?.ayah,
