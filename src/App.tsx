@@ -37,7 +37,10 @@ import {
 } from './types/quran';
 import { tokenizeArabicAyah } from './utils/arabicWords';
 import {
+  clearAudioProgrammaticScroll,
+  isAudioProgrammaticScrollActive,
   markAudioNavScroll,
+  markAudioProgrammaticScroll,
   scrollElementStartIntoReadingZone,
 } from './utils/audioScroll';
 import {
@@ -259,6 +262,8 @@ export default function App() {
   );
   const meaningDeepLinkOpenRef = useRef(false);
   const [headerVisible, setHeaderVisible] = useState(true);
+  const headerVisibleRef = useRef(true);
+  headerVisibleRef.current = headerVisible;
   const [jumpToTopVisible, setJumpToTopVisible] = useState(false);
   const lastScrollYRef = useRef(0);
   const navScrollTimerRef = useRef<number | null>(null);
@@ -825,6 +830,38 @@ export default function App() {
   // Auto-hide header & Jump-to-top visibility based on scroll direction
   useEffect(() => {
     lastScrollYRef.current = window.scrollY;
+    let touchStartY: number | null = null;
+
+    const handleWheel = (e: WheelEvent) => {
+      if (e.deltaY < -8) {
+        clearAudioProgrammaticScroll();
+      }
+    };
+    const handleTouchStart = (e: TouchEvent) => {
+      touchStartY = e.touches.length === 1 ? e.touches[0].clientY : null;
+    };
+    const handleTouchMove = (e: TouchEvent) => {
+      if (touchStartY !== null && e.touches.length === 1) {
+        // Finger dragging downward means the user is manually scrolling up
+        if (e.touches[0].clientY - touchStartY > 14) {
+          clearAudioProgrammaticScroll();
+        }
+      }
+    };
+    const handleTouchEnd = () => {
+      touchStartY = null;
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === 'ArrowUp' ||
+        e.key === 'PageUp' ||
+        e.key === 'Home' ||
+        (e.key === ' ' && e.shiftKey)
+      ) {
+        clearAudioProgrammaticScroll();
+      }
+    };
+
     const handleScroll = () => {
       const root = document.documentElement;
       if (
@@ -834,9 +871,12 @@ export default function App() {
         return;
       }
       const y = window.scrollY;
+      const inAudioAutoScroll = isAudioProgrammaticScrollActive();
       if (y <= 32) {
-        setHeaderVisible(true);
-        setJumpToTopVisible(false);
+        if (!inAudioAutoScroll) {
+          setHeaderVisible(true);
+          setJumpToTopVisible(false);
+        }
         lastScrollYRef.current = y;
         return;
       }
@@ -846,6 +886,11 @@ export default function App() {
         setJumpToTopVisible(false);
         lastScrollYRef.current = y;
       } else if (delta < -6) {
+        if (inAudioAutoScroll) {
+          // Sync baseline silently so automatic scroll rebounds never re-show menus
+          lastScrollYRef.current = y;
+          return;
+        }
         setHeaderVisible(true);
         if (y > 180) {
           setJumpToTopVisible(true);
@@ -855,8 +900,20 @@ export default function App() {
         lastScrollYRef.current = y;
       }
     };
+    window.addEventListener('wheel', handleWheel, { passive: true });
+    window.addEventListener('touchstart', handleTouchStart, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      window.removeEventListener('wheel', handleWheel);
+      window.removeEventListener('touchstart', handleTouchStart);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('scroll', handleScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -1007,6 +1064,7 @@ export default function App() {
       }
 
       markAudioNavScroll();
+      markAudioProgrammaticScroll(1200);
 
       const performScroll = () => {
         navScrollTimerRef.current = null;
@@ -1017,9 +1075,10 @@ export default function App() {
           document.getElementById(`ayah-${surahId}-${ayahNumber}`);
         if (el) {
           markAudioNavScroll();
+          markAudioProgrammaticScroll(1200);
           scrollElementStartIntoReadingZone(el, {
-            topClearance: 102,
-            bottomClearance: 116,
+            topClearance: headerVisibleRef.current ? 102 : 28,
+            bottomClearance: 100,
             preferredRatio: 0.28,
           });
         }
@@ -1412,7 +1471,14 @@ export default function App() {
                 audio.playSingleAyah(sId, aNum, showMini)
               }
               onToggleAyahPlayPause={(sId, nums) => audio.toggleAyahPlayPause(sId, nums)}
-              onPlayFullSurah={(s) => audio.playFullSurah(s)}
+              onPlayFullSurah={(s) => {
+                if (audio.scrollWhilePlaying) {
+                  markAudioProgrammaticScroll(1200);
+                  setHeaderVisible(false);
+                  setJumpToTopVisible(false);
+                }
+                audio.playFullSurah(s);
+              }}
               onToggleGlobalAudio={() => audio.togglePlayPause()}
               onOpenAudioController={() => setAudioModalOpen(true)}
               onToggleBookmark={handleToggleBookmark}
@@ -1457,7 +1523,11 @@ export default function App() {
         onNextAyah={audio.stepNextAyah}
         onSeekRatio={audio.seekToRatio}
         onOpenController={() => setAudioModalOpen(true)}
-        onStop={audio.stopAudio}
+        onStop={() => {
+          clearAudioProgrammaticScroll();
+          audio.stopAudio();
+          setHeaderVisible(true);
+        }}
         bottomNavVisible={
           headerVisible || mobileSettingsOpen || audioModalOpen || autoScroll.isOpen
         }
@@ -1472,7 +1542,14 @@ export default function App() {
           defaultSurah={currentSurah}
           config={audio.config}
           theme={theme}
-          onStartPlayback={(nextCfg) => audio.startRangePlayback(nextCfg)}
+          onStartPlayback={(nextCfg) => {
+            if (nextCfg.scrollWhilePlaying) {
+              markAudioProgrammaticScroll(1200);
+              setHeaderVisible(false);
+              setJumpToTopVisible(false);
+            }
+            audio.startRangePlayback(nextCfg);
+          }}
         />
       )}
 
