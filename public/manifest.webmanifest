@@ -10,8 +10,8 @@
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "theme_color": "#F3EDE0",
-  "background_color": "#F3EDE0",
+  "theme_color": "#FBF8F1",
+  "background_color": "#FBF8F1",
   "icons": [
     {
       "src": "./pwa-192x192.png?v=2",
