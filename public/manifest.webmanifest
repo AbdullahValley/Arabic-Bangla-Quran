@@ -8,7 +8,7 @@
   "categories": ["books", "education", "reference"],
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "any",
   "theme_color": "#F3EDE0",
   "background_color": "#F3EDE0",
