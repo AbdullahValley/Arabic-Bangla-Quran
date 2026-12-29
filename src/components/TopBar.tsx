@@ -191,9 +191,10 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <header
-      className={`no-print fixed top-0 right-0 left-0 z-40 h-14 border-b backdrop-blur-sm transition-all duration-300 ease-out ${
-        showBar ? 'translate-y-0' : '-translate-y-full'
+      className={`no-print fixed right-0 left-0 z-40 h-14 border-b backdrop-blur-sm transition-all duration-300 ease-out ${
+        showBar ? 'translate-y-0' : '-translate-y-[calc(100%+env(safe-area-inset-top,0px))]'
       } ${surfaceClass}`}
+      style={{ top: 'env(safe-area-inset-top, 0px)' }}
     >
       <div className="mx-auto flex h-full max-w-none flex-nowrap items-center justify-between gap-2 px-2.5 sm:gap-2.5 sm:px-5 lg:px-6">
         {/* Left Zone: Sidebar toggle (sm+) + Brand */}

@@ -1054,6 +1054,8 @@ type SyntacticRoleKey =
   | 'munada'
   | 'nact'
   | 'matuf'
+  | 'badal'
+  | 'badal_or_khabar'
   | 'mudaf_ilayhi'
   | 'ism_majrur'
   | 'zarf';
@@ -1154,10 +1156,11 @@ function getSyntacticRoleDisplay(
     isDem?: boolean;
     isRel?: boolean;
     isAcc?: boolean;
+    isGen?: boolean;
     isMudaf?: boolean;
   } = {}
 ): ResolvedSyntacticRole {
-  const { isAllah, isPron, isDem, isRel, isAcc, isMudaf } = options;
+  const { isAllah, isPron, isDem, isRel, isAcc, isGen, isMudaf } = options;
   const wrapSpecial = (baseAr: string): string => {
     if (isAllah) return `لَفْظُ الْجَلَالَةِ (${baseAr})`;
     if (isPron) return `ضَمِيرٌ مُنْفَصِلٌ (${baseAr})`;
@@ -1282,6 +1285,23 @@ function getSyntacticRoleDisplay(
       en: "Conjoined Element (Ma'tuf)",
       zh: "并列连接词（Ma'tuf）",
     },
+    badal: {
+      halAr: wrapSpecial('بَدَلٌ'),
+      roleAr:
+        isPron || isDem || isRel
+          ? `${wrapSpecial('بَدَلٌ')} ${isGen ? 'فِي مَحَلِّ جَرٍّ' : isAcc ? 'فِي مَحَلِّ نَصْبٍ' : 'فِي مَحَلِّ رَفْعٍ'}`
+          : `بَدَلٌ ${isGen ? 'مَجْرُورٌ' : isAcc ? 'مَنْصُوبٌ' : 'مَرْفُوعٌ'}`,
+      bn: 'বদল (প্রতিস্থাপিত / স্পষ্টীকরণমূলক পদ)',
+      en: 'Appositive / Substitute (Badal)',
+      zh: '同位替代语（Badal）',
+    },
+    badal_or_khabar: {
+      halAr: 'بَدَلٌ أَوْ خَبَرٌ',
+      roleAr: 'بَدَلٌ أَوْ خَبَرٌ مَرْفُوعٌ',
+      bn: 'বদল অথবা খবর (ইসমুল ইশারার পর আলিফ-লাম যুক্ত বিশেষ্য)',
+      en: 'Badal or Khabar (Definite Noun after Demonstrative)',
+      zh: '同位替代语或谓语（Badal / Khabar）',
+    },
     mudaf_ilayhi: {
       halAr: isAllah ? 'لَفْظُ الْجَلَالَةِ (مُضَافٌ إِلَيْهِ)' : 'مُضَافٌ إِلَيْهِ',
       roleAr: 'مُضَافٌ إِلَيْهِ مَجْرُورٌ',
@@ -1326,6 +1346,166 @@ function getSyntacticRoleDisplay(
             ? entry.zh
             : entry.bn,
   };
+}
+
+function resolveCrossAyahBadalRole(
+  ayahWords: MorphSegment[][],
+  prevAyahWords: MorphSegment[][] | undefined,
+  alignedIdx: number,
+  lang: TafsirLanguage = 'bn'
+): ResolvedSyntacticRole | undefined {
+  if (
+    !prevAyahWords ||
+    prevAyahWords.length === 0 ||
+    alignedIdx !== 0 ||
+    ayahWords.length === 0
+  ) {
+    return undefined;
+  }
+
+  const parseSegs = (segs: MorphSegment[]) =>
+    segs.map(([rawForm, pos, featStr]) => {
+      const form = stripQpcDotGlyphs(rawForm);
+      const feats = featStr ? featStr.split('|').filter(Boolean) : [];
+      return {
+        form,
+        pos,
+        feats,
+        isPref: feats.includes('PREF'),
+        isSuff: feats.includes('SUFF'),
+      };
+    });
+
+  const currParsed = parseSegs(ayahWords[0] ?? []);
+  const currMain =
+    currParsed.find((s) => !s.isPref && !s.isSuff) ??
+    currParsed.find((s) => s.pos === 'N');
+  if (!currMain || currMain.pos !== 'N') return undefined;
+
+  const currFeats = currMain.feats;
+  const currSpec = getSpecificPosFromFeatures(currMain.pos, currFeats);
+  if (
+    currSpec === 'ADJ' ||
+    currSpec === 'PRON' ||
+    currSpec === 'DEM' ||
+    currSpec === 'REL' ||
+    currSpec === 'T' ||
+    currSpec === 'LOC' ||
+    currFeats.includes('ADJ') ||
+    currFeats.includes('INDEF')
+  ) {
+    return undefined;
+  }
+
+  const hasBlockingPref = currParsed.some(
+    (s) =>
+      s.isPref &&
+      (s.feats.includes('CONJ') ||
+        s.feats.includes('P') ||
+        s.feats.includes('PRP') ||
+        s.feats.includes('REM') ||
+        s.feats.includes('VOC') ||
+        s.feats.includes('DET') ||
+        s.pos === 'DET')
+  );
+  if (hasBlockingPref) return undefined;
+
+  const isNom = currFeats.includes('NOM');
+  const isAcc = currFeats.includes('ACC');
+  const isGen = currFeats.includes('GEN');
+  if ((isNom ? 1 : 0) + (isAcc ? 1 : 0) + (isGen ? 1 : 0) !== 1) return undefined;
+  const targetCase: 'NOM' | 'ACC' | 'GEN' = isNom ? 'NOM' : isAcc ? 'ACC' : 'GEN';
+
+  const currHasTanween = /[\u064B\u064C\u064D]/.test(currMain.form);
+  if (currHasTanween) return undefined;
+
+  const currHasPronSuff = currParsed.some(
+    (s) => s.isSuff && (s.pos === 'PRON' || s.feats.includes('PRON'))
+  );
+  const nextSegs = ayahWords[1] ?? [];
+  const nextMeta = nextSegs.length ? getWordMainMeta(nextSegs) : null;
+  const nextHasBlockingPref = nextSegs.some(([, , featStr]) => {
+    const fs = featStr ? featStr.split('|') : [];
+    return (
+      fs.includes('PREF') &&
+      (fs.includes('CONJ') ||
+        fs.includes('P') ||
+        fs.includes('PRP') ||
+        fs.includes('REM'))
+    );
+  });
+  const nextHasDet = nextSegs.some(([, , featStr]) =>
+    (featStr ? featStr.split('|') : []).includes('DET')
+  );
+  const isMudafByNext = Boolean(
+    !currFeats.includes('PN') &&
+      nextMeta &&
+      !nextHasBlockingPref &&
+      !(
+        nextMeta.feats.includes('ADJ') &&
+        !nextHasDet &&
+        !nextMeta.feats.includes('PN')
+      ) &&
+      ((nextMeta.feats.includes('GEN') &&
+        !nextMeta.feats.includes('NOM') &&
+        !nextMeta.feats.includes('ACC')) ||
+        ((nextMeta.feats.includes('PRON') ||
+          nextMeta.feats.includes('DEM') ||
+          nextMeta.feats.includes('REL')) &&
+          !nextMeta.feats.includes('NOM') &&
+          !nextMeta.feats.includes('ACC') &&
+          !nextMeta.feats.includes('GEN')))
+  );
+  const isMudaf = currHasPronSuff || isMudafByNext;
+  if (!isMudaf) return undefined;
+
+  const currLemRaw = currFeats.find((f) => f.startsWith('LEM:'))?.slice(4) ?? '';
+  const currLemBare = normalizeBareArabic(stripQpcDotGlyphs(currLemRaw));
+  const currRoot = stripQpcDotGlyphs(
+    currFeats.find((f) => f.startsWith('ROOT:'))?.slice(5) ?? ''
+  );
+  const currBareKey = normalizeBareArabic(currMain.form).replace(/ا/g, '');
+  if (!currLemBare && !currRoot) return undefined;
+
+  const hasMatchingAntecedent = prevAyahWords.some((wordSegs) => {
+    const parsed = parseSegs(wordSegs);
+    const main =
+      parsed.find((s) => !s.isPref && !s.isSuff) ??
+      parsed.find((s) => s.pos === 'N');
+    if (!main || main.pos !== 'N') return false;
+    if (!main.feats.includes(targetCase)) return false;
+
+    const isDefinite =
+      parsed.some((s) => s.isPref && (s.feats.includes('DET') || s.pos === 'DET')) ||
+      main.feats.includes('PN') ||
+      parsed.some((s) => s.isSuff && (s.pos === 'PRON' || s.feats.includes('PRON')));
+    if (!isDefinite) return false;
+
+    const prevLemRaw = main.feats.find((f) => f.startsWith('LEM:'))?.slice(4) ?? '';
+    const prevLemBare = normalizeBareArabic(stripQpcDotGlyphs(prevLemRaw));
+    if (currLemBare && prevLemBare && currLemBare === prevLemBare) return true;
+
+    const prevRoot = stripQpcDotGlyphs(
+      main.feats.find((f) => f.startsWith('ROOT:'))?.slice(5) ?? ''
+    );
+    const prevBareKey = normalizeBareArabic(main.form).replace(/ا/g, '');
+    return Boolean(
+      currRoot &&
+        prevRoot &&
+        currRoot === prevRoot &&
+        currBareKey.length >= 2 &&
+        currBareKey === prevBareKey
+    );
+  });
+
+  if (!hasMatchingAntecedent) return undefined;
+
+  return getSyntacticRoleDisplay('badal', lang, {
+    isAllah: currSpec === 'PN' && currLemBare === 'الله',
+    isAcc,
+    isGen,
+    isMudaf,
+  });
 }
 
 function resolveClauseSyntacticRole(
@@ -1919,7 +2099,12 @@ function resolveClauseSyntacticRole(
         ) {
           roleKey = 'matuf';
         } else if (!foundKhabar) {
-          roleKey = 'khabar';
+          const prevW = words[wIdx - 1];
+          if (prevW?.isDem && w.hasDetPref && w.pos === 'N' && w.specPos !== 'ADJ') {
+            roleKey = 'badal_or_khabar';
+          } else {
+            roleKey = 'khabar';
+          }
           foundKhabar = true;
         } else if (w.specPos === 'ADJ' || w.feats.includes('ADJ') || !w.isDefinite) {
           roleKey = 'khabar';
@@ -3206,12 +3391,11 @@ export async function analyzeWordHybrid(
             : 'মাসদার (ক্রিয়াবিশেষ্য)';
   }
 
-  const syntacticRole = resolveClauseSyntacticRole(
-    ayahWords,
-    target,
-    alignedIdx,
-    lang
-  );
+  const prevAyahWords =
+    target.ayahNumber > 1 ? surahMorph[String(target.ayahNumber - 1)] : undefined;
+  const syntacticRole =
+    resolveClauseSyntacticRole(ayahWords, target, alignedIdx, lang) ??
+    resolveCrossAyahBadalRole(ayahWords, prevAyahWords, alignedIdx, lang);
 
   // Syntactic Role
   let grammaticalRoleBn = partOfSpeechBn;
@@ -3707,6 +3891,10 @@ export async function analyzeWordHybrid(
           ajurRoleNoteAr = 'نَائِبُ فَاعِلٍ ';
         } else if (syntacticRole?.key === 'matuf') {
           ajurRoleNoteAr = 'مَعْطُوفٌ ';
+        } else if (syntacticRole?.key === 'badal') {
+          ajurRoleNoteAr = 'بَدَلٌ ';
+        } else if (syntacticRole?.key === 'badal_or_khabar') {
+          ajurRoleNoteAr = 'بَدَلٌ أَوْ خَبَرٌ ';
         } else if (syntacticRole?.key === 'nact' || (specPos === 'ADJ' && prevWordIsNom)) {
           ajurRoleNoteAr = 'نَعْتٌ (صِفَةٌ) ';
         }
@@ -3793,6 +3981,8 @@ export async function analyzeWordHybrid(
           ajurRoleNoteAr = 'ظَرْفٌ ';
         } else if (syntacticRole?.key === 'matuf') {
           ajurRoleNoteAr = 'مَعْطُوفٌ ';
+        } else if (syntacticRole?.key === 'badal') {
+          ajurRoleNoteAr = 'بَدَلٌ ';
         } else if (syntacticRole?.key === 'nact' || (specPos === 'ADJ' && prevWordIsAcc)) {
           ajurRoleNoteAr = 'نَعْتٌ (صِفَةٌ) ';
         } else if (prevWordIsInna) {
@@ -3871,6 +4061,8 @@ export async function analyzeWordHybrid(
           ajurRoleNoteAr = 'نَعْتٌ (صِفَةٌ) ';
         } else if (syntacticRole?.key === 'matuf') {
           ajurRoleNoteAr = 'مَعْطُوفٌ ';
+        } else if (syntacticRole?.key === 'badal') {
+          ajurRoleNoteAr = 'بَدَلٌ ';
         }
         if (isSoundMP) {
           const nunNote = endsWithNun

@@ -102,6 +102,12 @@ export const AudioMiniPlayer: React.FC<AudioMiniPlayerProps> = ({
       className={`${uiFontClass} no-print fixed inset-x-0 z-40 border-t backdrop-blur-md transition-[bottom,transform] duration-300 ease-out sm:bottom-0 ${
         autoScrollOpen ? 'bottom-10' : bottomNavVisible ? 'bottom-14' : 'bottom-0'
       } ${surface}`}
+      style={{
+        paddingBottom:
+          !bottomNavVisible && !autoScrollOpen
+            ? 'env(safe-area-inset-bottom, 0px)'
+            : undefined,
+      }}
     >
       {/* Interactive scrubbable progress bar (always LTR so pointer coordinates match fill) */}
       <div

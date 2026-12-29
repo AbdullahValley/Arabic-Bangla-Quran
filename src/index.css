@@ -19,6 +19,7 @@
     --dropdown-scroll-track: rgba(215, 200, 172, 0.35);
     --dropdown-scroll-thumb: rgba(133, 94, 34, 0.38);
     --dropdown-scroll-thumb-hover: rgba(20, 83, 45, 0.6);
+    --safe-area-bg: #F3EDE0;
     color-scheme: light;
   }
 
@@ -30,6 +31,7 @@
     --dropdown-scroll-track: rgba(229, 229, 229, 0.55);
     --dropdown-scroll-thumb: rgba(115, 115, 115, 0.38);
     --dropdown-scroll-thumb-hover: rgba(20, 83, 45, 0.6);
+    --safe-area-bg: #F5F5F5;
     color-scheme: light;
   }
 
@@ -42,6 +44,7 @@
     --dropdown-scroll-track: rgba(45, 40, 35, 0.55);
     --dropdown-scroll-thumb: rgba(163, 154, 140, 0.36);
     --dropdown-scroll-thumb-hover: rgba(52, 211, 153, 0.55);
+    --safe-area-bg: #0F0E0D;
     color-scheme: dark;
   }
 
@@ -68,6 +71,23 @@
 
   body {
     margin: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  /* Solid theme-matched shield covering camera/notch top safe area in fullscreen mode */
+  body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: env(safe-area-inset-top, 0px);
+    background-color: var(--safe-area-bg);
+    z-index: 60;
+    pointer-events: none;
+    transition: background-color 200ms ease-out;
   }
 }
 
@@ -355,7 +375,13 @@ html::-webkit-scrollbar-corner {
   .no-print {
     display: none !important;
   }
+  body::before {
+    display: none !important;
+  }
   body {
+    padding-top: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
   }

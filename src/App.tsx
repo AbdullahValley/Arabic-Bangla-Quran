@@ -707,20 +707,22 @@ export default function App() {
     } else {
       root.classList.remove('dark');
     }
+    const safeColor =
+      theme === 'paper'
+        ? headerVisible
+          ? '#FBF8F1'
+          : '#F3EDE0'
+        : theme === 'white'
+          ? headerVisible
+            ? '#FFFFFF'
+            : '#F5F5F5'
+          : headerVisible
+            ? '#181614'
+            : '#0F0E0D';
+    root.style.setProperty('--safe-area-bg', safeColor);
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (meta) {
-      meta.content =
-        theme === 'paper'
-          ? headerVisible
-            ? '#FBF8F1'
-            : '#F3EDE0'
-          : theme === 'white'
-            ? headerVisible
-              ? '#FFFFFF'
-              : '#F5F5F5'
-            : headerVisible
-              ? '#181614'
-              : '#0F0E0D';
+      meta.content = safeColor;
     }
   }, [theme, headerVisible]);
 

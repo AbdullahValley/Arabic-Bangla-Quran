@@ -424,9 +424,10 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
         ref={scrollContainerRef}
         data-scroll-lock-container="true"
         onScroll={handleScroll}
-        className={`toc-scroll font-book-serif no-print fixed inset-0 z-30 overflow-y-auto pt-14 transition-[padding] duration-300 sm:hidden ${
+        className={`toc-scroll font-book-serif no-print fixed inset-0 z-30 overflow-y-auto transition-[padding] duration-300 sm:hidden ${
           bottomNavVisible ? 'pb-20' : 'pb-6'
         } ${pageBgClass}`}
+        style={{ paddingTop: 'calc(3.5rem + env(safe-area-inset-top, 0px))' }}
       >
         {/* Compact Quick Access Band: Last Read & Favorites */}
         <div className={`border-b ${sectionBandClass}`}>
@@ -1212,6 +1213,7 @@ export const MobileIndexView: React.FC<MobileIndexViewProps> = ({
           aria-label={copy.manageFavoritesTitle}
           data-scroll-lock-container="true"
           className={`font-book-serif no-print fixed inset-0 z-50 flex flex-col sm:hidden ${pageBgClass}`}
+          style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
         >
           <div
             className={`flex h-14 shrink-0 items-center justify-between border-b px-4 ${borderClass}`}
