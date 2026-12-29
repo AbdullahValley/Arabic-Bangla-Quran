@@ -709,22 +709,16 @@ export default function App() {
     }
     const safeColor =
       theme === 'paper'
-        ? headerVisible
-          ? '#FBF8F1'
-          : '#F3EDE0'
+        ? '#FBF8F1'
         : theme === 'white'
-          ? headerVisible
-            ? '#FFFFFF'
-            : '#F5F5F5'
-          : headerVisible
-            ? '#181614'
-            : '#0F0E0D';
+          ? '#FFFFFF'
+          : '#181614';
     root.style.setProperty('--safe-area-bg', safeColor);
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (meta) {
       meta.content = safeColor;
     }
-  }, [theme, headerVisible]);
+  }, [theme]);
 
   const handleChangeTheme = useCallback((nextTheme: ThemeMode) => {
     setTheme(nextTheme);
