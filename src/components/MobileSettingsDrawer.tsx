@@ -82,6 +82,10 @@ export const MobileSettingsDrawer: React.FC<MobileSettingsDrawerProps> = ({
         className={`no-print fixed inset-y-0 end-0 z-50 flex w-[310px] max-w-[88vw] flex-col border-s shadow-2xl transition-transform duration-200 ease-out sm:hidden ${
           open ? 'translate-x-0' : 'pointer-events-none translate-x-full rtl:-translate-x-full'
         } ${surfaceClass}`}
+        style={{
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        }}
       >
         <div
           className={`flex h-14 shrink-0 items-center justify-between border-b px-4 ${borderClass}`}
