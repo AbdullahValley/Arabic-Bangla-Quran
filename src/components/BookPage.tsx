@@ -7,6 +7,7 @@ import {
   Copy,
   List,
   Pause,
+  Play,
   SlidersHorizontal,
   Volume2,
 } from 'lucide-react';
@@ -150,45 +151,6 @@ function buildRemoteMapForSurah(
   return out;
 }
 
-const STORAGE_AYAH_MEANING_HINT_SEEN = 'quran_book_ayah_meaning_hint_seen_v2';
-const STORAGE_GRAMMAR_WORD_HINT_SEEN = 'quran_book_grammar_word_hint_seen_v2';
-
-function readMeaningHintSeen(): boolean {
-  if (typeof window === 'undefined') return true;
-  try {
-    return window.localStorage.getItem(STORAGE_AYAH_MEANING_HINT_SEEN) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeMeaningHintSeen(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(STORAGE_AYAH_MEANING_HINT_SEEN, '1');
-  } catch {
-    // Ignore storage write errors
-  }
-}
-
-function readGrammarHintSeen(): boolean {
-  if (typeof window === 'undefined') return true;
-  try {
-    return window.localStorage.getItem(STORAGE_GRAMMAR_WORD_HINT_SEEN) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeGrammarHintSeen(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(STORAGE_GRAMMAR_WORD_HINT_SEEN, '1');
-  } catch {
-    // Ignore storage write errors
-  }
-}
-
 export const BookPage: React.FC<BookPageProps> = ({
   surah,
   totalSurahs,
@@ -263,12 +225,8 @@ export const BookPage: React.FC<BookPageProps> = ({
     }
     onConsumeMeaningDeepLink?.();
   }, [meaningDeepLink, surah, onConsumeMeaningDeepLink]);
-  const [showMeaningHint, setShowMeaningHint] = useState<boolean>(
-    () => !readMeaningHintSeen()
-  );
-  const [showGrammarHint, setShowGrammarHint] = useState<boolean>(
-    () => !readGrammarHintSeen()
-  );
+  const [showMeaningHint, setShowMeaningHint] = useState<boolean>(true);
+  const [showGrammarHint, setShowGrammarHint] = useState<boolean>(true);
   const [remoteMaps, setRemoteMaps] = useState<{
     en: RawMukhtasarMap | null;
     ar: RawMukhtasarMap | null;
@@ -306,7 +264,6 @@ export const BookPage: React.FC<BookPageProps> = ({
   }, []);
 
   const dismissGrammarHint = useCallback(() => {
-    writeGrammarHintSeen();
     setShowGrammarHint(false);
   }, []);
 
@@ -335,7 +292,6 @@ export const BookPage: React.FC<BookPageProps> = ({
   );
 
   const dismissMeaningHint = useCallback(() => {
-    writeMeaningHintSeen();
     setShowMeaningHint(false);
   }, []);
 
@@ -964,23 +920,57 @@ export const BookPage: React.FC<BookPageProps> = ({
                   onPlayFullSurah(surah);
                 }
               }}
-              className={`${uiFontClass} inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors sm:text-sm ${
-                theme === 'dark'
-                  ? 'bg-emerald-700 text-white hover:bg-emerald-600'
-                  : 'bg-[#1F6B3B] text-white hover:bg-[#16532D]'
-              }`}
-            >
-              {isThisSurahRangeActive && isAudioPlaying ? (
-                <Pause className="h-3.5 w-3.5" />
-              ) : (
-                <Volume2 className="h-3.5 w-3.5" />
-              )}
-              <span>
-                {isThisSurahRangeActive
+              aria-label={
+                isThisSurahRangeActive
                   ? isAudioPlaying
                     ? copy.pauseRecitation
                     : copy.resumeRecitation
-                  : copy.listenFullSurah}
+                  : copy.listenFullSurah
+              }
+              title={
+                isThisSurahRangeActive
+                  ? isAudioPlaying
+                    ? copy.pauseRecitation
+                    : copy.resumeRecitation
+                  : copy.listenFullSurah
+              }
+              aria-pressed={isThisSurahRangeActive && isAudioPlaying}
+              className={`${uiFontClass} inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold transition-all sm:text-sm ${
+                isThisSurahRangeActive && isAudioPlaying
+                  ? theme === 'dark'
+                    ? 'bg-emerald-600 text-white ring-2 ring-emerald-400/45 hover:bg-emerald-500'
+                    : 'bg-[#14532D] text-white ring-2 ring-[#1F6B3B]/35 hover:bg-[#16532D]'
+                  : theme === 'dark'
+                    ? 'bg-emerald-700 text-white hover:bg-emerald-600'
+                    : 'bg-[#1F6B3B] text-white hover:bg-[#16532D]'
+              }`}
+            >
+              {isThisSurahRangeActive ? (
+                isAudioPlaying ? (
+                  <Pause className="h-3.5 w-3.5 shrink-0 fill-current" />
+                ) : (
+                  <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
+                )
+              ) : (
+                <Volume2 className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span className="inline-grid items-center justify-items-center">
+                <span
+                  aria-hidden={isThisSurahRangeActive && isAudioPlaying}
+                  className={`col-start-1 row-start-1 ${
+                    isThisSurahRangeActive && isAudioPlaying ? 'invisible' : ''
+                  }`}
+                >
+                  {copy.listenFullSurah}
+                </span>
+                <span
+                  aria-hidden={!(isThisSurahRangeActive && isAudioPlaying)}
+                  className={`col-start-1 row-start-1 ${
+                    !(isThisSurahRangeActive && isAudioPlaying) ? 'invisible' : ''
+                  }`}
+                >
+                  {copy.pauseRecitation}
+                </span>
               </span>
             </button>
 
